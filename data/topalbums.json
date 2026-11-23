@@ -50,6 +50,13 @@
       "plays": 4
     },
     {
+      "name": "Celldweller",
+      "artist": "Celldweller",
+      "url": "https://www.last.fm/music/Celldweller/Celldweller",
+      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/cb68297c220a46ffa676e9a265b01c62.png",
+      "plays": 3
+    },
+    {
       "name": "Planet Her",
       "artist": "Doja Cat",
       "url": "https://www.last.fm/music/Doja+Cat/Planet+Her",
@@ -71,6 +78,13 @@
       "plays": 3
     },
     {
+      "name": "I Don't Know How But They Found Me!",
+      "artist": "Jensen McRae",
+      "url": "https://www.last.fm/music/Jensen+McRae/I+Don%27t+Know+How+But+They+Found+Me!",
+      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/ae247835a6a30a40168e1591a983db3d.jpg",
+      "plays": 3
+    },
+    {
       "name": "Heavy Foot",
       "artist": "Mon Rovîa",
       "url": "https://www.last.fm/music/Mon+Rov%C3%AEa/Heavy+Foot",
@@ -82,6 +96,13 @@
       "artist": "R.E.M.",
       "url": "https://www.last.fm/music/R.E.M./In+Time:+The+Best+of+R.E.M.+1988-2003",
       "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/26f65e1765bf936542e6099ab0c8784a.jpg",
+      "plays": 3
+    },
+    {
+      "name": "Poké & Sleep",
+      "artist": "Super Piano 64",
+      "url": "https://www.last.fm/music/Super+Piano+64/Pok%C3%A9+&+Sleep",
+      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/2afbf74ca6acdbc495b7428bc8203c30.jpg",
       "plays": 3
     },
     {
@@ -120,13 +141,6 @@
       "plays": 2
     },
     {
-      "name": "The Battle",
-      "artist": "Allen-Lande",
-      "url": "https://www.last.fm/music/Allen-Lande/The+Battle",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/e8e6db8a0160af6d40d7ff6255b68909.jpg",
-      "plays": 2
-    },
-    {
       "name": "Waves Collide",
       "artist": "Bad Rabbits",
       "url": "https://www.last.fm/music/Bad+Rabbits/Waves+Collide",
@@ -141,13 +155,6 @@
       "plays": 2
     },
     {
-      "name": "Minecraft - Volume Alpha",
-      "artist": "C418",
-      "url": "https://www.last.fm/music/C418/Minecraft+-+Volume+Alpha",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/b9f87564f51e402c843e109a7021dc83.png",
-      "plays": 2
-    },
-    {
       "name": "3 Words",
       "artist": "Cheryl Cole",
       "url": "https://www.last.fm/music/Cheryl+Cole/3+Words",
@@ -156,5 +163,5 @@
     }
   ],
   "period": "3month",
-  "updated": "2026-11-16"
+  "updated": "2026-11-23"
 }
