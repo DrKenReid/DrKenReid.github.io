@@ -12,20 +12,13 @@
       "artist": "Dido",
       "url": "https://www.last.fm/music/Dido/White+Flag",
       "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/eb0101b8308ecbef4b77bdc696817d8f.png",
-      "plays": 5
+      "plays": 4
     },
     {
       "name": "Colors Collide",
       "artist": "French 79",
       "url": "https://www.last.fm/music/French+79/Colors+Collide",
       "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/ace982a07042cd1260bd4d62612b09b7.jpg",
-      "plays": 4
-    },
-    {
-      "name": "Maximum Yodel (Extended Edition)",
-      "artist": "The Institute of Quackology",
-      "url": "https://www.last.fm/music/The+Institute+of+Quackology/Maximum+Yodel+(Extended+Edition)",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/c5d3b9c0efea759c185bee8473321bae.jpg",
       "plays": 4
     },
     {
@@ -160,8 +153,15 @@
       "url": "https://www.last.fm/music/Cheryl+Cole/3+Words",
       "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/afac2028b2ea47a6970bfc4864ead4c5.png",
       "plays": 2
+    },
+    {
+      "name": "Thank You (Not So Bad)",
+      "artist": "Dimitri Vegas",
+      "url": "https://www.last.fm/music/Dimitri+Vegas/Thank+You+(Not+So+Bad)",
+      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/7fff78e51ec8e1572fa08d9a1655e301.jpg",
+      "plays": 2
     }
   ],
   "period": "3month",
-  "updated": "2026-11-23"
+  "updated": "2026-11-30"
 }

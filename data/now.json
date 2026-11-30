@@ -1,8 +1,8 @@
 {
   "track": {
-    "name": "Deep Space Travels (From Stellaris Original Game Soundtrack)",
-    "artist": "Andreas Waldetoft",
-    "url": "https://www.last.fm/music/Andreas+Waldetoft/_/Deep+Space+Travels+(From+Stellaris+Original+Game+Soundtrack)",
+    "name": "SFM Animated Music Video",
+    "artist": "Thomas the Dank Engine",
+    "url": "https://www.last.fm/music/Thomas+the+Dank+Engine/_/SFM+Animated+Music+Video",
     "nowPlaying": false
   },
   "reading": [
@@ -25,6 +25,6 @@
       "img": "/img/covers/shelf/s/211721806.jpg"
     }
   ],
-  "updated": "2026-11-23",
+  "updated": "2026-11-30",
   "readingUpdated": "2026-11-06"
 }
