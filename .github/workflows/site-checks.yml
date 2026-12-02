@@ -302,7 +302,11 @@ jobs:
   # performance budgets. The three suites take about four minutes
   # together on a laptop.
   smoke:
-    runs-on: ubuntu-latest
+    # Pinned to 24.04: ubuntu-latest now names 26.04, where the Playwright
+    # that requirements.txt pins cannot install Chromium or the system
+    # libraries it needs. Go back to ubuntu-latest together with a
+    # Playwright pin that supports that image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       # The tree at this commit only: nothing in this job reads history.
