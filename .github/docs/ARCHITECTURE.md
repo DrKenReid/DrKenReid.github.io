@@ -312,7 +312,7 @@ replaced the stub, so an early call is queued, not lost. The files:
 |---|---|---|
 | `js/post-end.js` | the end band's sign-off, Up next, related cards for a draft and comments (with the Bluesky and shelf glue), the newsletter pop-up, the share rail and the phone share sheet, a story's end (More stories, the thanks card) | on a post or story, when the end of the text is within 2500px of the window (`krPostEndLater`); at once for `#giscus-comments` or `?giscus=`; with the page idle where the rail shows on the first screen (992 to 1359px). The core builds the band's frame at parse (`krPostEndFrame`) |
 | `js/post-extras.js` | the citation cards and the dot plots' cards (`initCitePreviews`, `initDotplots`) | the first scroll, pointer, touch or key, or idle, only on a post that has a citation or a dot plot (`krPostExtrasLater`) |
-| `js/photo-strip.js` | the photo strip's frames and `addCarouselPauseControl` | the strip within 1200px of the window, or idle (`renderPhotoStrip` keeps the heading and shell in the core) |
+| `js/photo-strip.js` | the photo strip's frames (ten photographs the page does not already show) and `addCarouselPauseControl` | the strip within 1200px of the window, or idle (`renderPhotoStrip` keeps the heading and shell in the core) |
 | `js/home-widgets.js` | the rotating quotation and the Bluesky feed (`krQuoteRotator`, `renderBlueskyFeed`) | the first call |
 | `js/reader.js`, `js/bluesky-replies.js`, `js/post-shelf.js` | see the rows below | `krLoadReader`; `js/post-end.js` |
 

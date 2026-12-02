@@ -132,7 +132,7 @@ where a suite asks it to.
   scripts on, and the same DOM whether the page was served with them or
   built them, `check_no_jquery`, `check_theme_default`,
   `check_share_surfaces`, `check_copy_buttons`, `check_comments_lazy`,
-  `check_skip_link`, `check_lightbox_strip_stop` and `check_lazy_parts`: each lazy file asked for once, from the folder the page is in, only by a page that uses it, not at load for a post's end band, and with every one blocked a page keeps its header, footer, baked related cards and the strip's heading). `--only` runs one part:
+  `check_skip_link`, `check_lightbox_strip_stop`, `check_strip_shows_others` (the photo strip draws only photographs the page does not already show) and `check_lazy_parts`: each lazy file asked for once, from the folder the page is in, only by a page that uses it, not at load for a post's end band, and with every one blocked a page keeps its header, footer, baked related cards and the strip's heading). `--only` runs one part:
   `pages`, `sweep`, `canvas`, `sketches`, `pins` or `classes`.
 - **`check_post_template.py`** reads every post in `posts.json` at
   1440x900 in dark (and five spread through the list in light): one end

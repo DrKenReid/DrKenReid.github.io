@@ -163,8 +163,9 @@ function addCarouselPauseControl(track, container, label, interval) {
 }
 
 /**
- * The frames into the strip in `el`: ten random photographs, each a link
- * that opens that photograph in the gallery (gallery.html?photo=<stem>).
+ * The frames into the strip in `el`: ten random photographs the page does
+ * not already show, each a link that opens that photograph in the gallery
+ * (gallery.html?photo=<stem>).
  * Instagram stays as the secondary line under the heading rather than
  * the destination of every frame: the gallery is where the photographs
  * live, with their places and the rest of their set.
@@ -183,8 +184,29 @@ function krFillPhotoStrip(el) {
         return copy;
     }
 
+    // The photographs the page already shows (a card's picture, the
+    // homepage's newest frames), by number. The strip is for the others:
+    // no photograph is on the page twice, and no thumbnail is asked for
+    // twice (the homepage's strip could draw one of the Latest frames
+    // above it).
+    function shownAlready() {
+        var shown = {};
+        Array.prototype.forEach.call(document.images, function(img) {
+            var found = /(?:^|\/)img\/photography\/thumb\/(\d+)(?:@2x)?\.webp/.exec(img.getAttribute('src') || '');
+            if (found) shown[found[1]] = true;
+        });
+        return shown;
+    }
+
     krPhotoPool().then(function(files) {
-        var sample = shuffleCopy(Array.isArray(files) ? files : []).slice(0, 10);
+        var all = Array.isArray(files) ? files : [];
+        var shown = shownAlready();
+        var others = all.filter(function(filename) {
+            return !shown[String(filename).replace(/\.[^.]+$/, '')];
+        });
+        // A pool the page has all but used up (a season with few frames)
+        // repeats a photograph rather than show a short strip.
+        var sample = shuffleCopy(others.length >= 10 ? others : all).slice(0, 10);
         var feed = el.querySelector('.kr-photo-strip');
         if (!feed) return;
 

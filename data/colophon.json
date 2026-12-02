@@ -9,11 +9,11 @@
   "series": 10,
   "photos": 740,
   "quotes": 571,
-  "cssSourceBytes": 571137,
-  "cssInputBytes": 877475,
-  "cssServedBytes": 312988,
+  "cssSourceBytes": 571767,
+  "cssInputBytes": 878105,
+  "cssServedBytes": 312979,
   "jsFiles": 58,
-  "jsBytes": 1943574,
+  "jsBytes": 1944603,
   "iconFontBeforeBytes": 196932,
   "iconFontAfterBytes": 8252,
   "buildScripts": 44,
@@ -26,8 +26,8 @@
   "webFontCount": 9,
   "webFontBytes": 133264,
   "cssFiles": 25,
-  "cssLines": 23979,
-  "jsLines": 34981,
+  "cssLines": 23988,
+  "jsLines": 35003,
   "dataFiles": 33,
   "tags": 13,
   "firstPost": "2026-04-10",
@@ -40,7 +40,7 @@
   "shortestPostTitle": "Every Card Has a Sketch",
   "shortestPostUrl": "blog/every-card-has-a-sketch.html",
   "averagePostWords": 2420,
-  "commits": 767,
+  "commits": 769,
   "commitsByMonth": [
     [
       "2019-12",
@@ -377,6 +377,10 @@
     [
       "2026-11",
       32
+    ],
+    [
+      "2026-12",
+      2
     ]
   ],
   "repoStart": "2019-12"

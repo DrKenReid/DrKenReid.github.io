@@ -1698,18 +1698,25 @@ sup {
   -webkit-box-orient: vertical;
   overflow: hidden; }
 
-/* --- Search hint pill ------------------------------------------------------ */
-.kr-palette-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px; }
+/* --- Search hint pill ------------------------------------------------------
+   Built by js/palette.js (insertNavButton): the menu's last item, a link
+   laid out as the other top-level links are. */
 
 /* The pill is appended to the menu by js/palette.js a moment after the
    page loads, which on a desktop bar slides every other item left by its
    width. Its place is held until it arrives: an empty inline box the pill's
    width, there only while no .kr-palette-hint is in the menu (the bar's
    menu shows only from 992px; the width is the pill's at 1200px and over,
-   and the closer-set one's below). Never held without script (below). */
+   and the closer-set one's below). Never held without script (below).
+
+   The pill's own item takes that same width, so the menu stays where it
+   was whatever the label measures: "Ctrl K" sets about 4px wider on Linux
+   than the width measured here, and a Mac's shorter label is 14px
+   narrower, and the menu jumped by that much as the pill arrived. The
+   label does not wrap; a wider one runs into the link's own right
+   padding. One rule for both boxes (the stylesheet's size budget has no
+   room for the width twice): content means nothing on the item, nor
+   nowrap on the empty box. */
 :root {
   --kr-nav-pill-slot: 104.47px; }
 
@@ -1718,10 +1725,12 @@ sup {
     --kr-nav-pill-slot: 88.47px; } }
 
 @media (min-width: 992px) {
-  .classynav > ul:not(:has(.kr-palette-hint))::after {
+  .classynav > ul:not(:has(.kr-palette-hint))::after,
+  .classynav li:has(> .kr-palette-hint) {
     content: '';
     display: inline-block;
-    width: var(--kr-nav-pill-slot); } }
+    width: var(--kr-nav-pill-slot);
+    white-space: nowrap; } }
 
 .kr-palette-kbd {
   font-size: 12px;

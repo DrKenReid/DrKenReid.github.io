@@ -1376,7 +1376,7 @@ function krLoadLiveCovers() {
 var KR_LAZY = {
     'reader': '20261130a',
     'post-end': '20261201a',
-    'photo-strip': '20261201a',
+    'photo-strip': '20261201b',
     'post-extras': '20261201a',
     'home-widgets': '20261201a',
     'bluesky-replies': '20261110a',

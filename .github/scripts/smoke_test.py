@@ -137,6 +137,11 @@ without one class), and the pin seen to fail.
                             it, and not at load for the end of a post; with
                             every one blocked a page keeps its header, footer,
                             baked related cards and the strip's heading.
+  check_strip_shows_others  The photo strip draws only photographs the page
+                            does not already show (the homepage's strip drew
+                            from every frame, now and then one of the Latest
+                            frames above it, whose thumbnail was then asked
+                            for a second time).
   check_back_to_top         At 390 the back-to-top button hides while the
                             reader scrolls down, shows on the way up, and
                             hides under a jargon card (it sat over the text
@@ -2235,6 +2240,69 @@ def check_lazy_parts(browser, base, rep):
 
 # The back-to-top button, once any fade has ended: 'shown' (displayed,
 # visible and opaque), 'hidden', or 'moving' while it fades.
+# The photographs a page shows, by frame number: `strip` in the photo strip,
+# `page` everywhere else (a card's picture, the homepage's newest frames).
+STRIP_FRAMES = r"""() => {
+    const frame = img => (/(?:^|\/)img\/photography\/thumb\/(\d+)(?:@2x)?\.webp/.exec(img.getAttribute('src') || '') || [])[1];
+    const out = {strip: [], page: []};
+    for (const img of document.images) {
+        const n = frame(img);
+        if (n) out[img.closest('.kr-photo-strip') ? 'strip' : 'page'].push(n);
+    }
+    return out;
+}"""
+
+# Frames for the strip's pool that no page shows anywhere else: the oldest
+# in the list the strip draws from.
+STRIP_SPARES = 12
+
+
+def check_strip_shows_others(browser, base, rep):
+    """The photo strip draws only photographs the page does not already
+    show. The homepage is opened once to learn which gallery frames it shows
+    outside the strip, then again with the strip's pool served as those
+    frames and STRIP_SPARES old ones: the ten in the strip must all be
+    spares. Pin: the strip drew from every frame, so on the homepage it now
+    and then held one of the Latest frames or a card's photograph. That
+    photograph was on the page twice and its thumbnail was asked for twice,
+    which the performance suite's "no same-origin URL fetched twice" saw
+    only on the visits where the draw fell that way."""
+    scope = "photo strip on index.html"
+    pool = json.loads((ROOT / "data" / "photography-standard-files.json").read_text(encoding="utf-8"))
+    context = site_context(browser, base, "dark", (1440, 900))
+    page, _sink = open_page(context, base, "index.html", rep, scope,
+                            "document.querySelectorAll('#latest-photos-row img').length > 0")
+    if not page:
+        context.close()
+        return
+    let_network_settle(page)
+    shown = sorted(set(page.evaluate(STRIP_FRAMES)["page"]), key=int)
+    page.close()
+    context.close()
+    spares = [f for f in pool if f.rsplit(".", 1)[0] not in shown][-STRIP_SPARES:]
+    served = [f"{n}.png" for n in shown] + spares
+    context = site_context(browser, base, "dark", (1440, 900))
+    context.route("**/data/photography-standard-files.json",
+                  lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(served)))
+    page, sink = open_page(context, base, "index.html", rep, scope,
+                           "document.querySelectorAll('#latest-photos-row img').length > 0")
+    if not page:
+        context.close()
+        return
+    let_network_settle(page)
+    page.evaluate("document.querySelector('.follow-area').scrollIntoView({block: 'center'})")
+    filled = wait_until(page, "document.querySelectorAll('.follow-area .kr-photo-strip img').length >= 10", PAGE_BUDGET_MS)
+    got = page.evaluate(STRIP_FRAMES)
+    both = sorted(set(got["strip"]) & set(got["page"]), key=int)
+    rep.check(scope, "the homepage shows gallery frames outside the strip, and the strip has its ten",
+              filled and len(shown) >= 2 and len(got["strip"]) == 10 and len(set(got["page"])) >= 2,
+              (shown, got))
+    rep.check(scope, "the strip holds no photograph the page already shows", not both, (both, got))
+    rep.console_errors(scope, sink)
+    page.close()
+    context.close()
+
+
 SCROLL_UP_STATE = """(b => {
     if (b.getAnimations().length) return 'moving';
     const s = getComputedStyle(b);
@@ -4238,6 +4306,7 @@ def run_pins(browser, base, rep):
     check_copy_buttons(browser, base, rep)
     check_comments_lazy(browser, base, rep)
     check_lazy_parts(browser, base, rep)
+    check_strip_shows_others(browser, base, rep)
     check_back_to_top(browser, base, rep)
     check_data_fetched_once(browser, base, rep)
     check_strip_holds(browser, base, rep)
