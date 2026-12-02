@@ -4,7 +4,7 @@ Ranking is TF-IDF cosine similarity over each post's actual body text
 (plus a small shared-tag boost), so recommendations reflect what a post
 is about rather than only its tag overlap. No external dependencies.
 The posts the end band's "Up next" pager already links to (up_next,
-which mirrors postNeighbours in js/shared-components.js) are left out, so
+which mirrors postNeighbours in js/post-end.js) are left out, so
 the cards start where the pager stops instead of repeating it.
 
 Run after adding a post to data/posts.json:
@@ -13,7 +13,7 @@ Run after adding a post to data/posts.json:
 
 Where the block goes: always inside the post's .blog-post element, as its
 last child unless it is already somewhere inside. The runtime chrome in
-js/shared-components.js (disclaimer, thanks card, comments) positions
+js/post-end.js (disclaimer, thanks card, comments) positions
 itself against a .related-posts it finds inside .blog-post, and a block
 left outside it once got a second, runtime block rendered on top. An
 existing block (inside or out) or a <div id="related-posts-section"></div>
@@ -144,7 +144,7 @@ def cosine(a, b):
 
 
 # Categories that are one subject under two names (KR_SAME_CATEGORY in
-# js/shared-components.js).
+# js/post-end.js).
 SAME_CATEGORY = {'Data Science': 'Data & AI'}
 
 
@@ -169,7 +169,7 @@ def nearest_in_category(posts, current, idx, step):
 
 def up_next(posts, current):
     """The posts the end band's "Up next" pager links to for `current`:
-    postNeighbours() in js/shared-components.js, rule for rule, so a card
+    postNeighbours() in js/post-end.js, rule for rule, so a card
     here never repeats a link directly above it. The first series with a
     neighbour gives its adjacent parts; a side it cannot fill (and both
     sides of a post in no series) falls back to the nearest post that way

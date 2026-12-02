@@ -30,10 +30,13 @@ opens with what it covers and what builds it); the section numbers below
 ## Two themes
 
 The theme is `data-theme="dark"` or `"light"` on `<html>`, set before the
-first paint by the inline script in every page's head (default dark) and
-switched by `js/theme.js`, which remembers the choice in `localStorage`
-(`kr-theme`) and keeps `<meta name="theme-color">` in step (`#1a1a1a`,
-`#faf7f2`). Where view transitions are supported the switch is a circular
+first paint by the inline script in every page's head and switched by
+`js/theme.js`. A reader's stored choice (`localStorage`, `kr-theme`) wins;
+with none, the page follows the system, light when it says
+`prefers-color-scheme: light` and dark otherwise, and keeps following a
+change of that setting until the reader picks a theme. `js/theme.js` keeps
+`<meta name="theme-color">` in step (`#1a1a1a`, `#faf7f2`). The same script
+sets `data-prose` (the reader's text size, see below). Where view transitions are supported the switch is a circular
 reveal from the button; elsewhere, and under reduced motion, a short
 cross-fade.
 
@@ -123,7 +126,8 @@ Lora and the photographs.
 | `--kr-display` | `clamp(30px, 3.6vw, 50px)` | section headings (page titles are a step above it) |
 | `--kr-display-sm` | `clamp(21px, 2.3vw, 29px)` | a smaller heading (`.section-heading--sm`), the h2s of a long-form page (`.kr-prose`) |
 | `--kr-post-h-size` (§10) | 28px on a post's h2, 21px on its h3 | a post's own headings, with `--kr-post-h-leading`, `-above`, `-below` |
-| `--kr-label-size`, `--kr-label-tracking` | 11px, 0.16em | the uppercase label (the eyebrow sets 12px, 0.18em on itself) |
+| `--kr-label-size`, `--kr-label-tracking` | 12px, 0.16em | the uppercase label (the eyebrow sets 0.18em on itself) |
+| `--kr-prose-scale` | 1; 0.89 and 1.17 under `data-prose` `s` and `l` | the reader's text size: scales post prose through the tokens it reads, and the captions and sidenotes that have a fixed size |
 | `--kr-section-y`, `--kr-section-y-tight` | `clamp(64px, 8vw, 112px)`, half of it | the vertical rhythm between sections (homepage, topic rows) |
 | `--kr-post-width` (§10) | 640px | the reading measure: 18px Lora runs 71 to 75 characters a line |
 | `--kr-prose-size`, `--kr-prose-leading` (§10) | 18px, 1.7 | post prose |
@@ -137,8 +141,12 @@ states (`--kr-bar-*`, §04), the gallery's colour swatches (`--kr-hue-*`,
 ## Type
 
 Lora (one variable file, weights 400 to 700, plus its italic) and Poppins
-are self-hosted from `fonts/vendor/`, declared in `css/local-fonts.css`,
-with no request to a font service. Each has a metric-matched local
+(five static files: 300, 400, 500, 600 and 700) are self-hosted from
+`fonts/vendor/`, declared in `css/local-fonts.css`, with no request to a
+font service. No text is set under 12px (`--kr-label-size` is the label
+floor). The faces above the fold
+are preloaded in every head (`lora-var`, `poppins-600`, `poppins-400`); a
+preload and its `@font-face` name the same url. Each has a metric-matched local
 fallback (`'Lora Fallback'`, `'Poppins Fallback'`) listed after it, so text
 set in the fallback while the real font loads takes the same space and
 nothing reflows when it arrives. Icons are Font Awesome, Themify and
@@ -182,12 +190,13 @@ bottom left, crumbs above it, over `--kr-opener-scrim` (§06).
 </section>
 ```
 
-- Add `.breadcrumb-area--listing` for an index page (blog, series),
-  where the content is what the reader came for: the banner takes about
-  a third of the screen instead of half.
-- The gallery has its own cut, `.breadcrumb-area--gallery`, taller than
-  the standard (most of the first screen, the grid still starting on
-  it), on a 2400px file in `img/bg-img/` rather than a 1920px hero.
+- Add `.breadcrumb-area--listing` for an index or content page (blog,
+  series, gallery, lab, map, quotes, subscribe), where the content is
+  what the reader came for: the banner takes about a third of the screen
+  instead of half. There is no taller cut: the gallery uses the same one.
+- An optional `<p class="page-standfirst">` under the title carries the
+  page's one-line intro; keep it to one short line, since a phone has
+  about 170px of banner for all of it.
 - The photograph stays in the inline `background-image`, where the
   parallax (`.jarallax`, run by `js/site.js`) reads it.
 - Below 768px the crumbs keep to one line and the current page's name
@@ -199,7 +208,12 @@ bottom left, crumbs above it, over `--kr-opener-scrim` (§06).
   `kr-hero` view-transition name.
 
 A post's opener (`.kr-opener`) is the same language, written into each
-post by `apply_post_opener.py`; see [COMPONENTS.md](COMPONENTS.md). A
+post by `apply_post_opener.py`; see [COMPONENTS.md](COMPONENTS.md). On a
+phone held upright (under 576px, portrait) its photograph is a phone-size
+cut, the middle 4:5 column at about half the bytes, named in
+`--kr-opener-img-s` (a gallery hero's is in `img/photography/opener/`,
+another image's is `<name>-s.webp` beside it); the preload in the head is
+gated by the same query (`HERO_SMALL_MEDIA`), so change both together. A
 photograph further down a page is a `.kr-photo-band` (§06).
 
 ### Section heading
@@ -229,6 +243,27 @@ Lora, the gradient as a short rule under it, and an optional lede (§05).
   card makes a reader wait for what is already there.
 - Don't put `.section-heading` on the `h2` itself; that is an older use in
   posts which none of these rules reach.
+
+### Lede
+
+The paragraph that opens a page or a section is one style (§05): Lora,
+17 to 19px, muted, about 60 characters wide, left-aligned. `.kr-lede` is
+the class for new markup; `.section-heading__lede` and the page-specific
+names (`.kr-series-lede`, `.kr-intro-lede`, `.kr-about-lede`,
+`.kr-colo-lede`, `.kr-reading-lede`, `.kr-listening__lede`) share its rule.
+It centres only under a centred section heading, from 576px, and only
+while it runs to about three lines; CSS cannot count lines, so a lede of
+more than about 170 characters carries `.kr-lede--long` by hand. A lede
+that sits outside a centred heading and should centre carries
+`.kr-lede--center`. Margins belong to the block around it.
+
+### Stat tiles
+
+The site's numbers on the homepage and About are one component, a
+`.kr-stat-grid` of `.home-stat` tiles (§07): a hairline tile with the
+value above its label (the label comes first in the source). Tiles are
+plain labels, never red. `.kr-stat-grid--wide` is the homepage's seven.
+A tile with a sketch (`data-live`) plays it across itself on hover.
 
 ### Buttons
 
@@ -280,15 +315,19 @@ overlay card is its title's link, so middle-click and "open in new tab"
 work anywhere on it, except the blog listing's series label, which sits
 above that link and goes to the series page. Cards carry the cursor-lit ring (`.kr-lit`), the
 cover glow (`.kr-glow-host`) and a live-cover sketch; a new card builder
-must add them itself. `.blog-tag` is a tag pill, red and outlined because
-a tag leads to the blog filtered by it; `.kr-series-chip` is neutral glass
+must add them itself. `.blog-tag` is the one tag pill, red and outlined: an `<a>` into the blog
+filtered by the tag on a post's meta line, a passive `<span>` on a card
+(the card's own link covers it). A card's category chip
+(`.post-catagory`, the first tag, top right of an overlay card) is a
+label in the glass of the series chip, not the action red. Card titles
+are Lora, 20px on an overlay card. `.kr-series-chip` is neutral glass
 because it labels. The one that links, the listing's "Part 3 · Everyday
 Ethics" (`.kr-series-chip--kicker`), keeps the glass at rest and fills
 with the action red on hover and focus.
 
 ### Labels
 
-`.kr-label` is the small uppercase label: 11px, weight 600, spaced,
+`.kr-label` is the small uppercase label: 12px, weight 600, spaced,
 `--kr-eyebrow` (§02). The eyebrow, the footer headings, the colophon's
 stat labels and the end band's slot titles are members of the same rule.
 A label is never a link.
@@ -386,8 +425,10 @@ What every component keeps to (the essay:
 - **Announcements.** A live region says what changed and stops: the
   listings' `.kr-list-counter`, the demos' throttled status line, the
   lightbox's position. Nothing announces on every frame.
-- **Carousels** have a pause button that holds (WCAG 2.2.2), start paused
-  under reduced motion, and make off-screen slides inert.
+- **Rows that move by themselves** (the photo strip) go through
+  `addCarouselPauseControl`: a pause button that holds (WCAG 2.2.2), a
+  still start under reduced motion, a hold while the pointer or focus is
+  in the row, and every frame left in the Tab order.
 
 ## Adding a component
 

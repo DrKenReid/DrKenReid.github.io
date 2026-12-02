@@ -1,10 +1,9 @@
 /**
  * site.js
  *
- * The behaviour every page needs, with no library behind it. This replaces
- * the parts of js/default-assets/active.js that used to depend on jQuery,
- * Bootstrap and the ClassyNav / jarallax / scrollUp plugins bundled in
- * js/alime.bundle.js:
+ * The behaviour every page needs, with no library behind it. It does what
+ * jQuery, Bootstrap and the ClassyNav / jarallax / scrollUp plugins the
+ * site's template shipped with once did:
  *
  *   1. Primary navigation (a drop-in replacement for the ClassyNav plugin)
  *   2. Sticky header
@@ -34,7 +33,7 @@
     // Kept in step with the plugin defaults the site used to run on, so
     // nothing shifts visually: ClassyNav's breakpoint (991) and dropdown
     // speed (500ms), scrollUp's trigger distance (300px), and the jarallax
-    // speed active.js passed in (0.5).
+    // speed the template passed in (0.5).
     var NAV_BREAKPOINT = 991;
     var DROPDOWN_SPEED = 500;
     var SCROLLUP_AT = 300;
@@ -104,23 +103,27 @@
     //
     // KEYBOARD
     //   The menu button (.classy-navbar-toggler, a <button>) and every
-    //   dd-trigger work with Enter and Space. On a desktop a dropdown opens
-    //   when keyboard focus enters its parent item: the stylesheet only
-    //   opens them on :hover, and visibility:hidden keeps their links out
-    //   of the Tab order.
+    //   dd-trigger work with Enter and Space. On a desktop Tab steps
+    //   through the top-level items alone, and ArrowDown opens the
+    //   dropdown under the one in focus (below).
     //
     // THE DESKTOP DROPDOWNS (breakpoint-off, 992px and up)
-    //   Hover opens one (CSS); keyboard focus opens one (below). Focus from
-    //   a mouse click does not: clicking a placeholder parent (href="#",
-    //   as the old Hobbies item was) focuses it, and a dropdown opened by
-    //   that stayed open after the pointer left, under the next one
-    //   hovered. Hovering another top-level item closes a
-    //   focus-opened dropdown. Escape closes either kind: a focus-opened one
-    //   hands focus back to its parent link and stays shut until focus
-    //   leaves the item or the reader presses ArrowDown (or Enter or Space
-    //   on a placeholder parent); a hover-opened one gets .kr-dd-dismissed
-    //   on its item
-    //   until the pointer leaves it.
+    //   Hover opens one (CSS). A shut one is visibility:hidden, so its
+    //   links are no Tab stops: focus on a parent link does not open it
+    //   (it used to, and Tab then walked every link of every dropdown on
+    //   the way to the page). ArrowDown on the parent link opens it and
+    //   moves focus to its first link, as do Enter and Space on a
+    //   placeholder parent (href="#", as the old Hobbies item was), whose
+    //   link goes nowhere. Inside it ArrowDown and ArrowUp step through
+    //   the links, ArrowUp from the first going back to the parent, and
+    //   Tab walks them too. It shuts when focus leaves it, by Tab, Shift+Tab
+    //   or a click elsewhere, so Tab from its last link carries on to the
+    //   next top-level item; hovering another top-level item shuts it as
+    //   well. Escape closes either kind: a keyboard-opened one hands focus
+    //   back to its parent link; a hover-opened one gets .kr-dd-dismissed
+    //   on its item until the pointer leaves it. The parent link carries
+    //   aria-expanded (and aria-controls) at this width, true while its
+    //   dropdown is open by either route.
     //
     // THE PHONE MENU'S FOCUS CONTRACT (breakpoint-on, 991px and under)
     //   Closed: the panel is visibility:hidden (style.css, "Header and
@@ -144,7 +147,8 @@
     //     with the menu still open (nothing had focus to return).
     //   Submenus: at this width a parent whose link goes somewhere
     //     (Photography, Literature, Blog: every one today) keeps its link,
-    //     and its dd-trigger is the separate, focusable toggle. A
+    //     without the desktop's aria-expanded, and its dd-trigger is the
+    //     separate, focusable toggle that carries it. A
     //     placeholder parent (href="#"), should one return, opens its
     //     submenu from the whole row and carries aria-expanded; its
     //     dd-trigger is only the chevron.
@@ -327,23 +331,31 @@
             for (var k = 0; k < open.length; k++) toggleSubmenu(open[k], false);
         }
 
-        // Placeholder rows are buttons at phone width and plain (inert)
-        // links on a desktop, where hover and focus open their dropdowns.
+        // What a submenu's parent link says of itself. On a desktop a
+        // top-level one owns its dropdown: aria-expanded and aria-controls
+        // (setExpanded keeps the first true to what is on screen). At
+        // phone width the dd-trigger beside it owns the submenu, so the
+        // link says nothing, unless it is a placeholder row, which is a
+        // button there and the toggle itself.
         function applyRowRoles(desktop) {
             var owners = nav.querySelectorAll('.classynav li.has-down');
             for (var k = 0; k < owners.length; k++) {
+                var link = owners[k].firstElementChild;
                 var row = placeholderLink(owners[k]);
                 var sub = childSubmenu(owners[k]);
-                if (!row || !sub) continue;
-                if (desktop) {
-                    row.removeAttribute('role');
-                    row.removeAttribute('aria-expanded');
-                    row.removeAttribute('aria-controls');
-                } else {
+                if (!link || link.tagName !== 'A' || !sub) continue;
+                if (row && !desktop) {
                     row.setAttribute('role', 'button');
-                    row.setAttribute('aria-controls', sub.id);
-                    row.setAttribute('aria-expanded',
-                        owners[k].classList.contains('kr-sub-open') ? 'true' : 'false');
+                } else {
+                    link.removeAttribute('role');
+                }
+                if (desktop ? topItem(owners[k]) === owners[k] : row) {
+                    link.setAttribute('aria-controls', sub.id);
+                    link.setAttribute('aria-expanded',
+                        !desktop && owners[k].classList.contains('kr-sub-open') ? 'true' : 'false');
+                } else {
+                    link.removeAttribute('aria-controls');
+                    link.removeAttribute('aria-expanded');
                 }
             }
         }
@@ -367,19 +379,23 @@
                 // The panel is visible from this frame on (its visibility
                 // has no delay on the way in), so the link can take focus
                 // now; preventScroll because the panel is still sliding in.
-                // The header's CSS keeps visibility out of the links'
-                // transitions, but a link that ever transitions it again
-                // (a `transition: all` anywhere up the cascade) refuses
-                // focus for that one frame, so it is asked again on the
-                // next rather than the menu opening with nothing focused.
+                // Under reduced motion the page-wide rule shortens every
+                // transition to a few microseconds instead of removing it,
+                // so the panel's visibility still flips a frame or two
+                // late and the link refuses focus until then (so would a
+                // link that transitions visibility itself). It is asked
+                // again on each frame, a few at most, rather than the menu
+                // opening with nothing focused.
                 var first = menu.querySelector('.classynav a[href]');
                 if (first) {
                     first.focus({ preventScroll: true });
-                    if (document.activeElement !== first) {
-                        window.requestAnimationFrame(function () {
-                            if (isOpen()) first.focus({ preventScroll: true });
-                        });
-                    }
+                    var tries = 0;
+                    var retry = function () {
+                        if (document.activeElement === first || !isOpen() || ++tries > 8) return;
+                        first.focus({ preventScroll: true });
+                        window.requestAnimationFrame(retry);
+                    };
+                    if (document.activeElement !== first) window.requestAnimationFrame(retry);
                 }
                 return;
             }
@@ -462,14 +478,13 @@
             if (e.persisted && isOpen()) setMenu(false, { returnFocus: false });
         });
 
-        // --- desktop: open a dropdown when keyboard focus enters its item ---
+        // --- desktop: the keyboard's way into a dropdown ---
         // The stylesheet only reveals dropdowns on :hover, and
-        // visibility:hidden keeps their links out of the tab order, so
-        // without this a keyboard user can never reach them. See "THE
-        // DESKTOP DROPDOWNS" above for what closes one.
+        // visibility:hidden keeps a shut one's links out of the Tab order,
+        // so Tab passes along the top-level items and ArrowDown is what
+        // opens the dropdown under one. See "THE DESKTOP DROPDOWNS" above
+        // for the whole contract.
         var focusOpened = null;
-        // The top-level item whose focus-opened dropdown Escape closed.
-        var escaped = null;
 
         function topItem(node) {
             return node && node.closest ? node.closest('.classynav > ul > li') : null;
@@ -480,80 +495,104 @@
             return sub && sub.classList.contains('dropdown') ? sub : null;
         }
 
-        // Keyboard focus, not the focus a mouse click leaves behind. Where
-        // :focus-visible is unknown, every focus counts, as it used to.
-        function keyboardFocus(el) {
-            try {
-                return el.matches(':focus-visible');
-            } catch (err) {
-                return true;
+        // The parent link's aria-expanded, on a desktop only: at phone
+        // width the dd-trigger carries it (toggleSubmenu).
+        function setExpanded(item, open) {
+            var link = item.firstElementChild;
+            if (isDesktop() && link && link.hasAttribute('aria-expanded')) {
+                link.setAttribute('aria-expanded', open ? 'true' : 'false');
             }
+        }
+
+        // Whether the pointer is holding an item's dropdown open.
+        function hoverHolds(item) {
+            return item.matches(':hover') && !item.classList.contains('kr-dd-dismissed');
         }
 
         function hideFocusDropdown() {
             if (!focusOpened) return;
+            var item = focusOpened.parentNode;
             focusOpened.style.removeProperty('opacity');
             focusOpened.style.removeProperty('visibility');
             focusOpened.style.removeProperty('top');
+            focusOpened.style.removeProperty('transition-property');
             focusOpened = null;
+            setExpanded(item, hoverHolds(item));
         }
 
+        // Visibility is taken out of the dropdown's transition while the
+        // keyboard holds it open. Left in (classy-nav.css transitions
+        // every property), it still computes to hidden for the first
+        // frames of the fade, and a link inside refuses focus until it
+        // does not: ArrowDown opened the dropdown and left focus behind.
         function showFocusDropdown(sub) {
             if (focusOpened === sub) return;
             hideFocusDropdown();
+            sub.style.setProperty('transition-property', 'opacity, top');
             sub.style.setProperty('opacity', '1');
             sub.style.setProperty('visibility', 'visible');
             sub.style.setProperty('top', '100%');
             focusOpened = sub;
+            setExpanded(sub.parentNode, true);
         }
 
+        // A keyboard-opened dropdown shuts as soon as focus is anywhere
+        // but inside it: on its own parent link (Shift+Tab, ArrowUp), on
+        // the next item (Tab from its last link) or out of the header.
         nav.addEventListener('focusin', function (e) {
-            if (!isDesktop()) return;
-            var item = topItem(e.target);
-            if (item !== escaped) escaped = null;
-            var sub = dropdownOf(item);
-            if (sub && !escaped && keyboardFocus(e.target)) {
-                showFocusDropdown(sub);
-            } else if (!sub || focusOpened !== sub) {
-                hideFocusDropdown();
-            }
+            if (focusOpened && !focusOpened.contains(e.target)) hideFocusDropdown();
         });
         nav.addEventListener('focusout', function (e) {
-            if (nav.contains(e.relatedTarget)) return;
-            hideFocusDropdown();
-            escaped = null;
+            if (!nav.contains(e.relatedTarget)) hideFocusDropdown();
         });
 
         // ArrowDown on a top-level link, or Enter or Space on a placeholder
-        // one (href="#"), opens its dropdown: the way back in after Escape,
-        // or after a click left focus there without opening it.
+        // one (href="#"), opens its dropdown and moves focus to the first
+        // link in it; inside, the arrows step through the links.
         nav.addEventListener('keydown', function (e) {
             if (!isDesktop()) return;
             var item = topItem(e.target);
             var sub = dropdownOf(item);
-            if (!sub || e.target !== item.firstElementChild) return;
-            var opens = e.key === 'ArrowDown' || e.key === 'Down' ||
-                (placeholderLink(item) && isActivationKey(e));
-            if (!opens) return;
+            if (!sub) return;
+            var down = e.key === 'ArrowDown' || e.key === 'Down';
+            var up = e.key === 'ArrowUp' || e.key === 'Up';
+            var links = sub.querySelectorAll('a[href]');
+            var to = null;
+            if (e.target === item.firstElementChild) {
+                if (!down && !(placeholderLink(item) && isActivationKey(e))) return;
+                showFocusDropdown(sub);
+                to = links[0];
+            } else if (down || up) {
+                var at = Array.prototype.indexOf.call(links, e.target);
+                if (at === -1) return;
+                to = links[at + (down ? 1 : -1)] || (up ? item.firstElementChild : null);
+            } else {
+                return;
+            }
             e.preventDefault();
-            escaped = null;
-            showFocusDropdown(sub);
+            if (to) to.focus();
         });
 
-        // Pointing at another top-level item closes a focus-opened dropdown,
-        // so two are never open at once.
+        // Pointing at another top-level item closes a keyboard-opened
+        // dropdown, so two are never open at once.
         nav.addEventListener('mouseover', function (e) {
             if (!focusOpened || !isDesktop()) return;
             var item = topItem(e.target);
             if (item && item !== focusOpened.parentNode) hideFocusDropdown();
         });
 
-        // A dismissed hover dropdown opens again once the pointer has left.
+        // The pointer opens a dropdown through CSS, so aria-expanded
+        // follows it in and out here; a dismissed hover dropdown opens
+        // again once the pointer has left.
         var ddItems = nav.querySelectorAll('.classynav > ul > li');
         for (i = 0; i < ddItems.length; i++) {
             if (!dropdownOf(ddItems[i])) continue;
+            ddItems[i].addEventListener('mouseenter', function () {
+                setExpanded(this, true);
+            });
             ddItems[i].addEventListener('mouseleave', function () {
                 this.classList.remove('kr-dd-dismissed');
+                setExpanded(this, focusOpened === dropdownOf(this));
             });
         }
 
@@ -561,15 +600,15 @@
             if (focusOpened) {
                 var item = focusOpened.parentNode;
                 var link = item.firstElementChild;
+                var inside = focusOpened.contains(document.activeElement);
                 hideFocusDropdown();
-                escaped = item;
-                if (link && item.contains(document.activeElement) &&
-                    document.activeElement !== link) {
-                    link.focus();
-                }
+                if (link && inside) link.focus();
             }
             var hovered = nav.querySelector('.classynav > ul > li:hover');
-            if (hovered && dropdownOf(hovered)) hovered.classList.add('kr-dd-dismissed');
+            if (hovered && dropdownOf(hovered)) {
+                hovered.classList.add('kr-dd-dismissed');
+                setExpanded(hovered, false);
+            }
         }
 
         // --- breakpoint tracking ---
@@ -589,7 +628,6 @@
                 closeAllSubmenus();
             } else {
                 hideFocusDropdown();
-                escaped = null;
             }
             applyRowRoles(desktop);
         }

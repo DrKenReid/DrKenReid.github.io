@@ -85,11 +85,13 @@ In registry order. "Fixer" is what `--fix` runs when the check fails.
 | `lively` | `build_lively_package.py --check` | the script | `wallpaper/kenreid-slideshow-lively.zip`, the slideshow as a Lively wallpaper, lists what it can show, the subjects, places and sounds in its Customise menu: a new kind of slideshow, place, subject or sound leaves the menu without it. Fast. |
 | `quote-wall` | `generate_quote_wall.py --check` | the script | A quotation added to `data/quotes-all.json` is missing from the static `quotes.html`, or the count in its lede is stale. Fast. |
 | `publications` | `generate_publications.py --check` | the script | The publication list on `data_science.html` and its JSON-LD disagree with `data/publications.json`. Fast. |
-| `listing` | `generate_listing_fallback.py --check` | the script | A reader without JavaScript cannot find a new post: the `<noscript>` lists on `blog.html`, `series.html` and the series pages are stale. Fast. |
+| `listing` | `generate_listing_fallback.py --check` | the script | A reader without JavaScript cannot find a new post: the `<noscript>` lists on `blog.html`, `series.html` and the series pages are stale; or the first cards baked into `blog.html` (between its `listing-cards` markers, `BAKED_COUNT` of them) are not what `createBlogCardElement`, `addExcerpt` and `addSeriesChip` in `js/blog.js` would build for the newest posts. Fast. |
+| `search-words` | `generate_search_words.py --check` | the script | `data/search-words.json`, the distinctive words of each post's text that the palette and the blog's search box read, is not what the posts' prose now yields: a post was added or edited. After every generator that edits a post's text, before the audit. Fast. |
 | `series-band` | `generate_series_band.py --check` | the script | The "Read in order" band under the blog grid names the wrong three series, or a stale part count, reading time or summary: a part was published, or a series page's meta description changed, without rebuilding it. Fast. |
 | `sitemap` | `generate_sitemap.py --check` | the script | A new page or post is missing from `sitemap.xml`, a deleted one stays, or a `lastmod` is wrong. Fast. |
 | `monochrome` | `detect_monochrome.py --check` | the script | The gallery's B&W filter disagrees with the pixels. Needs Pillow, so CI runs it in the browser job. |
 | `post-head` | `generate_post_head.py --check` | `--fix` | A post's head is missing a canonical element (share card, BreadcrumbList, manifest, feed link, asset stamps) or its JSON-LD disagrees with `posts.json`. What it cannot derive (a missing share card, a bad `updated` date) stays a failure for a person. Before the stylesheet build, because the pruner reads the JSON-LD it rewrites. Fast. |
+| `site-chrome` | `generate_site_chrome.py --check` | `--fix` | A page's baked skip link, header or footer (between its `site-header` / `site-footer` markers) differs from what `krHeaderHtml` / `krFooterHtml` in `js/shared-components.js` build, or a page's slots or `renderHeader` call cannot be read. Needs Node, as `js-tests` does. The copyright year is not compared. Fast. |
 | `css-prune` | `css_prune.py --selftest` | none | The pruner loses a pattern (mixed quotes, a `'stem-' + n` class) and the build silently drops live rules. Fast. |
 | `css-rules` | `check_css.py --check` | `--update-baseline` | A `var()` of a property nothing sets, a property nothing reads, a duplicate rule, a second print block, or a rise in the raw-colour, `!important` or hand-written dark-rule counts (`.github/css-baseline.json`), over `style.css` and the sheets loaded only on occasion (`css/season.css`, `css/seasons/*.css`, `css/birthday.css`, `css/season-off.css`) read as one. Fast. |
 | `css` | `minify_css.py --check` | the script | `style.min.css` is not a fresh build of `style.css`, including when new HTML uses a class the last build pruned. After every generator that writes HTML. Fast. |
@@ -125,7 +127,12 @@ where a suite asks it to.
   every canvas post for fit, progress, reproducibility, keyboard
   operation and reduced motion; runs every hover sketch for 120 frames;
   and runs the regression pins, one per bug that shipped and was fixed
-  (its docstring lists each with its bug). `--only` runs one part:
+  (its docstring lists each with its bug; among them the baked header,
+  skip link and footer present with scripts off, a single one of each with
+  scripts on, and the same DOM whether the page was served with them or
+  built them, `check_no_jquery`, `check_theme_default`,
+  `check_share_surfaces`, `check_copy_buttons`, `check_comments_lazy`,
+  `check_skip_link`, `check_lightbox_strip_stop` and `check_lazy_parts`: each lazy file asked for once, from the folder the page is in, only by a page that uses it, not at load for a post's end band, and with every one blocked a page keeps its header, footer, baked related cards and the strip's heading). `--only` runs one part:
   `pages`, `sweep`, `canvas`, `sketches`, `pins` or `classes`.
 - **`check_post_template.py`** reads every post in `posts.json` at
   1440x900 in dark (and five spread through the list in light): one end
@@ -133,7 +140,10 @@ where a suite asks it to.
   chrome, one sidenote per cited reference, reading progress reaching
   the end mark, the cursor-lit ring (`.kr-lit`) on every related card, a
   contents rail where
-  there are four or more sections, no overflow, a quiet console. Give it
+  there are four or more sections, no overflow, a quiet console. The end
+  band is completed by `js/post-end.js` only when the end is within 2500px,
+  so the suite scrolls to `NEAR_END` (2200px short of the foot) before it
+  reads the band; the smoke suite's `NEAR_END` is the same wait. Give it
   paths to check only those posts:
   `check_post_template.py blog/<slug>.html`.
 - **`perf_budget.py`** measures six templates at a phone and a desktop
@@ -168,6 +178,10 @@ real files in a `vm` (`tests/js/runtime.js` is the shared loader).
 | `test_contrast.py` | every text token and the focus ring clear AA on every surface, in both themes, and so do they and each season's brand pair under every season's token blocks |
 | `test_decisions.py` | decisions that look like mistakes (`overflow: clip` on the opener, gradient text inside `@supports`, derived tokens restated in the dark block) |
 | `test_generate_post_head.py` | the post head template, one `--fix` pass from an old post, idempotence |
+| `test_apply_post_opener.py` | the phone-size opener photograph: its size (the middle 4:5 column, no taller than `SMALL_HEIGHT`, never enlarged), its file name (a gallery hero's goes where the gallery's rendition checks do not look) and the property the opener writes |
+| `test_generate_listing_fallback.py` | the cards baked into `blog.html`: their hooks, escaping and loading attributes, and that the baked cards and the no-script list never overlap |
+| `test_generate_search_words.py` | what is read from a post (prose only), what is kept (no stop words, nothing the title, tags or summary already say), the order, and the size cap |
+| `test_generate_site_chrome.py` | what the generator reads from a page (options, footer prefix, share button), the marker pairs, line endings, the year left out of `--check`, and that every tracked page is current |
 | `test_generate_publications.py` | the publication list's order, markup and refusals, the All button's count, and every stated size of the site's own PDFs |
 | `test_generate_quote_wall.py` | the baked quote wall: cards in order, and the lede's count following the collection |
 | `test_generate_read_times.py` | which words count: every word for `words`, and for `readMinutes` all but the code in a folded listing |
@@ -191,12 +205,16 @@ real files in a `vm` (`tests/js/runtime.js` is the shared loader).
 | `test_sitelib.py` | the shared helpers, on the cases their old copies disagreed on |
 | `test_structured_data.py` | the homepage and Data Science describe the same person |
 | `test_external_links.py` | what the weekly link report counts as gone, a redirect that never arrives or stops at a sign-in page included |
+| `tests/js/lazy.test.js` | the lazy loader and the stubs: `krLoadLazy` asks for `js/<name>.js` once, from the right folder, and never rejects; a stub waits for its file, then calls the real function, and ends the call when the file did not define the name; the files' own entry points. `runtime.js` loads the lazy files after the core by default (`lazy: false` for the core alone) |
+| `tests/js/reader.test.js` | `js/reader.js`'s pure helpers: which posts are new since the last visit, the saved position and when "Continue" is offered, and the "% read" note on a card |
+| `tests/js/palette.test.js`, `palette-fuzzy.test.js`, `palette-text.test.js` | the palette's ranking, its typo tolerance ("Did you mean", the edit distance, page aliases), and the rows for words found only in a post's text (`data/search-words.json`) |
+| `tests/js/site-markup.test.js` | the header, skip link and footer builders: the current item and `aria-current`, links under each page's base path, the baked item classes, nothing from `posts.json` in the markup, the footer from `KR_PAGES`, the share button on a page and not on a post |
 | `tests/js/bookshelf.test.js` | ISO weeks and reading sessions on the calendar; how the shelf's year buttons group the years; which copy of a cover each use shows, and that none is asked of Goodreads |
 | `tests/js/bookwall.test.js` | the cover wall's filters and sorts: a re-read in each year it was read, a Read Count the dates do not show, the publication and length bands, rows OR within and AND across, an author matched whole, titles without articles and authors by surname, and a book with no year or page count last both ways |
 | `tests/js/listening.test.js` | the listening calendar: which ISO week a Last.fm chart week is drawn in, months adding up to the weeks they replace, the shades, and the figures (streaks, the busiest year and week, who led most weeks) |
 | `tests/js/bluesky-replies.test.js` | the Bluesky replies under a post: which are shown (none blocked, labelled or hidden), two levels and the links on, links cut by UTF-8 bytes, and that an answer of any shape cannot become markup, a script address or an exception |
 | `tests/js/kr-viz.test.js` | the demo engine's run button (Run again once finished), Restart playing on, Step, starting at half the main canvas, the short-screen height cap, what a link to a run carries and what the engine refuses from one, and the full-screen button and sizes |
-| `tests/js/lightbox.test.js` | the photographs' lightbox caption markup, its exposure line (and none for a frame with no camera data), and which thumbnail stands in while a full frame loads |
+| `tests/js/lightbox.test.js` | the photographs' lightbox caption markup, its exposure line (and none for a frame with no camera data), which thumbnail stands in while a full frame loads, the words an item announces, where a contained picture sits in its box, and that a browser with no `<dialog>` leaves links alone |
 | `tests/js/post-runtime.test.js` | the end band's routes and neighbours (and the pager saying when it leaves the series), related cards' series chips, lead-ins, sidenote references |
 | `tests/js/site-chrome.test.js` | `KR_PAGES`, the pager's page list, topic rows, the prerender rules, `krThumbSrcset` |
 

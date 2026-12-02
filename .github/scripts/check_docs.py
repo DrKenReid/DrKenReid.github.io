@@ -12,7 +12,7 @@ js/kr-viz.js". A rename that leaves one of those behind sends that reader to
 a file that is not there, and nothing else notices: the component doc sat in
 blog/ for months after the audit had stopped pointing at it, and two
 stylesheet comments still gave the carousel script's old path long after it
-moved under js/default-assets/.
+moved.
 
 WHAT IT READS
 
@@ -21,8 +21,7 @@ WHAT IT READS
       A link is resolved from the Markdown file's own folder, as GitHub
       resolves it.
   Comments and docstrings
-      in the first-party scripts (js/*.js, js/default-assets/*.js and the
-      service worker, sw.js; the minified vendor files and js/vendor/ are
+      in the first-party scripts (js/*.js and the service worker, sw.js; the minified vendor files and js/vendor/ are
       not ours), the Python under .github/scripts/ and tests/, the
       workflows and hooks under .github/, and style.css. Only the
       comments: a path in code is the code's business, and a wrong one
@@ -114,9 +113,7 @@ COMMENT_GLOBS = (
     (".github/workflows/*.yml", "hash"),
 )
 # Third-party code inside js/: the minified libraries and js/vendor/.
-# alime.bundle.js is two vendor plugins under a header of ours; its
-# comments are the plugins' own.
-NOT_OURS = re.compile(r"(\.min\.js$|^js/vendor/|^js/alime\.bundle\.js$)")
+NOT_OURS = re.compile(r"(\.min\.js$|^js/vendor/)")
 
 # A bare file name in the docs counts as a path when it ends in one of
 # these, so `posts.json` must be some tracked file's name.
@@ -533,7 +530,7 @@ def scope(tree: Tree) -> tuple[list[str], list[tuple[str, str]]]:
             if fnmatch.fnmatchcase(f, pattern) and not NOT_OURS.search(f):
                 code.append((f, lang))
     # js/*.js as a pathspec crosses folders; as an fnmatch pattern it does
-    # too, which is what takes in js/default-assets/active.js.
+    # too, which takes in any script in a subfolder of js/.
     return docs, code
 
 

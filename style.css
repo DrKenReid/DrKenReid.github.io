@@ -83,8 +83,6 @@
 @import url(css/bootstrap.min.css);
 @import url(css/animate.css);
 @import url(css/default-assets/classy-nav.css);
-@import url(css/owl.carousel.min.css);
-@import url(css/magnific-popup.css);
 @import url(css/font-awesome.min.css);
 @import url(css/default-assets/themify-icons.css);
 @import url(css/style.css);
@@ -155,7 +153,7 @@
      tokens so a label that needs its own (the section eyebrow is 12px at
      0.18em) sets them on itself, and the scroll flourish that animates
      the tracking (§05) ends on whatever the label's own value is. */
-  --kr-label-size: 11px;
+  --kr-label-size: 12px;
   --kr-label-tracking: 0.16em;
   /* --- Surfaces -------------------------------------------------------------
      The ground a thing sits on, from the page up:
@@ -424,6 +422,14 @@ main {
 .skip-link:focus {
   transform: translate(-50%, 0); }
 
+/* The link lands on the page's h1 (krBindHeader lends it tabindex="0"
+   for the visit; bootstrap's reset takes the outline off tabindex="-1"),
+   which takes the ring below like anything else with a tabindex, so the
+   visitor sees where focus went. A post's h1 is read out
+   but not drawn, and there the page moves to the article instead; the
+   homepage's is not drawn either, and its headline takes the ring for it
+   (a rule in index.html's own style block). */
+
 /* --- Elements ------------------------------------------------------------ */
 
 * {
@@ -440,6 +446,16 @@ h6 {
   color: #252525;
   line-height: 1.3;
   font-weight: 600; }
+
+a {
+  /* A property list, not the default "all": the focus ring is an outline
+     and must be there on the frame focus lands, not fade in over 500ms.
+     On the bare element only, at (0,0,1), so a component's own
+     `transition` (a floating link's visibility flip, a reduced-motion
+     `transition: none`) still wins, as it did when only the duration
+     was set below. */
+  transition-property: color, background-color, border-color, text-decoration-color, opacity,
+    transform, box-shadow, width, letter-spacing, margin, background-position, background-size, fill, stroke; }
 
 a,
 a:active,
@@ -803,7 +819,6 @@ button:focus:not(:focus-visible) {
 .kr-label,
 .section-eyebrow,
 .kr-footer-heading,
-.kr-home-quote__attr,
 .kr-colo-stat dt,
 .kr-colo-subh,
 .kr-reading__h,
@@ -895,6 +910,22 @@ svg.kr-glyph {
 @media (prefers-reduced-motion: no-preference) {
   .kr-for-still {
     display: none; } }
+
+/* Small print and inline code scale down from the text around them, and
+   on a smaller line came to 11px. The floor is 12px; larger text keeps
+   the usual proportion. */
+small,
+.small {
+  font-size: max(80%, 12px); }
+
+code,
+kbd,
+samp {
+  font-size: max(87.5%, 12px); }
+
+sub,
+sup {
+  font-size: max(75%, 12px); }
 
 /* Lazy images fade in rather than pop. shared-components.js adds
    .img-lazy-fade to an image below the fold and .img-loaded once it has
@@ -1010,7 +1041,7 @@ svg.kr-glyph {
   background: var(--kr-action-fill);
   color: var(--kr-on-action-fill);
   box-shadow: var(--kr-shadow-1);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: 0.06em;
@@ -1037,7 +1068,7 @@ svg.kr-glyph {
   border: 1px solid currentColor;
   border-radius: 999px;
   font-family: 'Poppins', 'Poppins Fallback', sans-serif;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.6;
   letter-spacing: 0.06em;
@@ -1271,8 +1302,10 @@ svg.kr-glyph {
 /* The fixed header: the template's classy-nav bar (css/default-assets/
    classy-nav.css, imported above, does the menu mechanics), the site's
    wordmark, the Ctrl K search pill, the dropdowns, the phone menu and the
-   theme toggle. renderHeader in js/shared-components.js writes the
-   markup; site.js runs the phone menu and the sticky state (krInitNav,
+   theme toggle. krHeaderHtml in js/shared-components.js writes the
+   markup, baked into every page's HTML (the page generator runs the same
+   function) and built by renderHeader for a page whose slot is empty;
+   site.js runs the phone menu and the sticky state (krInitNav,
    NAV_BREAKPOINT 991, the width at which classy-nav switches
    .breakpoint-off to .breakpoint-on); theme.js runs the toggle.
 
@@ -1559,9 +1592,10 @@ svg.kr-glyph {
 /* --- Dropdowns ------------------------------------------------------------ */
 .breakpoint-off .classynav ul li .dropdown {
   width: 210px;
+  border: 1px solid var(--kr-hairline);
   background-color: var(--kr-surface-3);
-  box-shadow: 0 2px 40px 8px rgba(15, 15, 15, 0.15);
-  border-radius: 6px; }
+  box-shadow: var(--kr-shadow-2);
+  border-radius: var(--kr-radius-md); }
 
 .breakpoint-off .classynav ul li .dropdown li a {
   border-bottom-color: color-mix(in srgb, var(--kr-ink) 6%, transparent); }
@@ -1586,9 +1620,10 @@ svg.kr-glyph {
 .classy-navbar .classynav .dropdown li.active > a {
   color: var(--kr-action); }
 
-/* Blog dropdown needs room for full series titles on one line */
+/* Blog dropdown needs room for full post and series titles on one line
+   or two, not three. */
 .classynav ul li .dropdown.kr-nav-dd-wide {
-  width: 260px; }
+  width: 330px; }
 
 /* Photo Map, Every Book and Quote Wall render as indented children of the
    item above. */
@@ -1612,7 +1647,7 @@ svg.kr-glyph {
   border-top: 1px solid color-mix(in srgb, var(--kr-ink) 12%, transparent);
   list-style: none;
   padding: 12px 30px 4px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -1625,7 +1660,7 @@ svg.kr-glyph {
     display: inline !important;
     padding: 0 !important;
     border-bottom: none;
-    font-size: 10px !important;
+    font-size: 12px !important;
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase !important;
@@ -1669,8 +1704,27 @@ svg.kr-glyph {
   align-items: center;
   gap: 7px; }
 
+/* The pill is appended to the menu by js/palette.js a moment after the
+   page loads, which on a desktop bar slides every other item left by its
+   width. Its place is held until it arrives: an empty inline box the pill's
+   width, there only while no .kr-palette-hint is in the menu (the bar's
+   menu shows only from 992px; the width is the pill's at 1200px and over,
+   and the closer-set one's below). Never held without script (below). */
+:root {
+  --kr-nav-pill-slot: 104.47px; }
+
+@media (min-width: 992px) and (max-width: 1199px) {
+  :root {
+    --kr-nav-pill-slot: 88.47px; } }
+
+@media (min-width: 992px) {
+  .classynav > ul:not(:has(.kr-palette-hint))::after {
+    content: '';
+    display: inline-block;
+    width: var(--kr-nav-pill-slot); } }
+
 .kr-palette-kbd {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   border: 1px solid currentColor;
@@ -1884,6 +1938,11 @@ svg.kr-glyph {
   visibility: visible;
   transition: opacity 0.4s ease, visibility 0s linear 0s; }
 
+@media (prefers-reduced-motion: reduce) {
+  .classy-nav-container.breakpoint-on::before,
+  .kr-menu-open .classy-nav-container.breakpoint-on::before {
+    transition: none; } }
+
 /* Rows on the menu's own surface, separated by hairlines; a submenu sits
    on a faint tint of the ink so it reads as nested in either theme. */
 .header-area .breakpoint-on .classynav > ul > li > a {
@@ -1963,6 +2022,81 @@ svg.kr-glyph {
 
 .header-area .breakpoint-on .classynav ul li .dd-trigger:focus-visible {
   outline-offset: -4px; }
+
+/* --- Header without script (baked markup, nothing built by script) -----
+   The header, skip link and footer are in each page's HTML (krHeaderHtml
+   and krFooterHtml in js/shared-components.js, written into the page by
+   the page generator), so a visit with scripting off still has a menu.
+   Under (scripting: none) alone, which a browser that runs script never
+   matches, so nothing below touches the script-driven bar:
+   - the bar is always its solid state, since .sticky is script's, and the
+     place held for the Search pill (above) is not, since nothing adds it;
+   - a dropdown opens on focus within its item as well as on hover, with
+     no fade, so the very next Tab finds its links (a fading one is still
+     hidden on the frame it starts);
+   - the controls that need script (theme toggle, menu button, "Share this
+     page", the Ctrl K hint) are not shown;
+   - at 991px and under, where the phone menu is script's, the bar is in the
+     page's flow and the seven sections wrap beneath the wordmark as a plain
+     list (.breakpoint-off stays on the container, as it was baked). The
+     dropdowns are left out there: each section's page leads to its pages,
+     and the footer lists them all. */
+@media (scripting: none) {
+  .main-header-area {
+    --kr-bar-ink: var(--kr-bar-solid-ink);
+    --kr-bar-action: var(--kr-bar-solid-action);
+    --kr-bar-line: var(--kr-bar-solid-line);
+    --kr-bar-fill: var(--kr-bar-solid-fill);
+    --kr-bar-fill-hover: var(--kr-bar-solid-fill-hover);
+    --kr-bar-mark: var(--kr-bar-solid-mark);
+    --kr-bar-mark-from: var(--kr-bar-solid-mark-from); }
+
+  .main-header-area::before {
+    opacity: 0; }
+
+  .main-header-area::after {
+    opacity: 1; }
+
+  .classynav > ul:not(:has(.kr-palette-hint))::after {
+    display: none; }
+
+  .breakpoint-off .classynav ul li:focus-within > .dropdown {
+    opacity: 1;
+    visibility: visible;
+    top: 100%;
+    transition-duration: 0s; }
+
+  .header-area .theme-toggle,
+  .header-area .classy-navbar-toggler,
+  .kr-footer-share,
+  .kr-footer-hint {
+    display: none; } }
+
+@media (scripting: none) and (max-width: 991.98px) {
+  .header-area {
+    position: relative; }
+
+  .main-header-area,
+  .classy-nav-container .classy-navbar {
+    height: auto; }
+
+  .classy-nav-container .classy-navbar {
+    flex-wrap: wrap;
+    padding: 6px 0 4px; }
+
+  .breakpoint-off .classy-navbar > .classy-menu {
+    flex: 0 0 100%;
+    margin-left: 0; }
+
+  .breakpoint-off .classynav > ul {
+    display: flex;
+    flex-wrap: wrap; }
+
+  .classy-nav-container .classy-navbar .classynav > ul > li > a {
+    line-height: 44px; }
+
+  .breakpoint-off .classynav ul li .dropdown {
+    display: none; } }
 
 /* ==== :: §05 Section headings ==== */
 /* One heading for every section of every page: a stone eyebrow, the h2
@@ -2062,6 +2196,16 @@ svg.kr-glyph {
 
 .section-heading.section-heading--sm h2::after {
   width: 40px;
+  margin-top: 14px; }
+
+/* A heading that is itself a link already carries the underline
+   (.kr-heading-link, §02); a second rule under it would double it. */
+:root .section-heading h2:has(.kr-heading-link)::after {
+  content: none; }
+
+/* A bare line straight under the heading (the photo strip's Instagram
+   link) sat against the rule; the lede has its own margin and is left. */
+.section-heading.text-center h2 + p:not([class]) {
   margin-top: 14px; }
 
 /* Doubled class so it outranks ".text-center .section-heading h2::after"
@@ -2178,24 +2322,40 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
    The paragraph that opens a page or a section: Lora, a step above body
    size, in the muted ink so the heading above it keeps the lead. One
    look under several names: .kr-lede for new markup, .section-heading__lede
-   under a section heading, .kr-series-lede on the series pages (§09) and
-   .kr-reading-lede on books.html (§14). Where it sits (its width, its
-   margins, whether it centres) belongs to the block around it and is set
-   there; only the type is here, so every lede on the site reads the same.
+   under a section heading, .kr-series-lede on the series pages (§09),
+   .kr-reading-lede on books.html (§14), .kr-intro-lede on the homepage
+   (§07), .kr-about-lede on About and Data Science (§17), .kr-colo-lede on
+   the colophon and .kr-listening__lede on Music (§17). Lora, about 60
+   characters wide, left-aligned. It centres only under a centred section
+   heading, from 576px, and only while it is three lines or fewer: CSS
+   cannot count lines, so a lede of more than about 170 characters carries
+   .kr-lede--long (written by hand, as is .kr-lede--center for one that sits
+   outside a centred heading and should centre). Where the block sits
+   (margins) belongs to the block around it.
      <p class="kr-lede">One or two sentences that say what the page is.</p> */
 .kr-lede,
 .section-heading__lede,
 .kr-series-lede,
-.kr-reading-lede {
+.kr-reading-lede,
+.kr-intro-lede,
+.kr-about-lede,
+.kr-colo-lede,
+.kr-listening__lede {
+  max-width: 60ch;
   font-family: 'Lora', 'Lora Fallback', Georgia, 'Times New Roman', serif;
   font-size: clamp(17px, 1.4vw, 19px);
   line-height: 1.65;
+  text-align: left;
   color: var(--kr-muted);
   text-wrap: pretty; }
 
 .section-heading__lede {
-  max-width: 62ch;
   margin: 18px auto 0; }
+
+@media only screen and (min-width: 576px) {
+  .section-heading.text-center .section-heading__lede:not(.kr-lede--long),
+  .kr-lede--center:not(.kr-lede--long) {
+    text-align: center; } }
 
 /* ==== :: §06 Openers ==== */
 /* The photograph every page and post opens on, and the band that brings
@@ -2203,8 +2363,8 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
    type in white and the photograph's gold over a scrim that deepens toward
    the words (--kr-opener-scrim), the title in Lora, the crumbs above it.
      .breadcrumb-area        the page opener (every top-level page)
-     --listing               its shorter cut for an index page
-     --gallery               its taller cut, for the gallery alone
+     --listing               its shorter cut, for an index or a content page
+                             (blog, lab, map, quotes, gallery)
      .kr-photo-band         a photograph band further down a page
      .kr-opener              the post opener, written into each post by
                              .github/scripts/apply_post_opener.py
@@ -2241,8 +2401,8 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
 
    Sizes: min(52vh, 520px) tall from 768px, 170px below it, both growing
    with the content. .breadcrumb-area--listing (below) is the shorter cut
-   for an index page, --gallery the taller one. .page-standfirst has no page yet, so the pruner
-   leaves it out of style.min.css until one uses it.
+   for an index or a content page (it carries the page's one-line intro as
+   its .page-standfirst).
 
    The template's form (the h1 before the crumbs, .row.h-100 >
    .col-12 wrappers, .text-center, .justify-content-center) renders the
@@ -2278,8 +2438,17 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
 /* The opener's scrim, shared through --kr-opener-scrim: dark under the
    header, clear across the middle of the frame, deepest behind the
    title. It replaces .bg-overlay's flat wash on this element only. */
+/* The header's labels sit on the photograph itself, in the top 70px,
+   where the shared scrim is only about 0.4 black by the bar's foot: over
+   a bright or coloured frame (sign lettering, code in colour) the labels
+   fell under 4.5:1. A second wash holds the top of the frame darker and
+   is gone by 150px, so the rest of the picture keeps its light. The
+   phone's own wash (below) replaces both. */
 .breadcrumb-area.bg-overlay::after {
-  background: var(--kr-opener-scrim); }
+  background:
+    linear-gradient(180deg, rgba(8, 8, 8, 0.5) 0, rgba(8, 8, 8, 0.4) 70px, rgba(8, 8, 8, 0) 150px),
+    var(--kr-opener-scrim); }
+
 
 /* On a phone the banner is about 170px and its crumbs sit 53-64% of the
    way down, in the shared scrim's light middle (0.38 black at 52%):
@@ -2347,6 +2516,13 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
    default cannot grey it, as with the opener's own type. */
 .breadcrumb-area .page-standfirst {
   color: rgba(255, 255, 255, 0.95); }
+
+/* A link in the standfirst takes the photograph's peach, underlined, as
+   in the photo band. */
+.breadcrumb-area .page-standfirst a {
+  color: var(--kr-photo-from);
+  text-decoration: underline;
+  text-underline-offset: 3px; }
 
 .breadcrumb-area .breadcrumb {
   width: fit-content;
@@ -2487,25 +2663,6 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
     height: auto;
     min-height: clamp(260px, 34vh, 320px); } }
 
-/* --- Gallery banner ---------------------------------------------------
-   .breadcrumb-area--gallery is the one opener taller than the standard:
-   on the gallery the photograph is the point, so it takes most of the
-   first screen, while the grid still starts on it at 1440x900
-   (GALLERY_GRID_TOP_MAX in smoke_test.py). Its frame is a 2400px file
-   (img/bg-img/gallery-opener.webp), sharp on a high-density screen once
-   the banner and the parallax layer enlarge it. Below 768px it keeps the
-   shared scrim: the phone wash darkens everything from the middle down,
-   which on a banner this tall would bury the photograph.
-     <section class="breadcrumb-area breadcrumb-area--gallery ..."> */
-.breadcrumb-area.breadcrumb-area--gallery {
-  min-height: 56vh; }
-  @media only screen and (min-width: 768px) {
-    .breadcrumb-area.breadcrumb-area--gallery {
-      min-height: min(72vh, 720px); } }
-  @media only screen and (max-width: 767px) {
-    .breadcrumb-area--gallery.bg-overlay::after {
-      background: var(--kr-opener-scrim); } }
-
 /* --- Photo band (.kr-photo-band) ----------------------------------------
    A full-width section with a photograph behind it, lower on a page
    (About's "Get in Touch"). It sets white as the band's colour, so a
@@ -2571,6 +2728,17 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
   inset: 0;
   background: var(--kr-opener-img) center / cover no-repeat;
   transform: scale(1.04); }
+
+/* On a phone held upright the opener is a tall box (about 390 x 575), so
+   the photograph is scaled by its height and cropped at the sides: a
+   1200px picture is shown at roughly 800 wide. --kr-opener-img-s is that
+   picture cut to its middle 4:5 and no taller than needed (written by
+   apply_post_opener.py; a post without one keeps the full file). The
+   width and orientation are the preload's media query too
+   (HERO_SMALL_MEDIA in generate_post_head.py): change both. */
+@media (max-width: 575.98px) and (orientation: portrait) {
+  .kr-opener__media::before {
+    background-image: var(--kr-opener-img-s, var(--kr-opener-img)); } }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
@@ -2737,6 +2905,91 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
     padding-top: 90px;
     padding-bottom: 40px; } }
 
+/* --- Text size control (js/reader.js) --------------------------------------
+   A small outlined button at the end of the opener's date line (white on
+   the scrim in both themes, like the line), and its panel of three
+   choices. The panel is a popover where the browser has one, placed at the
+   button from --kr-prose-x and --kr-prose-y; elsewhere
+   .kr-prose-panel--plain is shown by .is-open. The choice is data-prose on
+   <html> (§10 Measure). Script only: .kr-prose-ctl, .kr-prose-btn,
+   .kr-prose-panel, .kr-prose-panel--plain, .kr-prose-opt. */
+.kr-prose-ctl {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+  letter-spacing: 0;
+  text-transform: none; }
+
+.kr-prose-btn {
+  min-width: 32px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-family: 'Lora', 'Lora Fallback', Georgia, serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer; }
+
+.kr-prose-btn:hover {
+  box-shadow: inset 0 0 0 1px currentColor; }
+
+.kr-prose-panel {
+  position: fixed;
+  top: var(--kr-prose-y, 0);
+  bottom: auto;
+  left: min(var(--kr-prose-x, 8px), calc(100vw - 268px));
+  inset-inline-end: auto;
+  z-index: 120;
+  width: 252px;
+  height: auto;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 6px;
+  gap: 4px;
+  border: 1px solid var(--kr-hairline);
+  border-radius: var(--kr-radius-md);
+  background: var(--kr-surface-2);
+  color: var(--kr-ink);
+  box-shadow: var(--kr-shadow-2);
+  letter-spacing: 0;
+  text-transform: none; }
+
+.kr-prose-panel:popover-open {
+  display: flex; }
+
+.kr-prose-panel--plain {
+  display: none; }
+
+.kr-prose-panel--plain.is-open {
+  display: flex; }
+
+.kr-prose-opt {
+  flex: 1 1 0;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--kr-radius-sm);
+  background: transparent;
+  color: var(--kr-ink);
+  font-family: 'Poppins', 'Poppins Fallback', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer; }
+
+.kr-prose-opt:hover {
+  border-color: var(--kr-hairline); }
+
+.kr-prose-opt.active {
+  border-color: var(--kr-action);
+  color: var(--kr-action);
+  font-weight: 600; }
+
 /* --- Long titles -----------------------------------------------------------
    apply_post_opener.py adds kr-opener--long to a post whose title runs
    past 60 characters (LONG_TITLE there). About fifteen characters fit a
@@ -2759,9 +3012,9 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
    literature.html's (with .kr-home-quote--hold).
 
    Built by: the hero is markup in index.html; js/hero-evolve.js paints
-   its evolved headline; shared-components.js renders the photo strip (an
-   Owl carousel, with the pause button addCarouselPauseControl in
-   js/default-assets/active.js adds), the quotation band (krQuoteRotator)
+   its evolved headline; shared-components.js renders the photo strip (a
+   scrolling row, with the pause button addCarouselPauseControl adds),
+   the quotation band (krQuoteRotator)
    and the Now strip (renderNowStrip).
    Runtime classes: .kr-hero-latest--pending (removed when posts.json
    arrives),
@@ -2866,7 +3119,19 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
 /* The headshot composite: the face sits at 66% x with headroom baked
    in, so keep it in frame when cover-cropping (.bg-img forces center). */
 .slide-bg--portrait {
-  background-position: 66% 25% !important; }
+  --kr-portrait-pos: 66% 25%;
+  background-position: var(--kr-portrait-pos) !important; }
+
+/* On a phone the cover crop is a 390px slice of a wide photograph and the
+   face lands behind the headline and the lines under it. Slide the crop
+   so the face sits at the right edge, and darken from the top down (the
+   scrim above runs sideways, which does nothing at this width) so the
+   white type keeps its contrast over whatever is left behind it. */
+@media (max-width: 767px) {
+  .slide-bg--portrait {
+    --kr-portrait-pos: 50% 25%; }
+  .single-welcome-slide.bg-overlay::after {
+    background: linear-gradient(180deg, color-mix(in srgb, black 74%, transparent) 0%, color-mix(in srgb, black 70%, transparent) 62%, color-mix(in srgb, black 40%, transparent) 100%); } }
 
 .welcome-slides .slide-bg {
   animation: kr-kenburns 14s ease-out forwards; }
@@ -3092,9 +3357,12 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
   border-radius: 10px;
   overflow: clip; }
 
+/* The clamps below are a ceiling, not a layout: with a reader's own text
+   spacing (WCAG 1.4.12: 1.5 line height, 0.12em letters, 0.16em words)
+   the words run to four or five lines, and the box grows to hold them. */
 .kr-hero-latest__sum {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin-top: 10px;
@@ -3167,9 +3435,8 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
     animation: none; } }
 
 /* The pause button for a rotating carousel (WCAG 2.2.2), which today is
-   the photo strip: addCarouselPauseControl
-   (js/default-assets/active.js) adds it
-   and labels it with what pressing it does. White ring, since the site's
+   the photo strip: addCarouselPauseControl (js/shared-components.js)
+   adds it and labels it with what pressing it does. White ring, since the site's
    red one is hard to see on a photograph. */
 .carousel-pause-btn {
   position: absolute;
@@ -3194,54 +3461,92 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
 .carousel-pause-btn:focus-visible {
   background-color: #fc6060; }
 
+/* Forced colours drop the fill, which was this button's only edge. */
+@media (forced-colors: active) {
+  .carousel-pause-btn {
+    border: 1px solid ButtonText; } }
+
 .carousel-pause-btn:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px; }
 
 /* --- Intro and numbers -----------------------------------------------------
-   The intro paragraph, then the site's numbers (posts, words, photographs,
-   books, quotes), filled at load from the data files by index.html's
-   script. The numbers are a definition list with the value above its
-   label; the label is visually first in the source, so column-reverse. */
-.kr-intro-lede {
-  font-size: clamp(17px, 1.35vw, 19px);
-  line-height: 1.75;
-  color: #5a5348;
-  max-width: 680px;
-  margin: 0 auto; }
-
-[data-theme="dark"] .kr-intro-lede {
-  color: #b9b2a8; }
-
-.home-stats-bar dl {
+   The intro paragraph (.kr-intro-lede, a lede, §05), then the site's
+   numbers (posts, words, photographs, books, quotes), filled at load from
+   the data files by index.html's script. The numbers are the stat tiles,
+   one component on the homepage and on About (.kr-stat-grid of
+   .home-stat): a hairline tile with the value above its label (the label
+   is first in the source, so column-reverse). Tiles are plain labels,
+   not links, so nothing about them is red; a tile with a sketch
+   (data-live) plays it across itself on hover, the stage laid behind the
+   words (.kr-stat-stage, §20), so a tile is as tall as its words and no
+   taller. The grid is flex-wrap with grown tiles: two to a row on a
+   phone, three from 576px, and no row ever ends in a lone tile.
+   .kr-stat-grid--wide is the homepage's seven: a full-width lead tile and
+   three pairs on a phone, four then three from 576px, one row from
+   1200px. */
+.kr-stat-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   margin: 0; }
 
-.home-stats-bar .home-stat {
+.kr-stat-grid .home-stat {
+  position: relative;
   display: flex;
+  flex: 1 1 calc(50% - 6px);
   flex-direction: column-reverse;
-  /* column-reverse packs from the bottom; anchor content to the top instead
-     so the scrobbles sparkline (injected between value and label) hangs
-     below the row rather than shoving its icon and number upward */
-  justify-content: flex-end; }
+  justify-content: center;
+  min-width: 0;
+  padding: 14px 14px;
+  border: 1px solid var(--kr-hairline);
+  border-radius: var(--kr-radius-md);
+  background: var(--kr-surface-card); }
 
-.home-stats-bar dd {
+@media (max-width: 575.98px) {
+  .kr-stat-grid--wide .home-stat:first-child {
+    flex-basis: 100%; } }
+
+@media (min-width: 576px) {
+  .kr-stat-grid .home-stat {
+    flex-basis: calc(33.333% - 8px); }
+  .kr-stat-grid--wide .home-stat {
+    flex-basis: calc(25% - 9px); } }
+
+@media (min-width: 1200px) {
+  .kr-stat-grid--wide .home-stat {
+    flex: 1 1 0; } }
+
+.home-stat dd {
   margin: 0; }
 
 .home-stat-value {
-  font-size: clamp(26px, 2.6vw, 36px);
+  font-size: clamp(24px, 2.2vw, 30px);
   font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.02em; }
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--kr-ink); }
 
 .home-stat-label {
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-size: 12px;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--kr-eyebrow); }
 
+/* The homepage's tiles carry a small icon in the corner. */
 .home-stat-icon {
-  opacity: 0.45;
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: var(--kr-eyebrow);
   font-size: 15px; }
+
+/* While its sketch runs the tile is a dark stage (§20), whichever theme
+   the page is in, so its words go light. */
+.home-stat.kr-live-on .home-stat-value,
+.home-stat.kr-live-on .home-stat-label,
+.home-stat.kr-live-on .home-stat-icon {
+  color: var(--kr-show-ink); }
 
 /* --- Latest (index.html) -----------------------------------------------------
    What is new on the site, a lane per kind: the blog's three newest posts
@@ -3403,7 +3708,7 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
     top: 6px;
     left: 6px;
     padding: 2px 7px;
-    font-size: 10px; }
+    font-size: 12px; }
   .kr-latest-list .mb-30 {
     margin-bottom: 12px; } }
 
@@ -3428,35 +3733,25 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
     top: 6px;
     left: 6px;
     padding: 2px 7px;
-    font-size: 10px; }
+    font-size: 12px; }
   .kr-latest-row--three .kr-latest-list .mb-30 {
     margin-bottom: 12px; } }
 
 /* --- Sketch stages ---------------------------------------------------------
-   The strip under each stat tile holds
-   room for a canvas that only runs where initLiveCovers
-   (shared-components.js) loads the sketches: a pointer that can hover,
-   and no request for reduced motion. Anywhere else they were an empty 50
-   to 70px under every tile (the phone's stats band ran to 541px), so they
-   take room only under the same condition. The stages' own look is in
-   §20.
-   The empty stage was also what spaced the stat rows once they wrap (two
-   to a row on a phone), so without it the rows take a gap of their own,
-   and give it back where the stage returns. */
+   The stage behind each stat tile's words holds the canvas of a sketch
+   that only runs where initLiveCovers (shared-components.js) loads the
+   sketches: a pointer that can hover, and no request for reduced motion.
+   Anywhere else there is no canvas to hold, so there is no stage. Its
+   look (it fills the tile) is in §20. */
 .kr-stat-stage {
   display: none; }
 
-.kr-home .home-stats-bar .row {
-  row-gap: 24px; }
-
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .kr-stat-stage {
-    display: block; }
-  .kr-home .home-stats-bar .row {
-    row-gap: 0; } }
+    display: block; } }
 
 /* --- Photo strip (renderPhotoStrip) -----------------------------------------
-   Ten photographs in an Owl row near the foot of most pages. Each frame is
+   Ten photographs in a scrolling row near the foot of most pages. Each frame is
    a link into the gallery (gallery.html?photo=<stem>) rather than a
    picture with an Instagram link that only existed on hover (and so never
    for a keyboard: visibility: hidden cannot take focus). The hover panel
@@ -3475,6 +3770,44 @@ html.kr-js.kr-scroll-fallback .section-eyebrow {
 
 .follow-area .section-heading {
   margin-bottom: 34px; }
+
+/* The row (.kr-photo-strip, built by renderPhotoStrip): native sideways
+   scrolling that snaps to a frame, so a swipe, the wheel and the keyboard
+   work with no script; addCarouselPauseControl only advances it, and a
+   frame focused off screen is scrolled into view by the browser. The
+   scrollbar is hidden (the pause button and the swipe are the controls).
+   --kr-strip-n is how many frames show: two on a phone, ten from 1200px,
+   where every frame fits and nothing scrolls. */
+.kr-photo-strip {
+  --kr-strip-n: 2;
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none; }
+
+.kr-photo-strip::-webkit-scrollbar {
+  display: none; }
+
+.kr-photo-strip > .single-instagram-item {
+  flex: 0 0 calc(100% / var(--kr-strip-n));
+  scroll-snap-align: start; }
+
+@media (min-width: 576px) {
+  .kr-photo-strip {
+    --kr-strip-n: 3; } }
+
+@media (min-width: 768px) {
+  .kr-photo-strip {
+    --kr-strip-n: 4; } }
+
+@media (min-width: 992px) {
+  .kr-photo-strip {
+    --kr-strip-n: 5; } }
+
+@media (min-width: 1200px) {
+  .kr-photo-strip {
+    --kr-strip-n: 10; } }
 
 .single-instagram-item {
   position: relative;
@@ -3584,48 +3917,22 @@ box-shadow: none; }
 
 /* --- The quotation band ------------------------------------------------------
    One quotation at a time from data/quotes-home.json, rotating: Lora at
-   display size, the source as a label, and one big quotation mark hanging
-   over the opening line. literature.html runs the same band with its own
+   display size and the source in italic sentence case under it. The
+   quotation carries its own quotation marks from the script, so the band
+   draws no second one. literature.html runs the same band with its own
    quotations and .kr-home-quote--hold (below); krQuoteRotator in
-   shared-components.js drives both.
-   The mark is drawn by CSS rather than written into the markup: it is
-   pure decoration (the quotation already carries its own quotation marks
-   from the script), and a stray curly quote in the HTML is the thing
-   audit_site.py rightly complains about. The empty alt text after the
-   slash keeps it off screen readers where that is supported. */
+   shared-components.js drives both. */
 .kr-home-quote {
   background: var(--kr-surface-1);
   border-top: 1px solid var(--kr-hairline);
   border-bottom: 1px solid var(--kr-hairline);
-  padding: 64px 20px 72px;
+  padding: 44px 20px 40px;
   text-align: center; }
 
 .kr-home-quote__inner {
   position: relative;
   max-width: 780px;
   margin: 0 auto; }
-
-.kr-home-quote__inner::before {
-  content: "\201C" / "";
-  position: absolute;
-  top: -46px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-family: Lora, 'Lora Fallback', Georgia, serif;
-  font-size: 130px;
-  line-height: 1;
-  pointer-events: none;
-  opacity: 0.5;
-  /* Gradient text needs the @supports guard: transparent text with no
-     background-clip is invisible text. Falls back to the flat brand red. */
-  color: var(--kr-brand-from); }
-
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .kr-home-quote__inner::before {
-    background: var(--kr-brand-gradient);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent; } }
 
 /* The script measures every quotation and holds the tallest as a
    min-height on the block below, so swapping one for another never moves
@@ -3655,9 +3962,12 @@ box-shadow: none; }
   font-size: clamp(18px, 1.8vw, 22px);
   line-height: 1.6; }
 
-/* The source, a .kr-label (§02). */
+/* The source: italic sentence case, in the stone of a label. */
 .kr-home-quote__attr {
-  margin: 0; }
+  margin: 0;
+  font-size: 15px;
+  font-style: italic;
+  color: var(--kr-eyebrow); }
 
 /* The book in the attribution links to it on Goodreads (krQuoteRotator):
    red, as every link is, underlined clear of the capitals. Its focus
@@ -3787,10 +4097,7 @@ box-shadow: none; }
 
 @media only screen and (max-width: 767px) {
   .kr-home-quote {
-    padding: 52px 18px 56px; }
-  .kr-home-quote__inner::before {
-    font-size: 96px;
-    top: -34px; } }
+    padding: 36px 18px 32px; } }
 
 /* The hold, for literature.html's band. It stops the countdown while a
    pointer rests on the band or keyboard focus is on one of its arrows,
@@ -3877,7 +4184,7 @@ box-shadow: none; }
   min-width: 0; }
 
 .kr-now-label {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -3889,7 +4196,7 @@ box-shadow: none; }
   line-height: 1.45;
   color: #252525;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden; }
 
@@ -4070,8 +4377,8 @@ box-shadow: none; }
    section before a band closes with the same space, so the edge sits
    midway between the two blocks of content. */
 .kr-home .kr-home-quote {
-  padding-top: var(--kr-section-y);
-  padding-bottom: var(--kr-section-y); }
+  padding-top: var(--kr-section-y-tight);
+  padding-bottom: var(--kr-section-y-tight); }
 
 /* The numbers close the Latest section, and the Now strip follows the
    photographs, so both take the tight unit where they meet the section
@@ -4168,11 +4475,12 @@ box-shadow: none; }
   margin-bottom: 8px; }
 
 .blog-card-title {
-  font-size: 18px;
+  font-family: 'Lora', 'Lora Fallback', Georgia, serif;
+  font-size: 19px;
   font-weight: 600;
   color: #333;
   margin-bottom: 10px;
-  line-height: 1.4; }
+  line-height: 1.35; }
 
 /* The token, not #c53030: at (0,3,0) this outranks the dark title colour
    below, and the light red sat on the dark card at 2.84:1. */
@@ -4271,26 +4579,24 @@ box-shadow: none; }
 .single-post-area:hover .post-thumbnail img {
   transform: scale(1.04); }
 
-/* The category chip. White on #fc6060 was 3.0:1; on #c53030 it is
-   5.47:1, in both themes, since the chip sits on the card's photograph
-   either way. It is tags[0], the tag the blog listing can filter by. */
+/* The category chip: tags[0], a label and not a link (the title's link
+   covers the card), so it wears the glass of the series chip below, not
+   the action red. */
 .single-post-area .post-catagory {
   position: absolute;
-  top: 15px;
-  right: 15px;
+  top: 10px;
+  right: 10px;
   z-index: 20;
-  padding: 2px 15px;
-  border-radius: 2px;
-  background-color: #c53030;
-  color: #ffffff;
+  padding: 3px 10px;
+  border: 1px solid var(--kr-show-line);
+  border-radius: 999px;
+  background: var(--kr-photo-chip);
+  color: var(--kr-show-ink);
   font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase; }
-
-.single-post-area .post-catagory:hover,
-.single-post-area .post-catagory:focus {
-  font-weight: 500;
-  background-color: #000000; }
+  font-weight: 600;
+  line-height: 1.5;
+  text-transform: none;
+  pointer-events: none; }
 
 .single-post-area .post-content {
   position: absolute;
@@ -4327,6 +4633,11 @@ box-shadow: none; }
   top: 0;
   left: -11px; }
 
+/* The Read chip (§01) is an outlined pill of its own, not a third fact
+   in the line: no separator before it. */
+.single-post-area .post-content .post-meta > .kr-read-mark::before {
+  content: none; }
+
 /* The title is a heading, the link inside it takes the heading's colour
    rather than the theme's link red, and the heading keeps the link's old
    weight and leading. Its :hover red still applies, and since every point
@@ -4334,6 +4645,7 @@ box-shadow: none; }
    card is pointed at: the one sign that the whole card is the link. */
 .single-post-area .post-content .post-title {
   margin-bottom: 0;
+  font-family: 'Lora', 'Lora Fallback', Georgia, 'Times New Roman', serif;
   font-size: 20px;
   font-weight: 500;
   line-height: 1.5;
@@ -4445,7 +4757,7 @@ box-shadow: none; }
   -webkit-backdrop-filter: blur(8px) saturate(140%);
   backdrop-filter: blur(8px) saturate(140%);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1.5;
@@ -4735,11 +5047,11 @@ a.kr-series-chip--kicker:is(:hover, :focus) {
    without stacking more classes on top of them.
 
    Each card is a size container, so its type follows the tile's own
-   width rather than the column classes that gave it that width. Any tile
-   460px or wider is a lead and sets its title in Lora, larger: the
+   width rather than the column classes that gave it that width. Every
+   title is Lora; any tile 460px or wider is a lead and sets it larger: the
    masonry's half-width tiles at desktop, the full-width ones on a
    tablet, the lone card of a filtered page. A phone's single column
-   (under 460px) gets a plainer step up from the quarter tiles' 15px.
+   (under 460px) gets a plainer step up from the quarter tiles' 16px.
    Every size stays above the 13px meta line over it: at 13px the quarter
    tiles' title and date were the same size, and the title did not read
    as the tile's heading. */
@@ -4747,17 +5059,17 @@ a.kr-series-chip--kicker:is(:hover, :focus) {
   container-type: inline-size; }
 
 #blog-grid .single-post-area .post-title {
-  font-size: 15px;
+  font-family: 'Lora', 'Lora Fallback', Georgia, 'Times New Roman', serif;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.35; }
 
 @container (min-width: 340px) {
   #blog-grid .single-post-area .post-title {
-    font-size: 16px; } }
+    font-size: 17px; } }
 
 @container (min-width: 460px) {
   #blog-grid .single-post-area .post-title {
-    font-family: 'Lora', 'Lora Fallback', Georgia, 'Times New Roman', serif;
     font-size: clamp(22px, 4.8cqi, 30px);
     font-weight: 600;
     line-height: 1.22;
@@ -4843,7 +5155,7 @@ a.kr-series-chip--kicker:is(:hover, :focus) {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 300ms; }
+  transition: color 300ms, background-color 300ms, border-color 300ms; }
   .gallery-filter-btn:hover {
     border-color: #c53030;
     color: #c53030; }
@@ -4887,30 +5199,41 @@ a.kr-series-chip--kicker:is(:hover, :focus) {
    or quotation below the fold, so under 768px the row is one line that
    scrolls sideways, as the listings' facet rows do (.kr-facet-row__btns,
    below). The padding keeps the focus ring (3px out, 3px thick) inside
-   the scroller, which clips it. The auto margins on the end pills centre
+   the scroller, which clips it, and clear of the 20px fade at each end
+   that tells the reader there is more to scroll to. The blog's toolbar
+   (Filter, Sort, Type, Series) is the same row. The auto margins on the end pills centre
    the row while it fits and fall to zero once it overflows, where
    justify-content: center would push the first pills out of reach.
    renderFilterBar (shared-components.js) scrolls the row to keep in view
    the pill just pressed, a ?tag= deep link's, and the one keyboard focus
    moves to. */
 @media only screen and (max-width: 767px) {
-  .gallery-filters.gallery-filters--scroll {
+  .gallery-filters.gallery-filters--scroll,
+  .kr-blog-toolbar {
+    display: flex;
     flex-wrap: nowrap;
     justify-content: flex-start;
     gap: 6px;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 7px 8px 9px;
+    padding: 7px 28px 9px;
     overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch; }
-  .gallery-filters--scroll .gallery-filter-btn {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, black 20px, black calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, black 20px, black calc(100% - 20px), transparent 100%); }
+  .gallery-filters--scroll .gallery-filter-btn,
+  .kr-blog-toolbar .gallery-filter-btn {
     flex: 0 0 auto;
     white-space: nowrap; }
-  .gallery-filters.gallery-filters--scroll .gallery-filter-btn {
+  .gallery-filters.gallery-filters--scroll .gallery-filter-btn,
+  .kr-blog-toolbar .gallery-filter-btn {
     margin: 0; }
-  .gallery-filters.gallery-filters--scroll .gallery-filter-btn:first-child {
+  .gallery-filters.gallery-filters--scroll .gallery-filter-btn:first-child,
+  .kr-blog-toolbar .gallery-filter-btn:first-child {
     margin-left: auto; }
-  .gallery-filters.gallery-filters--scroll .gallery-filter-btn:last-child {
+  .gallery-filters.gallery-filters--scroll .gallery-filter-btn:last-child,
+  .kr-blog-toolbar .gallery-filter-btn:last-child {
     margin-right: auto; } }
 
 /* The dark twins restate hover and .active because the dark base rule
@@ -4951,9 +5274,8 @@ a.gallery-filter-btn:focus:not(:hover) {
   color: #ffffff; }
 
 /* --- Gallery filter toggles (.kr-gallery-toggles) -----------------------------
-   The top of the gallery is three light layers: the banner (title,
-   Slideshow, Photo map, Follow), a one-line .kr-gallery-intro, and the
-   filter bar. The bar (.kr-gallery-bar) is a line of pill toggles
+   The top of the gallery is two light layers: the banner (title, a
+   one-line standfirst, Slideshow, Photo map, Follow) and the filter bar. The bar (.kr-gallery-bar) is a line of pill toggles
    (Subject, Place, Orientation, Colour) in gallery.html, each naming the
    filter in force, with the number of photographs shown and, while any filter
    is in force, a Reset text button at its end (.kr-gallery-status). A
@@ -4967,14 +5289,7 @@ a.gallery-filter-btn:focus:not(:hover) {
    grid scrolls past, on the page's own surface so photographs pass
    under it, and lets go at the end of the gallery section.
    Script-only class: .is-set. */
-.kr-gallery-intro {
-  max-width: 640px;
-  margin: 0 auto 18px;
-  font-size: 16px;
-  text-align: center;
-  color: var(--kr-muted); }
-
-/* With no heading above the intro, the section's 80px top padding
+/* With no heading above the grid, the section's 80px top padding
    (.section-padding-80) was an empty band under the banner; half does. */
 .alime-portfolio-area.section-padding-80 {
   padding-top: 40px; }
@@ -5065,7 +5380,7 @@ a.gallery-filter-btn:focus:not(:hover) {
 
 .kr-gallery-toggle::after {
   content: "\25BE";
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1; }
 
 .kr-gallery-toggle[aria-expanded="true"]::after {
@@ -5108,8 +5423,11 @@ a.gallery-filter-btn:focus:not(:hover) {
     max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 7px 6px 9px;
-    overscroll-behavior-x: contain; }
+    padding: 7px 28px 9px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, black 20px, black calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, black 20px, black calc(100% - 20px), transparent 100%); }
   .kr-gallery-toggle {
     flex: 0 0 auto;
     white-space: nowrap; }
@@ -5612,6 +5930,9 @@ a.gallery-filter-btn:focus:not(:hover) {
   color: var(--kr-muted); }
 
 .kr-archive .kr-archive__series {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--kr-muted);
   text-decoration: underline;
   text-decoration-color: var(--kr-hairline);
@@ -5623,7 +5944,7 @@ a.gallery-filter-btn:focus:not(:hover) {
   text-decoration-color: currentColor; }
 
 .kr-archive__live {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -5648,6 +5969,60 @@ a.gallery-filter-btn:focus:not(:hover) {
   .kr-archive__mins {
     min-width: 0; } }
 
+/* --- Reader marks on the listing (js/reader.js, blog.html) ------------------
+   "New since your last visit": one line above the result count, with a
+   dismiss button. The text is a .kr-list-counter (role="status"); only the
+   layout and the button are new. Script only: .kr-newsince,
+   .kr-newsince__text, .kr-newsince__x, .kr-pos-note. */
+.kr-newsince {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 6px; }
+
+.kr-newsince__text {
+  margin: 0; }
+
+.kr-newsince__x {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--kr-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer; }
+
+.kr-newsince__x:hover {
+  background: var(--kr-surface-1);
+  color: var(--kr-ink); }
+
+/* The "New" badge in an archive row has no cover to sit on: it takes its
+   place in the row's meta line. */
+.kr-archive__meta .kr-new-badge {
+  position: static;
+  align-self: center;
+  box-shadow: none; }
+
+/* "60% read" after a card's date: the Read mark's outline (§02), dashed,
+   in the colour of the line it sits in. */
+.kr-pos-note {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 7px;
+  border: 1px dashed currentColor;
+  border-radius: 999px;
+  font-family: 'Poppins', 'Poppins Fallback', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  vertical-align: 1px; }
+
 /* --- Start here (blog.html; built by js/blog.js) -----------------------------
    Four posts picked by hand for a first visit, under the first page of
    posts and its pager while the listing is not narrowed (blog.js sets
@@ -5669,7 +6044,7 @@ a.gallery-filter-btn:focus:not(:hover) {
 
 .kr-start__why {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -5708,6 +6083,15 @@ a.gallery-filter-btn:focus:not(:hover) {
 .kr-series-band .blog-card-excerpt,
 .kr-start .blog-card-excerpt {
   margin-bottom: 0; }
+
+/* Start here: a long title is set as it falls (the balanced wrap broke a
+   fifteen-word title into five short lines), and the tags stand clear of
+   the summary above them. */
+.kr-start .blog-card-title {
+  text-wrap: pretty; }
+
+.kr-start .blog-card-tags {
+  margin-top: 12px; }
 
 .kr-series-band .kr-btn-row {
   margin-top: 8px; }
@@ -5812,6 +6196,31 @@ a.gallery-filter-btn:focus:not(:hover) {
 @media (min-width: 992px) {
   :root {
     --kr-post-bleed: 60px; } }
+
+/* Text size (js/reader.js sets data-prose on <html>; the "Aa" panel in
+   the opener). "s" and "l" scale the post's type through the tokens the
+   prose rules already read; --kr-prose-scale also sizes what has a fixed
+   pixel size (captions, sidenotes). The measure is not touched. */
+:root {
+  --kr-prose-scale: 1; }
+
+html[data-prose="s"] {
+  --kr-prose-scale: 0.89;
+  --kr-prose-size: 16px; }
+
+html[data-prose="l"] {
+  --kr-prose-scale: 1.17;
+  --kr-prose-size: 21px; }
+
+html[data-prose] .blog-post figcaption {
+  font-size: max(12px, calc(14px * var(--kr-prose-scale))); }
+
+html[data-prose] .blog-post blockquote footer {
+  font-size: max(12px, calc(13px * var(--kr-prose-scale))); }
+
+@media (min-width: 1360px) {
+  html[data-prose] .kr-sidenote {
+    font-size: max(12px, calc(12.5px * var(--kr-prose-scale))); } }
 
 .blog-post {
   box-sizing: border-box;
@@ -6056,9 +6465,10 @@ a.gallery-filter-btn:focus:not(:hover) {
     linear-gradient(rgba(252, 96, 96, 0.4), rgba(252, 96, 96, 0.4)),
     linear-gradient(#fc6060, #fc6060); }
 
-/* External-link marker in prose */
+/* External-link marker in prose, figure captions and table cells */
 .blog-post p a[href^="http"]:not([href*="kenreid.co.uk"]):not(.cite-ref)::after,
-.blog-post li a[href^="http"]:not([href*="kenreid.co.uk"])::after {
+.blog-post li a[href^="http"]:not([href*="kenreid.co.uk"])::after,
+.blog-post :is(figcaption, td, th) a[href^="http"]:not([href*="kenreid.co.uk"], .cite-ref, .img-lightbox, :has(img))::after {
   content: '\2197';
   font-size: 0.72em;
   margin-left: 2px;
@@ -6112,7 +6522,13 @@ a.gallery-filter-btn:focus:not(:hover) {
 /* --- Meta line (renderPostMeta) -----------------------------------------
    Under an opener it carries only the tags and the RSS link; the kicker
    above has the date and read time. Each tag is a link to the blog
-   filtered by it. */
+   filtered by it. On a post whose posts.json record has `updated` later
+   than its date, script puts span.kr-post-updated ("Updated 12 Nov 2026")
+   ahead of the tags; it takes the line's own colour and size. */
+.blog-post .blog-meta .kr-post-updated {
+  margin-right: 6px;
+  white-space: nowrap; }
+
 .blog-post .blog-meta a.blog-tag {
   text-decoration: none;
   transition: background-color 0.15s ease, border-color 0.15s ease; }
@@ -6240,7 +6656,7 @@ a.gallery-filter-btn:focus:not(:hover) {
 .kr-series .kr-series-part-n {
   display: inline-block;
   min-width: 4.6em;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -6280,6 +6696,22 @@ a.gallery-filter-btn:focus:not(:hover) {
     border: 0;
     clip-path: inset(50%);
     white-space: nowrap; } }
+
+/* The box is put into the text by script once it has counted four
+   sections, so the text under it would jump down by its height (66px
+   with its margins). Until it arrives, the line it goes after holds
+   that room: the series line when there is one, else the meta line. A
+   post whose sections sit inside other blocks is counted by the script
+   and not here, and keeps its small jump. */
+@media (max-width: 1239.98px) {
+  .blog-post:not(:has(.kr-toc-mobile)):has(> h2:nth-of-type(4)) > .kr-series,
+  .blog-post:not(:has(.kr-toc-mobile, .kr-series)):has(> h2:nth-of-type(4)) > .blog-meta {
+    padding-bottom: 66px; } }
+
+@media (min-width: 1240px) {
+  .blog-post[data-no-toc]:not(:has(.kr-toc-mobile)):has(> h2:nth-of-type(4)) > .kr-series,
+  .blog-post[data-no-toc]:not(:has(.kr-toc-mobile, .kr-series)):has(> h2:nth-of-type(4)) > .blog-meta {
+    padding-bottom: 66px; } }
 
 .kr-toc-mobile summary {
   cursor: pointer;
@@ -6351,7 +6783,7 @@ a.gallery-filter-btn:focus:not(:hover) {
   transition: opacity 0.3s ease, visibility 0s linear 0s; }
 
 .kr-toc-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -6413,7 +6845,10 @@ a.gallery-filter-btn:focus:not(:hover) {
 
 /* Heading anchor links (renderHeadingAnchors). */
 .kr-hlink {
+  display: inline-block;
+  min-width: 24px;
   margin-left: 10px;
+  text-align: center;
   font-family: 'Poppins', 'Poppins Fallback', sans-serif;
   font-weight: 500;
   color: var(--kr-action);
@@ -6633,7 +7068,7 @@ body.kr-cite-docked #scrollUp {
     display: inline;
     margin: 0;
     font-family: 'Poppins', 'Poppins Fallback', sans-serif;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.12em;
     color: var(--kr-eyebrow); }
@@ -6665,7 +7100,7 @@ body.kr-cite-docked #scrollUp {
   .blog-post .kr-sidenote a.kr-sidenote__link {
     align-self: flex-start;
     font-family: 'Poppins', 'Poppins Fallback', sans-serif;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.06em;
     color: var(--kr-action);
@@ -6731,7 +7166,7 @@ body.kr-cite-docked #scrollUp {
   pointer-events: auto; }
 
 .kr-share-rail .kr-share-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -6870,11 +7305,14 @@ body.kr-cite-docked #scrollUp {
 }
 
 /* --- Share tab (renderShareButton) ---------------------------------------
-   A small tab on the right edge of a phone or tablet's window, on every
-   page, above the back-to-top button, always there; slim, because it
-   reaches past the gutter into the ends of lines. Script applies
-   .is-copied. It stands aside for whatever holds the foot of the screen,
-   and from 992px, where posts have the share rail. */
+   A small tab on the right edge of a phone or tablet's window, on a post
+   or story only (other pages share from the footer), above the
+   back-to-top button; slim, because it reaches past the gutter into the
+   ends of lines. It starts .kr-offstage and script toggles .is-visible
+   and .is-copied: off while the reader scrolls down, on again as they
+   scroll up, at the top of the page and at the end of the text. It stands
+   aside for whatever holds the foot of the screen, and from 992px, where
+   posts have the share rail. */
 .kr-share-tab {
   position: fixed;
   right: 0;
@@ -6912,6 +7350,12 @@ body.kr-cite-docked #scrollUp {
   .kr-share-tab {
     display: none; } }
 
+/* What moves while it is off stage; the recipe (.kr-offstage, above)
+   supplies the transition and its reduced-motion path. */
+.kr-share-tab.kr-offstage:not(.is-visible) {
+  opacity: 0;
+  transform: translateX(100%); }
+
 /* Hidden, not just transparent, so it leaves the Tab order too. */
 body.kr-share-modal-open .kr-share-tab,
 body.kr-invite-open .kr-share-tab,
@@ -6923,6 +7367,57 @@ body.kr-cite-docked .kr-share-tab {
   body:has(.blog-post abbr:hover) .kr-share-tab {
     opacity: 0;
     visibility: hidden; } }
+
+/* --- Continue chip (js/reader.js) ----------------------------------------
+   Floats at the foot of the screen on a post the reader left part read.
+   Script only: .kr-resume, .kr-resume__go, .kr-resume__x. Shown and hidden
+   by .kr-offstage + .is-visible (the recipe above). */
+.kr-resume {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 95;
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--kr-hairline);
+  border-radius: 999px;
+  background: var(--kr-surface-2);
+  box-shadow: var(--kr-shadow-2);
+  opacity: 0;
+  transform: translate(-50%, 12px); }
+
+.kr-resume.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0); }
+
+.kr-resume__go,
+.kr-resume__x {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  font-family: 'Poppins', 'Poppins Fallback', sans-serif;
+  cursor: pointer; }
+
+.kr-resume__go {
+  padding: 0 8px 0 18px;
+  border-radius: 999px 0 0 999px;
+  color: var(--kr-action);
+  font-size: 14px;
+  font-weight: 600; }
+
+.kr-resume__x {
+  min-width: 40px;
+  padding: 0 4px;
+  border-radius: 0 999px 999px 0;
+  color: var(--kr-muted);
+  font-size: 20px;
+  line-height: 1; }
+
+.kr-resume__go:hover,
+.kr-resume__x:hover {
+  background: var(--kr-surface-1); }
 
 /* --- Newsletter pop-up (renderNewsletterPopup) --------------------------
    A card that rises when the reader reaches the end of a post: centred
@@ -7010,6 +7505,10 @@ body.kr-cite-docked .kr-share-tab {
 .kr-invite .kr-invite__close:hover {
   color: var(--kr-ink);
   background: var(--kr-surface-1); }
+
+@media (forced-colors: active) {
+  .kr-invite .kr-invite__close {
+    border: 1px solid ButtonText; } }
 
 @media (max-width: 767.98px) {
   .kr-invite {
@@ -7130,6 +7629,10 @@ body.kr-cite-docked .kr-share-tab {
 .kr-comments-refresh:hover,
 .kr-comments-refresh:focus-visible {
   color: var(--kr-action); }
+
+@media (forced-colors: active) {
+  .kr-comments-refresh {
+    border: 1px solid ButtonText; } }
 
 .kr-comments-refresh .kr-refresh-icon {
   display: inline-block;
@@ -7371,16 +7874,21 @@ body.kr-cite-docked .kr-share-tab {
   line-height: 1.35;
   color: var(--kr-ink); }
 
+/* The newest post has only an Older card (the oldest, only Newer): the
+   spacer that held the other half empty is dropped, so the one card
+   takes the row, its words centred. */
 .kr-post-end .post-pagination-spacer {
-  flex: 1 1 0; }
+  display: none; }
+
+.kr-post-end .post-pagination:has(.post-pagination-spacer) .post-pagination-link {
+  align-items: center;
+  text-align: center; }
 
 @media (max-width: 575px) {
   .post-pagination {
     flex-direction: column; }
   .post-pagination-next {
-    margin-left: 0; }
-  .kr-post-end .post-pagination-spacer {
-    display: none; } }
+    margin-left: 0; } }
 
 /* Related posts: the wider choice, so from 992px the grid is wider than
    the text column (up to 960px, centred on it) and three cards fit a row
@@ -7716,7 +8224,7 @@ body.kr-cite-docked .kr-share-tab {
 .figure-copyright {
   display: block;
   color: var(--kr-muted);
-  font-size: 11px;
+  font-size: 12px;
   margin-bottom: 3px;
   letter-spacing: 0.02em; }
 
@@ -8832,14 +9340,14 @@ blockquote cite,
 blockquote footer {
   display: block;
   font-style: normal;
-  font-size: 0.85em;
+  font-size: max(0.85em, 12px);
   margin-bottom: 4px; }
 
 /* Click-to-copy tooltip on quotes (positioned by shared-components.js) */
 .copy-hint {
   position: fixed;
   z-index: 9999;
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -10639,22 +11147,25 @@ ol.references {
   height: 15px;
   margin: 0; }
 
+/* The select is drawn to match the small button beside it: the same
+   pill, height and weight. */
 .kr-toolbar select {
   flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
+  min-height: 36px;
   background: var(--viz-surface);
   color: var(--viz-ink);
   border: 1px solid var(--viz-border);
-  border-radius: var(--kr-radius-sm);
-  padding: 5px 8px;
+  border-radius: 999px;
+  padding: 6px 12px 6px 16px;
   font-family: inherit;
-  font-size: 1em;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer; }
 
-/* The demo's buttons are the site's .kr-btn (§03) in the demo's own
-   palette and a denser size: the toolbar re-points the
+/* The demo's buttons are the site's small .kr-btn (§03: the pill, 36px
+   tall, weight 500) in the demo's own palette: the toolbar re-points the
    button's colour properties and leaves the rest of the component alone,
    so the lift, the transition and the focus ring are the site's.
    .secondary is the outlined one. Hover keeps the resting colours. */
@@ -10665,12 +11176,11 @@ ol.references {
   --kr-btn-fg-hover: var(--kr-btn-fg);
   --kr-btn-bg-hover: var(--kr-btn-bg);
   --kr-btn-border-hover: var(--kr-btn-border);
-  min-height: 0;
-  padding: 5px 16px;
-  border-radius: var(--kr-radius-sm);
+  min-height: 36px;
+  padding: 6px 16px;
   font-family: inherit;
-  font-size: 0.9em;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 500;
   line-height: inherit; }
 
 .kr-viz .kr-btn.secondary {
@@ -10682,7 +11192,7 @@ ol.references {
   min-width: 76px; }
 
 .kr-status {
-  font-size: 0.85em;
+  font-size: max(0.85em, 12px);
   color: var(--viz-muted);
   margin-left: auto; }
 
@@ -10706,7 +11216,37 @@ ol.references {
 .kr-sliders input[type=range] {
   width: 110px;
   height: 24px;
-  accent-color: var(--viz-s3); }
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent; }
+
+/* A light track with the demo's amber thumb: the native track is drawn
+   near black in the light theme. */
+.kr-sliders input[type=range]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--viz-ink) 16%, transparent); }
+
+.kr-sliders input[type=range]::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--viz-ink) 16%, transparent); }
+
+.kr-sliders input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border: 2px solid var(--viz-surface);
+  border-radius: 50%;
+  background: var(--viz-s3); }
+
+.kr-sliders input[type=range]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--viz-surface);
+  border-radius: 50%;
+  background: var(--viz-s3); }
 
 .kr-sliders .val {
   min-width: 2.8em;
@@ -10730,7 +11270,7 @@ ol.references {
   min-width: 0; }
 
 .kr-stat-lbl {
-  font-size: 0.66em;
+  font-size: max(0.66em, 12px);
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -10760,7 +11300,7 @@ ol.references {
 :root .kr-viz .kr-note {
   margin: 12px 0 0;
   font-family: inherit;
-  font-size: 0.78em;
+  font-size: max(0.78em, 12px);
   line-height: 1.6;
   color: var(--viz-muted); }
 
@@ -10808,8 +11348,8 @@ ol.references {
   margin-top: 12px; }
 
 .kr-viz .kr-tool {
-  width: 32px;
-  padding: 5px 0; }
+  width: 36px;
+  padding: 6px 0; }
 
 .kr-tool svg {
   width: 18px;
@@ -10907,17 +11447,17 @@ html.nerd-mode-on .non-nerd {
 /* ==== :: §13 Gallery and lightbox ==== */
 
 /* gallery.html's photographs (js/gallery.js builds every tile from
-   data/photo-tags.json and data/photo-dims.json) and the Magnific
-   lightbox that every popup on the site opens in, with mainClass
-   "kr-lightbox mfp-fade": the gallery (gallery.js), a post's photographs
-   and content images (lightbox.js, after shared-components.js wraps the
+   data/photo-tags.json and data/photo-dims.json) and the lightbox every
+   enlarged picture on the site opens in, a native <dialog> built by
+   js/lightbox.js: the gallery (gallery.js), a post's photographs and
+   content images (lightbox.js, after shared-components.js wraps the
    photographs), and the photo map (openKrLightbox). The photo map's own
    styles are inline in map.html.
    Classes only script applies: .kr-justified__loose, .kr-js (on html),
-   html.kr-gallery-vt, .kr-zoomed and .kr-zoom-wrap, .kr-morph,
-   .kr-morph-in, .kr-morph-out, .kr-strip, .is-current on a filmstrip
+   html.kr-gallery-vt, html.kr-lightbox-open, .is-current on a filmstrip
    frame, .kr-lightbox-preview and .kr-lightbox-loading (lightbox.js),
-   .kr-gallery-failed, and Magnific's own mfp-* state classes. */
+   .kr-gallery-failed, and the lightbox's own state classes (listed under
+   "Lightbox", below). */
 
 /* --- Gallery grid -------------------------------------------------------
    The photographs lead the page, so on a desktop the grid breaks out of
@@ -11053,7 +11593,7 @@ html.nerd-mode-on .non-nerd {
 
 .kr-tile-caption .kr-tile-tags {
   display: block;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: #ffffff;
@@ -11064,7 +11604,7 @@ html.nerd-mode-on .non-nerd {
    rather than the map (the lightbox carries the same link). */
 .single-portfolio-content .hover-content a.kr-tile-place {
   display: block;
-  font-size: 10.5px;
+  font-size: 12px;
   color: rgba(255, 255, 255, 0.75);
   line-height: 1.4;
   pointer-events: none;
@@ -11167,7 +11707,7 @@ html.nerd-mode-on .non-nerd {
   border-radius: 999px;
   background: var(--kr-photo-chip);
   color: var(--kr-on-action-fill);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: 0.06em;
@@ -11353,133 +11893,169 @@ a.img-lightbox {
   color: #a8a8a8; }
 
 /* --- Lightbox -----------------------------------------------------------
-   Magnific's defaults re-dressed: a fixed round close button and arrows,
-   and no bottom bar except in the site's own skin (.kr-lightbox, below),
-   which shows the title, the map link and Copy link there. */
-.mfp-image-holder .mfp-close,
-.mfp-iframe-holder .mfp-close {
-  position: fixed;
-  z-index: 2001;
-  color: #ffffff;
-  right: 20px;
-  text-align: center;
-  padding-right: 0;
-  top: 20px;
-  width: 30px;
-  background: #fc6060;
-  height: 30px;
-  line-height: 30px; }
+   One <dialog class="kr-lightbox"> serves every enlarged picture: the
+   gallery, a post's images and photographs, the photo map. js/lightbox.js
+   builds it (krLightbox.open) and sets every class below, inside the top
+   layer, so nothing on the page (the theme toggle, scroll-to-top, a
+   post's reading bar) can lie over it. It is dark in both themes and
+   wears the slideshow's tokens (--kr-show-*, §01): the stage, the ink,
+   the smoked panel under a control, the accent for its focus ring.
+   Classes only script applies: .is-ready (faded in), .is-closing,
+   .is-loading (the size is not known yet), .is-sized (on the figure),
+   .kr-zoomed (on the picture), .kr-strip, .kr-morph, .kr-morph-in and
+   .kr-morph-out, and html.kr-lightbox-open, which holds the page still. */
+html.kr-lightbox-open {
+  overflow: hidden;
+  padding-right: var(--kr-scrollbar, 0px); }
 
-img.mfp-img {
-  box-shadow: 0 2px 40px 8px rgba(15, 15, 15, 0.15); }
-
-button.mfp-close,
-button.mfp-arrow {
-  background: #fc6060; }
-
-.mfp-bottom-bar {
-  display: none !important; }
-
-.mfp-bg {
-  background-color: #000000; }
-
-/* Every popup is fixed over the viewport (lightbox.js sets Magnific's
-   fixedContentPos), with the page locked beneath it. When a tall frame and
-   its caption scroll inside the popup, the scroll stops at its ends rather
-   than running on into the page behind. */
-.mfp-wrap {
-  overscroll-behavior: contain; }
-
-.mfp-arrow-left::after {
-  border-right-color: transparent; }
-
-.mfp-arrow-left::before {
-  border-right-color: #ffffff; }
-
-.mfp-arrow-right::after {
-  border-left-color: transparent; }
-
-.mfp-arrow-right::before {
-  border-left-color: #ffffff; }
-
-/* Gallery lightbox: modern skin (mainClass kr-lightbox set in gallery.js) */
-.mfp-fade.mfp-bg {
-  opacity: 0;
-  transition: opacity 0.25s ease; }
-
-.mfp-fade.mfp-bg.mfp-ready {
-  opacity: 0.94; }
-
-.mfp-fade.mfp-bg.mfp-removing {
-  opacity: 0; }
-
-.mfp-fade.mfp-wrap .mfp-content {
-  opacity: 0;
-  transition: opacity 0.25s ease; }
-
-.mfp-fade.mfp-wrap.mfp-ready .mfp-content {
-  opacity: 1; }
-
-.mfp-fade.mfp-wrap.mfp-removing .mfp-content {
-  opacity: 0; }
-
-.kr-lightbox.mfp-bg {
-  background: #0b0b0b; }
-
-/* The caption sits in the frame's bottom padding, under the picture.
-   Magnific leaves it 40px, one line; on a phone the caption wraps to two
-   or three rows (the words, then the map link and Copy link), which ran
-   off the foot of the screen under a tall picture, so the room grows
-   there. --kr-lightbox-room is that padding, read by the image, the
-   shadow box behind it, the caption bar and the loading spinner;
-   lightbox.js (krLightboxFit) sets it from the caption's own height each
-   time a picture shows, so a caption of three rows (a photograph's Edit
-   buttons) still sits above the filmstrip, and the caption is drawn over
-   the picture's box so every row takes clicks. */
 .kr-lightbox {
-  --kr-lightbox-room: 40px; }
+  --site-focus-ring: var(--kr-show-accent);
+  --site-focus-shadow: color-mix(in srgb, var(--kr-show-accent) 30%, transparent);
+  color-scheme: dark;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: transparent;
+  color: var(--kr-show-ink);
+  transition: background-color 0.25s ease; }
+
+/* The dialog draws its own ground, so it can fade with its content. It
+   takes focus itself to start the arrow keys, never as a control, so it
+   has no ring of its own. */
+.kr-lightbox::backdrop {
+  background: transparent; }
+
+.kr-lightbox:focus {
+  outline: 0; }
+
+.kr-lightbox.is-ready {
+  background-color: color-mix(in srgb, var(--kr-show-stage) 94%, transparent); }
+
+/* The stage holds the figure centred: the picture, then its caption
+   under it. The picture is as large as it can be in what is left (it
+   shrinks, contained, when the caption and the strip need the room), and
+   is never scaled up past its own size. The padding is the margin round
+   the figure; the strip, where there is one, takes more at the foot.
+   --kr-lightbox-room is the height the caption and the gap above it
+   take, which lightbox.js measures from the caption each time a picture
+   shows; the picture's height limit leaves it, and --kr-lightbox-pad-y
+   (the stage's padding, top and bottom) clear. */
+.kr-lightbox {
+  --kr-lightbox-pad-y: 48px;
+  --kr-lightbox-room: 48px; }
+
+.kr-lightbox.kr-strip {
+  --kr-lightbox-pad-y: 100px; }
 
 @media only screen and (max-width: 767px) {
   .kr-lightbox {
     --kr-lightbox-room: 100px; } }
 
-.kr-lightbox img.mfp-img {
-  padding-bottom: var(--kr-lightbox-room); }
+.kr-lightbox__stage {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 8px calc(var(--kr-lightbox-pad-y) - 24px);
+  opacity: 0;
+  transition: opacity 0.25s ease; }
 
-.kr-lightbox .mfp-figure::after {
-  bottom: var(--kr-lightbox-room); }
+.kr-lightbox.is-ready .kr-lightbox__stage {
+  opacity: 1; }
 
-.kr-lightbox .mfp-bottom-bar {
+.kr-lightbox__figure {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0; }
+
+.kr-lightbox__figure:not(.is-sized) {
+  visibility: hidden; }
+
+.kr-lightbox__img {
+  display: block;
+  flex: 0 1 auto;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100vh - var(--kr-lightbox-pad-y) - var(--kr-lightbox-room));
+  max-height: calc(100dvh - var(--kr-lightbox-pad-y) - var(--kr-lightbox-room));
+  min-height: 0;
+  object-fit: contain;
+  box-shadow: 0 2px 40px 8px color-mix(in srgb, black 15%, transparent);
+  cursor: zoom-in;
+  transition: transform 0.3s ease; }
+
+.kr-lightbox__img.kr-zoomed {
+  transform: scale(2.4);
+  cursor: zoom-out; }
+
+/* The caption: the title (words, number, links, buttons), with the
+   counter at the right, clear of it. The title is one wrapping row with a
+   gap between rows as well as between items. */
+/* width: 0 with a minimum of the figure's width: the caption wraps to the
+   picture's width instead of making the figure as wide as its longest
+   line. */
+.kr-lightbox__bar {
+  position: relative;
   z-index: 1;
-  display: block !important;
-  margin-top: calc(10px - var(--kr-lightbox-room));
+  flex: none;
+  width: 0;
+  min-width: 100%;
   text-align: center; }
 
-/* One wrapping row: the words and number (.kr-lightbox-what), the links
-   and Copy link, with a gap between rows as well as between items, clear
-   of the counter at the right. */
-.kr-lightbox .mfp-title {
+.kr-lightbox__title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 12px;
-  color: #e0e0e0;
+  color: var(--kr-show-ink);
   font-size: 13px;
   letter-spacing: 0.04em;
   padding-right: 64px; }
 
+.kr-lightbox__counter {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  color: var(--kr-show-muted);
+  font-size: 12px;
+  line-height: 18px; }
+
 .kr-lightbox .kr-lightbox-num {
   margin-left: 4px;
-  color: #8a8a8a;
+  color: var(--kr-show-muted);
+  font-size: 12px; }
+
+/* The exposure line a photograph with camera data gets in its caption
+   (.kr-lightbox-exif, krLightboxCaption in lightbox.js), in the grey of
+   the frame's number. On a phone it takes a row of its own, above. */
+.kr-lightbox .kr-lightbox-exif {
+  color: var(--kr-show-muted);
   font-size: 12px; }
 
 /* On a phone the words take the first row, beside the counter, and the
    links and Copy link the full width of the next: at 320 wide a caption
-   kept clear of the counter on every row stood four rows tall, more than
-   the room under a tall picture. A caption of plain words (a post's alt
-   text) keeps the title's own padding. */
+   kept clear of the counter on every row stood four rows tall. A caption
+   of plain words (a post's alt text) keeps the title's own padding. */
 @media only screen and (max-width: 767px) {
-  .kr-lightbox .mfp-title:has(> .kr-lightbox-what) {
+  .kr-lightbox__title:has(> .kr-lightbox-what) {
     padding-right: 0; }
   .kr-lightbox .kr-lightbox-what {
     flex: 1 0 100%;
@@ -11487,77 +12063,85 @@ button.mfp-arrow {
   .kr-lightbox .kr-lightbox-exif {
     flex: 1 0 100%; } }
 
-/* The counter, and the exposure line a photograph with camera data gets
-   in its caption (.kr-lightbox-exif, krLightboxCaption in lightbox.js):
-   both in the grey of the frame's number, 5.7:1 on the lightbox's
-   ground. On a phone the line takes a row of its own, above. */
-.kr-lightbox .mfp-counter,
-.kr-lightbox .kr-lightbox-exif {
-  color: #8a8a8a;
-  font-size: 12px; }
+/* The close button and the arrows: round, 44 and 52px, on a smoked
+   panel, drawn once the dialog has faded in. */
+.kr-lightbox__close,
+.kr-lightbox__arrow {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--kr-show-panel);
+  color: var(--kr-show-ink);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.25s ease, background-color 0.2s ease; }
 
-.kr-lightbox .mfp-arrow {
+.kr-lightbox__close {
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--kr-action-fill);
+  font-size: 24px;
+  line-height: 1; }
+
+.kr-lightbox__arrow {
+  top: 50%;
   width: 52px;
   height: 52px;
-  margin-top: -26px;
-  border-radius: 50%;
-  background: rgba(34, 34, 34, 0.72);
-  opacity: 0.9;
-  transition: background-color 0.2s ease, opacity 0.2s ease; }
+  margin-top: -26px; }
 
-.kr-lightbox .mfp-arrow:hover,
-.kr-lightbox .mfp-arrow:focus {
-  background: #fc6060;
-  opacity: 1; }
+.kr-lightbox__arrow--prev {
+  left: 18px; }
 
-.kr-lightbox .mfp-arrow::before,
-.kr-lightbox .mfp-arrow::after {
-  display: none; }
+.kr-lightbox__arrow--next {
+  right: 18px; }
 
-.kr-lightbox .mfp-arrow .kr-chevron,
-.kr-lightbox .mfp-arrow-right::before,
-.kr-lightbox .mfp-arrow-left::before {
+.kr-lightbox__arrow::before {
   content: '';
-  display: block;
   position: absolute;
   top: 50%;
   left: 50%;
   width: 14px;
   height: 14px;
-  border: 0;
-  border-top: 2px solid #ffffff;
-  border-right: 2px solid #ffffff;
-  background: none;
-  opacity: 1; }
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor; }
 
-.kr-lightbox .mfp-arrow-right::before {
+.kr-lightbox__arrow--next::before {
   transform: rotate(45deg);
   margin: -7px 0 0 -10px; }
 
-.kr-lightbox .mfp-arrow-left::before {
+.kr-lightbox__arrow--prev::before {
   transform: rotate(-135deg);
   margin: -7px 0 0 -4px; }
 
-.kr-lightbox .mfp-arrow-left {
-  margin-left: 18px; }
+.kr-lightbox.is-ready .kr-lightbox__close {
+  opacity: 1; }
 
-.kr-lightbox .mfp-arrow-right {
-  margin-right: 18px; }
+.kr-lightbox.is-ready .kr-lightbox__arrow {
+  opacity: 0.9; }
 
-.kr-lightbox button.mfp-close {
-  width: 44px;
-  height: 44px;
-  line-height: 44px;
-  border-radius: 50%;
-  font-size: 24px;
-  right: 16px;
-  top: 16px; }
+.kr-lightbox.is-ready .kr-lightbox__arrow:hover,
+.kr-lightbox.is-ready .kr-lightbox__arrow:focus-visible {
+  background: var(--kr-action-fill);
+  opacity: 1; }
+
+/* Forced colours drop the fills, which were these buttons' only edge. */
+@media (forced-colors: active) {
+  .kr-lightbox__close,
+  .kr-lightbox__arrow,
+  .kr-lightbox-strip__item {
+    border: 1px solid ButtonText; } }
 
 /* The caption's links (krLightboxCaption in lightbox.js): the place on
    the photo map, or on the map the frame in the gallery. In the gold of
    type on a photograph, since the lightbox is dark in both themes, and
    28px tall so each is a target of its own when the row wraps. */
-.kr-lightbox .mfp-title .kr-lightbox-link {
+.kr-lightbox__title .kr-lightbox-link {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
@@ -11569,16 +12153,16 @@ button.mfp-arrow {
    "Copy link" sits beside the link in the caption bar and copies the
    gallery.html?photo=<stem> address of the frame on screen (lightbox.js).
    A button, not a link: it acts rather than goes. */
-.kr-lightbox .mfp-title .kr-lightbox-copy,
-.kr-lightbox .mfp-title .kr-lightbox-edit {
+.kr-lightbox__title .kr-lightbox-copy,
+.kr-lightbox__title .kr-lightbox-edit {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
   padding: 2px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid color-mix(in srgb, white 40%, transparent);
   border-radius: 999px;
   background: transparent;
-  color: #e0e0e0;
+  color: var(--kr-show-ink);
   font-size: 12px;
   letter-spacing: 0.04em;
   line-height: 1.6;
@@ -11587,83 +12171,78 @@ button.mfp-arrow {
 
 /* The lightbox is dark in both themes, so the hover is the gold that
    type on a photograph uses (--kr-photo-to), not a theme colour. */
-.kr-lightbox .mfp-title .kr-lightbox-copy:hover,
-.kr-lightbox .mfp-title .kr-lightbox-edit:hover {
+.kr-lightbox__title .kr-lightbox-copy:hover,
+.kr-lightbox__title .kr-lightbox-edit:hover {
   border-color: var(--kr-photo-to);
   color: var(--kr-photo-to); }
 
 /* The Edit buttons (gallery.js editButtons): one per edit of the photograph
    on screen, drawn as Copy link is, the shown edit ringed and set in the
    same gold. Grouped so they wrap together. */
-.kr-lightbox .mfp-title .kr-lightbox-edits {
+.kr-lightbox__title .kr-lightbox-edits {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 6px; }
 
-.kr-lightbox .mfp-title .kr-lightbox-edit[aria-pressed="true"] {
+.kr-lightbox__title .kr-lightbox-edit[aria-pressed="true"] {
   border-color: var(--kr-photo-to);
   box-shadow: inset 0 0 0 1px var(--kr-photo-to);
   color: var(--kr-photo-to);
   font-weight: 700; }
 
-/* Lightbox click-to-zoom (initLightboxZoom) */
-.mfp-container img.mfp-img {
-  transition: transform 0.3s ease;
-  cursor: zoom-in; }
-
-.mfp-container img.mfp-img.kr-zoomed {
-  transform: scale(2.4);
-  cursor: zoom-out; }
-
-.mfp-wrap.kr-zoom-wrap {
-  overflow: hidden !important; }
-
-@media (prefers-reduced-motion: reduce) {
-  .mfp-container img.mfp-img {
-    transition: none; } }
-
-/* Lightbox preloader: spinner instead of bare text */
-.mfp-preloader {
-  font-size: 0;
+/* While the frame's size is not known, a spinner in the middle of the
+   dialog (the figure is not drawn yet); a frame that fails says so in
+   its place. */
+.kr-lightbox__preloader {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
   width: 44px;
   height: 44px;
-  margin: -22px auto 0; }
-
-.mfp-preloader::after {
-  content: '';
-  display: block;
-  width: 44px;
-  height: 44px;
-  border: 3px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #fc6060;
+  margin: -22px 0 0 -22px;
+  border: 3px solid color-mix(in srgb, white 20%, transparent);
+  border-top-color: var(--kr-show-accent);
   border-radius: 50%;
   animation: kr-spin 0.9s linear infinite; }
+
+.kr-lightbox.is-loading .kr-lightbox__preloader {
+  display: block; }
 
 @keyframes kr-spin {
   to {
     transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mfp-preloader::after {
+  .kr-lightbox__preloader {
     animation-duration: 2.5s; } }
 
-/* --- Lightbox preview (lightbox.js krLightboxPreview) -------------------
-   Magnific shows a frame as soon as its size is known, and a large PNG
-   then paints in from the top over seconds, over the grey box behind it.
-   Until it has loaded, the thumbnail the reader clicked (already cached)
-   fills the picture's box instead, stretched to it (a thumbnail has its
-   frame's proportions), and the frame's rows arrive over it. The box's
-   padding is the caption's room, so the thumbnail covers the content box
-   only. A small spinner turns in the picture's lower corner meanwhile;
-   under reduced motion §21 stops it, and it stays a still ring. */
-.mfp-container img.mfp-img.kr-lightbox-preview {
-  background: var(--kr-lightbox-thumb) center / 100% 100% no-repeat content-box; }
+.kr-lightbox__error {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: 0 24px;
+  text-align: center;
+  transform: translateY(-50%); }
 
-.kr-lightbox-loading .mfp-figure::before {
+/* --- Lightbox preview (lightbox.js, "The thumbnail while the full frame
+   loads") ------------------------------------------------------------
+   A large PNG paints in from the top over seconds. Until it has loaded,
+   the thumbnail the reader clicked (already cached) fills the picture's
+   box, contained as the frame is (a thumbnail has its frame's
+   proportions), and the frame's rows arrive over it. A small spinner
+   turns in the picture's top corner meanwhile; under reduced motion §21
+   stops it, and it stays a still ring. */
+.kr-lightbox__img.kr-lightbox-preview {
+  background: var(--kr-lightbox-thumb) center / contain no-repeat; }
+
+.kr-lightbox-loading .kr-lightbox__figure::before {
   content: '';
   position: absolute;
-  right: 12px;
-  bottom: calc(var(--kr-lightbox-room) + 12px);
+  top: 12px;
+  left: 12px;
   z-index: 1;
   width: 22px;
   height: 22px;
@@ -11675,53 +12254,56 @@ button.mfp-arrow {
 
 /* --- Lightbox morph (gallery.js krLightboxMorph) ----------------------
    The ghost is the clicked thumbnail, fixed and animated between the
-   tile and the frame. While it travels the lightbox's own content is
-   hidden; kr-morph-in reveals it once the ghost has landed. */
+   tile and the frame, inside the dialog. While it travels the stage is
+   hidden; kr-morph-in reveals it once the ghost has landed, and
+   kr-morph-out hides it as the ghost flies back. */
 .kr-lightbox-ghost {
   position: fixed;
-  z-index: 1050;
+  z-index: 3;
   object-fit: cover;
   border-radius: 4px;
   pointer-events: none;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); }
+  box-shadow: 0 24px 70px color-mix(in srgb, black 55%, transparent); }
 
-.kr-lightbox.kr-morph.mfp-fade.mfp-wrap .mfp-content {
-  opacity: 0;
-  transition: opacity 0.18s ease; }
+.kr-lightbox.kr-morph {
+  transition-duration: 0.34s; }
 
-.kr-lightbox.kr-morph.mfp-fade.mfp-wrap.kr-morph-in .mfp-content {
+.kr-lightbox.kr-morph .kr-lightbox__stage {
+  transition-duration: 0.18s; }
+
+.kr-lightbox.kr-morph.is-ready .kr-lightbox__stage {
+  opacity: 0; }
+
+.kr-lightbox.kr-morph.is-ready.kr-morph-in .kr-lightbox__stage {
   opacity: 1; }
 
-.kr-lightbox.kr-morph.mfp-fade.mfp-wrap.kr-morph-out .mfp-content {
-  opacity: 0 !important;
+.kr-lightbox.kr-morph.kr-morph-out .kr-lightbox__stage {
+  opacity: 0;
   transition: none; }
-
-.kr-lightbox.kr-morph.mfp-fade.mfp-bg {
-  transition-duration: 0.34s; }
 
 /* --- Lightbox filmstrip (gallery.js krLightboxStrip) ------------------ */
 .kr-lightbox-strip {
-  position: fixed;
+  position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 1046;
+  z-index: 1;
   display: flex;
   gap: 6px;
   padding: 10px 16px 12px;
   overflow-x: auto;
   scrollbar-width: none;
-  background: linear-gradient(transparent, rgba(11, 11, 11, 0.85) 40%);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--kr-show-stage) 85%, transparent) 40%);
   opacity: 0;
   transition: opacity 0.3s ease 0.2s; }
 
 .kr-lightbox-strip::-webkit-scrollbar {
   display: none; }
 
-.mfp-wrap.mfp-ready .kr-lightbox-strip {
+.kr-lightbox.is-ready .kr-lightbox-strip {
   opacity: 1; }
 
-.mfp-wrap.mfp-removing .kr-lightbox-strip {
+.kr-lightbox.is-closing .kr-lightbox-strip {
   opacity: 0;
   transition-delay: 0s; }
 
@@ -11733,7 +12315,7 @@ button.mfp-arrow {
   border: 0;
   border-radius: 4px;
   overflow: hidden;
-  background: #222;
+  background: var(--kr-show-fill);
   cursor: pointer;
   opacity: 0.55;
   outline-offset: 2px;
@@ -11752,14 +12334,17 @@ button.mfp-arrow {
 .kr-lightbox-strip__item.is-current {
   opacity: 1;
   transform: translateY(-3px);
-  box-shadow: 0 0 0 2px #ffe89e; }
+  box-shadow: 0 0 0 2px var(--kr-photo-to); }
 
-/* The frame gives the strip its room; the caption bar sits just above it. */
-.kr-lightbox.kr-strip .mfp-container img.mfp-img {
-  max-height: calc(100vh - 112px) !important; }
-
-.kr-lightbox.kr-strip .mfp-container {
-  padding-bottom: 66px; }
+@media (prefers-reduced-motion: reduce) {
+  .kr-lightbox,
+  .kr-lightbox__stage,
+  .kr-lightbox__close,
+  .kr-lightbox__arrow,
+  .kr-lightbox__img,
+  .kr-lightbox-strip,
+  .kr-lightbox-strip__item {
+    transition: none; } }
 
 /* --- Slideshow (js/slideshow.js) -------------------------------------------
    The photographs full screen, over the gallery (its Slideshow button) or
@@ -12084,6 +12669,7 @@ html.kr-show-open body {
 
 .kr-show__volume {
   width: 90px;
+  height: 24px;
   accent-color: var(--kr-show-accent); }
 
 .kr-show__panel {
@@ -12241,7 +12827,7 @@ html.kr-show-open body {
 
 .kr-show .kr-show__map .leaflet-control-attribution {
   background: var(--kr-show-panel);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--kr-show-muted); }
 
 .kr-show .kr-show__map .leaflet-control-attribution a {
@@ -12534,8 +13120,15 @@ html.kr-show-open body {
    The paragraph a reading page opens on when its banner is the heading
    (books.html): the lede (§05), centred. */
 .kr-reading-lede {
-  max-width: 680px;
-  margin: 0 auto 28px;
+  margin: 0 auto 28px; }
+
+/* The count in the lede is "Rated books" until bookwall.js fills in the
+   number. Held to the placeholder's width, the words around it wrap the
+   same either way, so the grid below does not move up a line on a phone
+   when the books load. */
+.kr-reading-lede #book-wall-total {
+  display: inline-block;
+  min-width: 5.7em;
   text-align: center; }
 
 /* --- Quotation band (literature.html) -----------------------------------
@@ -12740,7 +13333,7 @@ html.kr-show-open body {
 
 .kr-figures {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
   max-width: 1000px;
   margin: 0 auto; }
@@ -12748,12 +13341,12 @@ html.kr-show-open body {
 /* Eight figures (with the page counts) sit four to a row from 992px. */
 @media (min-width: 992px) {
   .kr-figures:has(> :nth-child(7)) {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     max-width: 1140px; } }
 
 @media (max-width: 700px) {
   .kr-figures {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px; } }
 
 /* A card left alone on the last row takes the whole row rather than
@@ -12772,6 +13365,8 @@ html.kr-show-open body {
     grid-column: 1 / -1; } }
 
 .kr-figure {
+  min-width: 0;
+  overflow-wrap: break-word;
   margin: 0;
   padding: 20px 22px;
   border: 1px solid var(--kr-hairline);
@@ -12856,7 +13451,7 @@ html.kr-show-open body {
   flex-wrap: wrap;
   gap: 4px 14px;
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--kr-muted); }
 
 .kr-figure__key > span {
@@ -12895,7 +13490,7 @@ html.kr-show-open body {
   grid-template-columns: minmax(0, 6.5em) 1fr;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--kr-muted); }
 
 .kr-figure__row > span:first-child {
@@ -13019,7 +13614,7 @@ button.kr-cal__cell {
   justify-content: flex-end;
   gap: 4px;
   margin-top: 12px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--kr-eyebrow); }
 
 .kr-cal__legend .kr-cal__cell {
@@ -13112,7 +13707,7 @@ button.kr-cal__cell {
 .kr-cal__monthnames {
   margin-bottom: -4px;
   font-family: 'Poppins', 'Poppins Fallback', sans-serif;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1;
   text-align: center;
@@ -13208,7 +13803,7 @@ button.kr-cal__cell {
   justify-content: space-between;
   gap: 16px;
   font-family: 'Poppins', 'Poppins Fallback', sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -13255,7 +13850,7 @@ button.kr-cal__cell {
 
 .kr-cal__tip-more {
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--kr-eyebrow); }
 
 [data-theme="dark"] .kr-cal__tip {
@@ -13485,9 +14080,9 @@ button.kr-cal__cell {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   max-height: 100%;
-  margin-left: 2px;
+  margin-left: 0;
   padding: 12px 0;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -13553,7 +14148,7 @@ button.kr-cal__cell {
   right: 0;
   bottom: 0;
   padding: 14px 6px 4px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: #ffd166;
   text-align: center;
@@ -13568,7 +14163,7 @@ button.kr-cal__cell {
 .book-wall-note {
   display: block;
   margin-top: 1px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.02em;
   color: var(--kr-show-ink); }
 
@@ -14072,12 +14667,20 @@ button.kr-cal__cell {
   border-color: #fc6060;
   box-shadow: 0 0 0 3px rgba(252, 96, 96, 0.25); }
 
+/* A link to one card (#q-N) lands without a glide. The browser's own
+   smooth move to the fragment keeps heading for where the card was when
+   it set off, and the web fonts, preloaded, arrive as the page finishes
+   loading and re-wrap every card above it: the glide then carried the
+   card off the top of the screen. quotes.html's script centres the card. */
+html:has(.kr-quote-card:target) {
+  scroll-behavior: auto; }
+
 .kr-quote-copied {
   position: absolute;
   top: 10px;
   right: 12px;
   pointer-events: none;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -14107,7 +14710,7 @@ button.kr-cal__cell {
   border: 1px solid rgba(0, 0, 0, 0.15);
   background: transparent;
   color: var(--kr-muted);
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 10px;
   border-radius: 999px;
   cursor: pointer; }
@@ -14250,7 +14853,7 @@ button.kr-cal__cell {
 
 .kr-crate__artist {
   display: block;
-  font-size: 11.5px;
+  font-size: 13px;
   color: rgba(255, 255, 255, 0.72); }
 
 .kr-crate__board {
@@ -14376,7 +14979,7 @@ button.kr-cal__cell {
   color: var(--kr-ink); }
 
 .kr-findme-label {
-  font-size: 11px;
+  font-size: 12px;
   color: #6b6b6b;
   text-transform: uppercase;
   letter-spacing: 1px; }
@@ -14429,12 +15032,7 @@ button.kr-cal__cell {
   margin-bottom: 44px; }
 
 .kr-listening__lede {
-  max-width: 62ch;
-  margin: 0 auto 26px;
-  font-size: 15px;
-  line-height: 1.6;
-  text-align: center;
-  color: var(--kr-muted); }
+  margin: 0 auto 26px; }
 
 .kr-listening__figures {
   margin-top: 34px; }
@@ -14592,29 +15190,19 @@ html.kr-js.kr-scroll-fallback .ds-col-head > .section-eyebrow + h2::after {
   --kr-label-size: 12px;
   margin: 0 0 14px; }
 
-/* Fields filled, tools outlined: two tiers without a second colour. */
-.ds-tag {
-  display: inline-block;
-  padding: 7px 18px;
-  border-radius: 999px;
-  background: var(--kr-hairline);
-  color: var(--kr-ink);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.4; }
-
+/* The passive tag: a hairline pill in the ink, for fields and tools alike.
+   Things that act are the .kr-btn pill (§03); a label that only names
+   something is this. */
+.ds-tag,
 .ds-skill-badge {
   display: inline-block;
-  padding: 6px 14px;
+  padding: 5px 14px;
   border: 1px solid var(--kr-hairline);
-  border-radius: var(--kr-radius-sm);
-  color: #4a4a4a;
-  font-size: 13.5px;
+  border-radius: 999px;
+  color: var(--kr-ink);
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.4; }
-
-[data-theme="dark"] .ds-skill-badge {
-  color: #cccccc; }
 
 /* --- Publications ---------------------------------------------------- */
 .ds-pub-toolbar {
@@ -14625,28 +15213,32 @@ html.kr-js.kr-scroll-fallback .ds-col-head > .section-eyebrow + h2::after {
   gap: 12px 16px;
   margin-bottom: 18px; }
 
+/* The citations link is written by generate_publications.py, so it wears
+   the small ghost button's geometry and colours here rather than the
+   .kr-btn classes. :root lifts it above the dark theme's link colours;
+   the fill on hover is the action fill, since white type on #fc6060 is
+   barely 3:1. */
 .ds-cite-pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   padding: 6px 16px;
+  border: 1px solid var(--kr-action);
   border-radius: 999px;
-  background: #252525;
-  color: #fff;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em; }
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none; }
 
-/* The pill is a link, so it turns red on hover; the darker red in both
-   themes, because small white type on #fc6060 is barely 3:1. */
-.ds-cite-pill:hover,
-.ds-cite-pill:focus-visible,
-[data-theme="dark"] .ds-cite-pill:hover,
-[data-theme="dark"] .ds-cite-pill:focus-visible {
-  background: #c53030;
-  color: #fff; }
+:root .ds-cite-pill {
+  color: var(--kr-action);
+  background-color: transparent; }
 
-[data-theme="dark"] .ds-cite-pill {
-  background: #3a3a3a;
-  color: #fff; }
+:root .ds-cite-pill:hover,
+:root .ds-cite-pill:focus-visible {
+  background-color: var(--kr-action-fill);
+  border-color: var(--kr-action-fill);
+  color: var(--kr-on-action-fill);
+  text-decoration: none; }
 
 /* The toggle reuses the blog and gallery filter buttons, one size down. */
 .ds-pub-sort {
@@ -14721,6 +15313,12 @@ html.kr-js.kr-scroll-fallback .ds-col-head > .section-eyebrow + h2::after {
   color: var(--kr-eyebrow);
   font-weight: 400;
   text-decoration: none; }
+
+/* The Copy citation button under a publication's details
+   (generate_publications.py writes .ds-pub-actions; the button is a .kr-btn
+   with data-kr-copy). */
+.ds-pub-actions {
+  margin: 8px 0 0; }
 
 abbr.ds-pub-venue[title] {
   text-decoration: underline dotted;
@@ -14964,6 +15562,9 @@ a.ds-text-link:focus-visible {
 .ds-app__src {
   position: relative;
   z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--kr-muted);
   text-decoration: underline;
   text-underline-offset: 2px; }
@@ -15291,8 +15892,8 @@ a.ds-text-link:focus-visible {
 /* --- About page (about.html, js/about.js) ----------------------------------
    Nine sections, each a component used once:
      .kr-about-hello      portrait, "I'm Ken", the lede and the numbers
-                          (.kr-about-stats, the homepage stat tiles laid
-                          out as a grid; about.js fills today's figures)
+                          (.kr-stat-grid, the stat tiles of §07; about.js
+                          fills today's figures)
      .kr-about-home       the household (.kr-about-pets)
      .kr-journey          the road so far: the stops, an ordered list, and
                           a map beside them (about.js; .kr-journey--map
@@ -15336,43 +15937,11 @@ a.ds-text-link:focus-visible {
   margin: 6px 0 20px; }
 
 .kr-about-lede {
-  font-size: clamp(18px, 1.5vw, 21px);
-  line-height: 1.7;
-  color: var(--kr-ink);
   margin-bottom: 12px; }
 
 .kr-about-sub {
   color: var(--kr-muted);
   margin-bottom: 28px; }
-
-/* Six figures: two rows of three, or three rows of two on a phone,
-   never a row of four over a row of two. */
-.kr-about-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0; }
-
-@media (min-width: 576px) {
-  .kr-about-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-
-.kr-about-stats .home-stat {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  padding: 16px 18px;
-  border: 1px solid var(--kr-hairline);
-  border-radius: var(--kr-radius-md);
-  background: var(--kr-surface-card);
-  transition: border-color 0.2s ease, transform 0.2s ease; }
-
-.kr-about-stats .home-stat:hover {
-  border-color: var(--kr-action);
-  transform: translateY(-2px); }
-
-.kr-about-stats dd {
-  margin: 0 0 4px; }
 
 .kr-about-household {
   text-align: center; }
@@ -15534,7 +16103,7 @@ a.ds-text-link:focus-visible {
 
 .kr-journey__credit {
   margin: 8px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--kr-muted); }
 
 /* Now: four tiles, two to a row on a tablet, one on a phone. */
@@ -15727,17 +16296,15 @@ a.kr-made__link:focus-visible::after {
   transform: translateY(-2px); }
 
 @media (prefers-reduced-motion: reduce) {
-  .kr-about-stats .home-stat,
   .kr-ask a {
     transition: none; }
-  .kr-about-stats .home-stat:hover,
   .kr-ask a:hover,
   .kr-ask a:focus-visible {
     transform: none; } }
 
 /* --- Contact ------------------------------------------------------------
-   The address and its Copy address button (contact.html's script unhides
-   the button and wires it to krCopyText), then a line of links for work.
+   The address and its Copy address button (a button[data-kr-copy], which
+   the shared script wires to krCopyText), then a line of links for work.
    The mailto link itself is .kr-mail-link (§02). */
 .kr-mail-row {
   display: flex;
@@ -15764,10 +16331,67 @@ a.kr-made__link:focus-visible::after {
   display: block; }
 
 .kr-static-map figcaption {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--kr-muted);
   text-align: right;
   margin-top: 4px; }
+
+/* --- Subscribe (subscribe.html) and stored items (privacy.html) -----------
+   The feed list: one card per feed with its address and a Copy address
+   button (button[data-kr-copy], shared script). The stored-items list on
+   privacy.html is .kr-store-list, with each item's current state under it
+   in .kr-store__state (script writes the state text). */
+/* .kr-prose ul (§17) pads lists in and gives each item a bottom margin;
+   the feed list is a stack of cards, so it takes both back. */
+.kr-prose .kr-feed-list {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  gap: 14px; }
+
+.kr-prose .kr-feed {
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid var(--kr-hairline);
+  border-radius: var(--kr-radius-md);
+  background: var(--kr-surface-card); }
+
+.kr-feed__name {
+  margin: 0 0 2px;
+  font-size: 17px; }
+
+.kr-feed__what {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--kr-muted); }
+
+.kr-feed__row {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px; }
+
+/* The address is selectable text; it wraps rather than overflow at 320px. */
+.kr-feed__url {
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: all; }
+
+.kr-store-list {
+  margin: 0 0 18px;
+  padding-left: 1.2em; }
+
+.kr-store-list li {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere; }
+
+.kr-store__state {
+  display: block;
+  font-size: 14px;
+  color: var(--kr-muted); }
 
 /* --- Colophon -----------------------------------------------------------
    Figures rather than cards: the page is a set of measurements, and
@@ -15775,13 +16399,8 @@ a.kr-made__link:focus-visible::after {
    labels (.kr-colo-stat dt, .kr-colo-subh) are .kr-label members (§02),
    tracked a little tighter. */
 .kr-colo-lede {
-  font-size: clamp(16px, 1.3vw, 18px);
-  line-height: 1.75;
-  text-align: center;
-  color: #5a5348; }
-
-[data-theme="dark"] .kr-colo-lede {
-  color: #b9b2a8; }
+  margin-left: auto;
+  margin-right: auto; }
 
 /* "Read the source", under the lede and clear of the first block's rule. */
 .kr-colo-lede + .kr-btn-row {
@@ -15848,7 +16467,7 @@ a.kr-made__link:focus-visible::after {
   position: relative;
   height: 18px;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
   color: var(--kr-muted); }
@@ -16186,7 +16805,7 @@ p.kr-lost__guess-lead {
 
 .kr-lost__guess-kind {
   margin-left: 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -16417,7 +17036,7 @@ hr:has(+ #footer-section) {
 .kr-footer-posts span {
   display: block;
   margin-top: 3px;
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #9e9e9e; }
@@ -16449,12 +17068,29 @@ hr:has(+ #footer-section) {
   font-size: 12.5px;
   color: #8a8a8a; }
 
-.kr-footer-bottom a {
+.kr-footer-bottom a,
+.kr-footer-bottom .kr-footer-share {
   color: #b8b8b8;
   text-decoration: none; }
 
-.kr-footer-bottom a:hover {
+.kr-footer-bottom a:hover,
+.kr-footer-bottom .kr-footer-share:hover {
   color: #fc6060; }
+
+/* --- Share this page (renderFooter) ---------------------------------------
+   button.kr-footer-share, the last of the fine print's links on every page
+   but a post or story; script builds it (the class is in no markup). A
+   button dressed as the links beside it: their size and the 500 weight
+   every link has, 24px tall as a target. Its colours are the links' own,
+   above. */
+.kr-footer-share {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer; }
 
 @media (max-width: 575px) {
   .kr-footer-bottom {
@@ -16568,7 +17204,7 @@ body.kr-palette-open {
 .kr-palette-kind {
   flex-shrink: 0;
   width: 52px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -16607,13 +17243,23 @@ body.kr-palette-open {
   line-height: 1.5;
   color: var(--kr-muted); }
 
+/* The line above the list saying the results are for a corrected spelling
+   (js/palette.js builds it; shown by script only, hidden while there is
+   nothing to say). */
+.kr-palette-note {
+  margin: 0;
+  padding: 8px 20px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--kr-muted); }
+
 .kr-palette-foot {
   display: flex;
   gap: 18px;
   justify-content: center;
   padding: 10px;
   border-top: 1px solid var(--kr-hairline);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--kr-muted); }
 
 [data-theme="dark"] .kr-palette {
@@ -16796,16 +17442,14 @@ kbd.kr-palette-kbd,
    is; the sketch runs in a stage of its own, a strip beneath the text (a
    corner box on the About cards) that darkens only while running. */
 .kr-stat-stage {
-  width: 100%;
-  border-radius: 8px;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
   overflow: clip;
   background: transparent;
+  pointer-events: none;
   transition: background-color 600ms ease; }
-
-.kr-stat-stage {
-  min-width: 112px;
-  height: 40px;
-  margin-top: 10px; }
 
 .kr-live-host > .kr-hobby-stage {
   position: absolute;
@@ -17177,6 +17821,9 @@ html.kr-theme-reveal::view-transition-new(root) {
   #load-more-btn,
   .ds-jump,
   .kr-mail-copy,
+  [data-kr-copy],
+  .kr-prose-ctl,
+  .kr-resume,
   hr {
     display: none !important; }
 

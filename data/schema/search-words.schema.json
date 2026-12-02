@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.kenreid.co.uk/data/schema/search-words.schema.json",
+  "title": "data/search-words.json",
+  "description": "The distinctive words of each published post's text, for the search palette (js/palette.js) and the blog's search box (krPostSearchTexts). One property per post, named by its slug (blog/<slug>.html without the folder and extension), holding its words, lower case, sorted, separated by single spaces. Written by .github/scripts/generate_search_words.py from the posts themselves; edits made here are overwritten.",
+  "type": "object",
+  "additionalProperties": true
+}

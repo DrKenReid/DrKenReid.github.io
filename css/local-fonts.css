@@ -13,7 +13,16 @@
    the whole axis, and every weight in that range comes from one download.
 
    --- Poppins -------------------------------------------------------------
-   Static files, one per weight: Poppins has no variable release.
+   Static files, one per weight: Poppins has no variable release. The
+   site sets Poppins at 300, 400, 500, 600 and 700 only; the 100 and 200
+   faces were never asked for and are gone (a request for either would
+   take the 300 face). Add a face back with the rule that needs it.
+
+   Preloads. The faces above the fold are preloaded in every head
+   (FONT_PRELOADS in generate_post_head.py: lora-var, poppins-600,
+   poppins-400), so the stylesheet need not be parsed before they start.
+   A preload and its @font-face must name the same url or the file is
+   fetched twice: the hrefs there are root-relative to these urls.
 
    --- Fallbacks -----------------------------------------------------------
    font-display: swap shows text at once in a fallback and swaps the web
@@ -69,22 +78,6 @@
   font-weight: 400 700;
   font-display: swap;
   src: url('../fonts/vendor/lora-var-italic.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 100;
-  font-display: swap;
-  src: url('../fonts/vendor/poppins-100.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-
-@font-face {
-  font-family: 'Poppins';
-  font-style: normal;
-  font-weight: 200;
-  font-display: swap;
-  src: url('../fonts/vendor/poppins-200.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 @font-face {

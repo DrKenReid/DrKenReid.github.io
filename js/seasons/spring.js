@@ -254,7 +254,7 @@
             var bed = null;
             host.addEventListener('click', function (e) {
                 if (e.target.closest('a, button, input, select, textarea, label, summary, [role="button"], ' +
-                    '.owl-dots, .owl-nav, .kr-season-corner')) return;
+                    '.kr-season-corner')) return;
                 var sel = window.getSelection && window.getSelection();
                 if (sel && String(sel).length) return;
                 var r = host.getBoundingClientRect();

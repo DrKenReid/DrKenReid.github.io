@@ -41,8 +41,11 @@ classes, and the audit fails a published post that brings one back
    (`untracked-ref`). Then `python .github/scripts/run_checks.py --fix`.
    That builds the read time, the facets, the opener, the share image,
    the related-post cards, the image sizes, the feed, the no-script
-   listings, the blog's series band, the sitemap, the head's JSON-LD and
-   the stylesheet, in that order, and then checks everything.
+   listings and the cards baked into `blog.html`, the search words, the
+   blog's series band, the sitemap, the head, the baked header and
+   footer, and the stylesheet, in that order, and then checks everything.
+   The opener step also writes the phone-size copy of the opener's
+   photograph (below).
 6. **Look at it** in a browser, dark and light, at a phone width and a
    desktop width, and run the browser suites
    (`run_checks.py --browser`, or `check_post_template.py blog/<slug>.html`
@@ -60,7 +63,9 @@ real example.
 
 ```html
 <body>
-  <div id="header-section"></div>                 <!-- renderHeader fills it -->
+  <div id="header-section"></div>                 <!-- left empty: generate_site_chrome.py bakes the skip link and header in
+                                                       between BEGIN/END site-header markers; renderHeader binds them,
+                                                       or builds them while the slot is empty (a draft) -->
 
   <main id="main-content">
   <!-- The opener. Write this banner; apply_post_opener.py replaces it with
@@ -98,13 +103,10 @@ real example.
   </div>
   </main>
   <hr>
-  <div id="footer-section"></div>
+  <div id="footer-section"></div>                 <!-- the same, between the site-footer markers -->
 
-  <script src="../js/jquery.min.js"></script>
-  <script src="../js/alime.bundle.js?v=<stamp>"></script>
   <script src="../js/site.js?v=<stamp>"></script>
   <script src="../js/lightbox.js?v=<stamp>"></script>
-  <script src="../js/default-assets/active.js?v=<stamp>"></script>
   <script src="../js/shared-components.js?v=<stamp>"></script>
   <script>renderHeader('header-section', { basePath: '../', active: 'blog' });
 renderFooter('footer-section');</script>
@@ -133,7 +135,12 @@ Written by `generate_post_head.py --fix`: `lang="en-GB"`, the removal of
 scripts, the Open Graph image (with its size and alt), URL, type, site
 name, locale and article dates, and `twitter:image` (both images are the
 share card `img/og/<slug>.jpg`),
-the hero preload, the feed's autodiscovery link after the canonical
+the hero preload (a pair when the opener has a phone-size file, each
+gated by a media query so a phone fetches only the small one), the
+theme boot script (word for word, straight after the charset: the
+reader's theme, text size and season, in the first frame), the font and
+`data/posts.json` preloads after the stylesheet link, the feed's
+autodiscovery link after the canonical
 (`<link rel="alternate" type="application/rss+xml">`, as `blog.html`,
 `index.html` and the series pages carry it), and the BlogPosting JSON-LD,
 rebuilt whole. It inserts the BreadcrumbList, keywords, icon and manifest
@@ -142,8 +149,8 @@ element and why it is there.
 
 What a person writes: the `<title>`, the meta description and keywords,
 the Open Graph and Twitter titles and descriptions, `citation_title` and
-`DC.title` (and the citation and DC dates when a date changes). The theme
-boot script and the citation and Dublin Core tags come from the head
+`DC.title` (and the citation and DC dates when a date changes). The
+citation and Dublin Core tags come from the head
 `generate_post_head.py <slug>` prints for a new post, and after that are
 only checked: `--check` requires them to be present and compares the
 canonical link, the citation dates, `citation_public_url` and `DC.date`
@@ -219,7 +226,7 @@ accessibility, and what not to do.
 - **Lightbox.** A gallery thumbnail (`img/photography/thumb/<n>.webp`)
   opens the full-size original from the `photos-v1` release in the
   lightbox: `initLightboxFix` wraps it in a link at runtime and
-  `js/lightbox.js` binds it. A post's photographs open as one set (arrows,
+  `js/lightbox.js` opens it. A post's photographs open as one set (arrows,
   swiping, a counter), each captioned with its image's `alt`, and show
   their thumbnail until the original arrives; charts and diagrams open
   one at a time. Do not link a photograph yourself, and never link the
@@ -609,7 +616,7 @@ A ranked list of books can open with a ratings dot plot,
 --kr-dot-crowd: 3.94"`, `data-rank` and `data-year`, the title in
 `.kr-dotplot__label` with a `.sr-only` sentence of the same facts, and
 an aria-hidden track. It is real text, so it reads at a phone's width
-where a picture of a chart does not. `initDotplots` (shared-components.js)
+where a picture of a chart does not. `initDotplots` (`js/post-extras.js`)
 makes each label a link to the review whose heading starts
 "<rank>." (or to the row's `data-href`), and shows a card with the
 year, the rank, both ratings and the gap on hover, focus or a first tap.
@@ -758,7 +765,10 @@ none of it should be: a hand-written copy would be a second one.
 | each `h2` | an anchor link (`a.kr-hlink`) | `renderHeadingAnchors` |
 | top of the window | the reading-progress bar, which reaches 100% when the end mark is in view; with `data-progress` on `.blog-post`, a dressed bar (`div.kr-progress-dress`) under the header instead | `renderReadingProgress` |
 | beside the post, 992 to 1359px | the share rail, in the document just before the end band so Tab reaches it; on a phone, a share sheet over the sign-off that goes down when Up next comes on screen, and stays down for the session once dismissed; the sheet waits while the newsletter pop-up is up | `renderFloatingBlogShare` |
-| the right edge of the window, below 992px, on every page | the share tab: the device's share sheet (Web Share) with the page's title and canonical address, or Copy link where there is none; always there, and slim for it, except while a sheet holds the foot of the screen | `renderShareButton` |
+| the right edge of the window, below 992px, on a post or story only | the share tab: the device's share sheet (Web Share) with the page's title and canonical address, or Copy link where there is none. It steps aside while the reader scrolls down and returns on a scroll up, at the top, and once the end of the text is reached; a keyboard reader on it keeps it; it is out of the Tab order while hidden, and hidden while a sheet holds the foot of the screen. Every other page has "Share this page" in its footer instead (there is none on a post) | `renderShareButton`, `krBindFooter` |
+| `.blog-meta` | "Updated 12 Jan 2026" (`span.kr-post-updated`) before the tags, when the post's `updated` in `posts.json` is later than its `date` | `renderPostMeta` |
+| under a post's opener, its kicker, and post cards | a "Continue where you left off" prompt under the opener (`.kr-resume`) when the reader had stopped part way, "60% read" on that post's card, an "Aa" text-size control on the kicker (Smaller, Default, Larger: a popover that sets `data-prose` on `<html>`), and, on cards and `blog.html`, "New" badges and a line for posts published since the last visit. All of it is kept in this browser only. Loaded once the page is idle | `js/reader.js` (`krLoadReader`) |
+| any `button[data-kr-copy="text"]` | a click copies the text, the button's label reads "Copied" for two seconds and the status region says so (`krAnnounce`). Markup only: the publications list's "Copy citation" and the subscribe page's feed addresses use it | `initCopyButtons` |
 | over the page, from the end of the text | the newsletter pop-up: a card centred at the foot of the window from 768px, a sheet on a phone, rising when the end mark is wholly on screen (the progress bar at 100%) and going down when "Up next" (the first thing after the sign-off) reaches it, so it never covers the next post, the related cards, the comments or the footer. Its words are the post's own, from `data/invites.json`, with its category's (`KR_INVITES`) as the fallback for a draft; a How This Site Is Built part offers RSS first, since that series is not emailed. A labelled region that never takes focus, in the document just before the end band. Closed (button or Escape), it rests 30 days; followed, it does not come back (`kr-invite-closed`, `kr-invite-followed` in localStorage). The Substack link carries `utm_` parameters naming the post; analytics gets `newsletter_invite_shown` and `newsletter_invite` | `renderNewsletterPopup` |
 | nowhere on the post itself | a read mark: the first time the end mark is wholly on screen, the post is remembered as read in the reader's own browser (`kr-read` in localStorage, slug to date; nothing is sent). Post cards, the blog's list layout and a post's series list then say "Read" for it, and its series page counts it and offers the first unread part ("Continue: Part 4, ..."). `privacy.html` describes it and has the button that forgets it | `krWatchPostRead`, `krMarkReadCards`, `krReadMap` |
 | the first paragraph | the drop cap (`p.drop-cap`, three lines or more) and a small-caps lead-in (`span.lead-in`) | `initDropCap` |
@@ -780,8 +790,11 @@ none of it should be: a hand-written copy would be a second one.
 
 ### The end band
 
-`renderPostEnd` closes every post with one `footer.kr-post-end`, its slots
-created together, in this order, before any data arrives:
+`renderPostEnd` (in `js/post-end.js`) closes every post with one
+`footer.kr-post-end`, its slots in this order. The core builds the frame at
+parse (`krPostEndFrame`: the end mark and the baked related cards) and
+asks for `js/post-end.js` when the end of the text is within 2500px of the
+window, which creates the rest together before any data arrives:
 
 | Slot | Markup | Contents |
 |---|---|---|

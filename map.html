@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
   <meta charset="UTF-8">
-  <script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem('kr-theme');}catch(e){}if(!t)t='dark';d.setAttribute('data-theme',t);try{var c=(localStorage.getItem('kr-season-day')||'').split('|'),n=new Date();if(c[0]&&c[3]===n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate()&&!sessionStorage.getItem('kr-season-preview')&&localStorage.getItem('kr-season')!=='off'){d.setAttribute('data-season',c[0]);[1,2].forEach(function(i){var l=document.createElement('link');l.rel='stylesheet';l.id=i<2?'kr-season-shared-css':'kr-season-css';l.href=c[i];l.setAttribute('blocking','render');document.head.appendChild(l);});}}catch(e){}})();</script>
+  <script>(function(){var d=document.documentElement,t,p;try{t=localStorage.getItem('kr-theme');p=localStorage.getItem('kr-prose');}catch(e){}if(!t)t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';d.setAttribute('data-theme',t);if(p==='s'||p==='l')d.setAttribute('data-prose',p);try{var c=(localStorage.getItem('kr-season-day')||'').split('|'),n=new Date();if(c[0]&&c[3]===n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate()&&!sessionStorage.getItem('kr-season-preview')&&localStorage.getItem('kr-season')!=='off'){d.setAttribute('data-season',c[0]);[1,2].forEach(function(i){var l=document.createElement('link');l.rel='stylesheet';l.id=i<2?'kr-season-shared-css':'kr-season-css';l.href=c[i];l.setAttribute('blocking','render');document.head.appendChild(l);});}}catch(e){}})();</script>
   <meta name="description" content="An interactive map of where Ken Reid's photographs were taken — Scotland, Michigan, and everywhere in between.">
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <title>Photo Map - Ken Reid</title>
@@ -28,7 +28,13 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="preload" as="image" href="/img/photography/hero/100.webp" fetchpriority="high">
   <link rel="stylesheet" href="/style.min.css?v=20260923a">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/vendor/lora-var.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/vendor/poppins-600.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/vendor/poppins-400.woff2" crossorigin>
+  <link rel="preload" as="fetch" href="/data/posts.json" crossorigin>
   <link rel="stylesheet" href="/js/vendor/leaflet/leaflet.css">
+  <script defer src="/js/vendor/leaflet/leaflet.js"></script>
+  <script defer src="/js/kr-map.js?v=20260923a"></script>
   <link rel="canonical" href="https://www.kenreid.co.uk/map.html">
   <link rel="alternate" type="application/rss+xml" title="Ken Reid's Photographs" href="https://www.kenreid.co.uk/feed-photos.xml">
   <script type="application/ld+json">
@@ -124,7 +130,7 @@
       background: var(--kr-action-fill);
       color: #fff;
       border: 2px solid #fff;
-      font-size: 11px;
+      font-size: 12px;
       line-height: 18px;
       text-align: center;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
@@ -160,10 +166,12 @@
     }
     /* The action red of every link on the site: Leaflet's own blue fell
        to 3.1:1 on the dark theme's popup. */
-    .kr-map-popup .kr-map-more {
+    .kr-map-popup .kr-map-all {
       display: inline-block;
       margin-top: 6px;
-      font-size: 12px;
+      min-height: 24px;
+      line-height: 24px;
+      font-size: 13px;
       color: var(--kr-action);
     }
     /* Leaflet hides a popup while it lays it out and shows it again, and
@@ -208,12 +216,17 @@
   </style>
 </head>
 <body>
-  <div id="header-section"></div>
+  <div id="header-section">
+  <!-- BEGIN site-header -->
+  <a class="skip-link" href="#main-content">Skip to main content</a><header class="header-area"><div class="main-header-area"><div class="classy-nav-container breakpoint-off"><div class="container"><nav class="classy-navbar justify-content-between" id="alimeNav" aria-label="Primary"><a class="nav-brand" href="/index.html" aria-label="Ken Reid, home"><span class="kr-wordmark kr-gradient-text" aria-hidden="true">Ken<span class="kr-wordmark__dot">.</span></span></a><div class="classy-menu"><div class="classynav"><ul id="nav"><li><a href="/about.html">About</a></li><li class="cn-dropdown-item has-down"><a href="/blog.html">Blog</a><ul class="dropdown kr-nav-dd-wide"><li class="kr-nav-group-label kr-nav-label-blogs">Recent <a href="/blog.html">Blogs</a></li><li class="kr-nav-group-label kr-nav-label-series">Recent <a href="/series.html">Series</a></li></ul></li><li class="active cn-dropdown-item has-down"><a href="/gallery.html">Photography</a><ul class="dropdown"><li class="active"><a href="/map.html" aria-current="page">Photo Map</a></li><li><a href="/slideshow.html">Slideshow</a></li></ul></li><li class="cn-dropdown-item has-down"><a href="/data_science.html">Data Science</a><ul class="dropdown"><li><a href="/data_science.html#publications">Publications</a></li><li><a href="/data_science.html#portfolio">Portfolio</a></li><li><a href="/lab.html">Lab</a></li></ul></li><li class="cn-dropdown-item has-down"><a href="/literature.html">Literature</a><ul class="dropdown"><li><a href="/books.html">Every Book</a></li><li><a href="/quotes.html">Quote Wall</a></li></ul></li><li><a href="/music.html">Music</a></li><li><a href="/contact.html">Contact</a></li></ul></div></div><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg><svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.35 5.35l1.55 1.55M17.1 17.1l1.55 1.55M5.35 18.65l1.55-1.55M17.1 6.9l1.55-1.55"/></svg></button><button type="button" class="classy-navbar-toggler" aria-label="Open menu" aria-expanded="false"><span class="navbarToggler" aria-hidden="true"><span></span><span></span><span></span></span></button></nav></div></div></div></header>
+  <script type="module">if(window.innerWidth<=991){var c=document.querySelector('.classy-nav-container');c.className='classy-nav-container breakpoint-on'}</script>
+  <!-- END site-header -->
+  </div>
 
   <main id="main-content">
 
   <!-- Page opener (style.css §06, "Page opener") -->
-  <section class="breadcrumb-area bg-img bg-overlay jarallax" style="background-image: url(/img/photography/hero/100.webp);">
+  <section class="breadcrumb-area breadcrumb-area--listing bg-img bg-overlay jarallax" style="background-image: url(/img/photography/hero/100.webp);">
     <div class="container">
       <div class="breadcrumb-content">
         <nav aria-label="breadcrumb"><ol class="breadcrumb">
@@ -222,6 +235,7 @@
           <li class="breadcrumb-item active" aria-current="page">Map</li>
         </ol></nav>
         <h1 class="page-title">Photo Map</h1>
+        <p class="page-standfirst">Select a marker to see photos taken there. This map grows as I geotag the archive; <a href="/gallery.html">the full gallery</a> has everything regardless of place.</p>
         <a href="/slideshow.html?show=places" class="kr-opener-play" data-kr-play><i class="ti-control-play" aria-hidden="true"></i> Slideshow<span class="kr-sr-only"> touring the places</span></a>
       </div>
     </div>
@@ -229,11 +243,6 @@
 
   <div class="about-us-area section-padding-80 clearfix">
     <div class="container">
-      <div class="section-heading text-center">
-        <span class="section-eyebrow">Where</span>
-        <h2>Photographs by Place</h2>
-        <p class="section-heading__lede">Select a marker to see photos taken there. This map grows as I geotag the archive; <a href="/gallery.html">the full gallery</a> has everything regardless of place.</p>
-      </div>
       <div role="region" id="photo-map" aria-label="Map of photograph locations"></div>
     </div>
   </div>
@@ -252,21 +261,22 @@
   </main>
 
   <hr>
-  <div id="footer-section"></div>
+  <div id="footer-section">
+  <!-- BEGIN site-footer -->
+  <footer class="footer-area kr-footer"><div class="container"><div class="kr-footer-grid"><div class="kr-footer-col"><div class="kr-footer-brand">Ken<span>.</span></div><p class="kr-footer-tagline">Data scientist, photographer, writer and avid reader. Scottish-built, Michigan-based.</p><div class="social-info"><a href="https://www.linkedin.com/in/kennethneilreid" aria-label="LinkedIn"><i class="ti-linkedin" aria-hidden="true"></i></a><a href="https://github.com/DrKenReid" aria-label="GitHub"><i class="fa fa-github" aria-hidden="true"></i></a><a href="https://www.instagram.com/drkenreid/" aria-label="Instagram"><i class="fa fa-instagram" aria-hidden="true"></i></a><a href="https://bsky.app/profile/kenreid.co.uk" aria-label="Bluesky"><svg class="bluesky-icon" viewBox="0 0 568 501" xmlns="http://www.w3.org/2000/svg"><path d="M123.121 33.664C188.241 82.553 258.281 181.68 284 234.873c25.719-53.192 95.759-152.32 160.879-201.21C491.866-1.611 568-28.906 568 57.947c0 17.346-9.945 145.713-15.778 166.555-20.275 72.453-94.155 90.933-159.875 79.748C507.222 323.8 536.444 388.56 473.333 453.32c-119.86 122.992-172.272-30.859-185.702-70.281-2.462-7.227-3.614-10.608-3.631-7.733-.017-2.875-1.169.506-3.631 7.733-13.43 39.422-65.842 193.273-185.702 70.281-63.111-64.76-33.889-129.52 80.986-149.071-65.72 11.185-139.6-7.295-159.875-79.748C9.945 203.659 0 75.291 0 57.946 0-28.906 76.135-1.612 123.121 33.664z"/></svg></a><a href="https://drkenreid.substack.com" aria-label="Substack newsletter"><svg class="substack-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.539 8.242H1.46V5.406h21.08v2.836zM1.46 10.812V24L12 18.11 22.539 24V10.812H1.46zM22.539 0H1.46v2.836h21.08V0z"/></svg></a><a href="https://www.goodreads.com/user/show/42371562-ken-reid" aria-label="Goodreads"><i class="fa fa-book" aria-hidden="true"></i></a><a href="https://www.last.fm/user/GoheX" aria-label="Last.fm"><i class="fa fa-lastfm" aria-hidden="true"></i></a><a href="/feed.xml" aria-label="RSS Feed"><i class="ti-rss" aria-hidden="true"></i></a></div></div><div class="kr-footer-col"><div class="kr-footer-heading">Explore</div><ul class="kr-footer-nav"><li><a href="./about.html">About</a></li><li><a href="./data_science.html">Data Science</a><ul><li><a href="./lab.html">Lab</a></li></ul></li><li><a href="./gallery.html">Photography</a><ul><li><a href="./map.html">Photo Map</a></li><li><a href="./slideshow.html">Slideshow</a></li></ul></li><li><a href="./music.html">Music</a></li><li><a href="./literature.html">Literature</a><ul><li><a href="./books.html">Every Book</a></li><li><a href="./quotes.html">Quote Wall</a></li></ul></li><li><a href="./blog.html">Blog</a></li><li><a href="./series.html">Series</a></li><li><a href="./contact.html">Contact</a></li></ul></div><div class="kr-footer-col"><div class="kr-footer-heading">Latest writing</div><ul class="kr-footer-posts" id="kr-footer-posts"><li><a href="./blog.html">All posts</a></li></ul><p class="kr-footer-hint">Press <kbd class="kr-palette-kbd"><kbd class="kr-kbd-mod">Ctrl</kbd> <kbd>K</kbd></kbd> to search everything.</p></div></div><div class="kr-footer-bottom"><p>Copyright &copy; 2026 Ken Reid. Photographs &copy; Ken Reid, all rights reserved.</p><p><a href="./subscribe.html">Subscribe</a> &middot; <a href="./colophon.html">Colophon</a> &middot; <a href="./privacy.html">Privacy</a> &middot; <a href="/feed.xml">RSS</a> &middot; <button type="button" class="kr-footer-share">Share this page</button></p></div></div></footer>
+  <!-- END site-footer -->
+  </div>
 
-  <script src="/js/jquery.min.js"></script>
-  <script src="/js/alime.bundle.js?v=20260923a"></script>
   <script src="/js/site.js?v=20260923a"></script>
   <script src="/js/lightbox.js?v=20260923a"></script>
-  <script src="/js/default-assets/active.js?v=20260923a"></script>
   <script src="/js/shared-components.js?v=20260923a"></script>
-  <script src="/js/vendor/leaflet/leaflet.js"></script>
-  <script src="/js/kr-map.js?v=20260923a"></script>
   <script>
     renderHeader('header-section', { basePath: '/', active: 'gallery', child: 'map' });
     renderFooter('footer-section');
 
-    (function () {
+    // Leaflet and kr-map.js are deferred, so they have run (in that order)
+    // by DOMContentLoaded.
+    document.addEventListener('DOMContentLoaded', function () {
       var RELEASE = typeof KR_RELEASE !== 'undefined' ? KR_RELEASE : 'https://github.com/DrKenReid/DrKenReid.github.io/releases/download/photos-v1/';
 
       // The world is 256px tall at zoom 0 and doubles with each level, so
@@ -319,7 +329,7 @@
       // Magnific's own links leave those alone the same way.
       document.addEventListener('click', function (e) {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
-        var a = e.target.closest && e.target.closest('.kr-map-grid a, a.kr-map-more');
+        var a = e.target.closest && e.target.closest('.kr-map-grid a');
         if (!a) return;
         var popup = a.closest('.kr-map-popup');
         if (!popup) return;
@@ -444,6 +454,49 @@
           }
         });
       }
+      // A marker is the place's first frame, fetched only once the marker is
+      // on the map (not folded into a neighbour by gather) and inside the
+      // view, with a margin so a pan does not show empty discs. Leaflet
+      // tells us when the view moves (moveend), which covers zooms and pans.
+      function paintMarkers(regions) {
+        var view = map.getBounds().pad(0.25);
+        regions.forEach(function (region) {
+          var marker = region._marker;
+          if (region._painted || !marker || !map.hasLayer(marker)) return;
+          if (!view.contains(marker.getLatLng())) return;
+          var el = marker.getElement();
+          var disc = el && el.querySelector('.kr-map-marker--photo');
+          if (!disc) return;
+          region._painted = true;
+          disc.style.backgroundImage = 'url(/img/photography/thumb/' + region.photos[0] + '.webp)';
+        });
+      }
+
+      // The zoom a linked place opens at: 9, or the first closer one at which
+      // no other place is near enough to fold into it (gather), since a
+      // folded marker has no popup to open.
+      function zoomToStand(target, regions) {
+        var max = map.getMaxZoom();
+        for (var z = 9; z < max; z++) {
+          var at = map.project([target.lat, target.lng], z);
+          var alone = regions.every(function (r) {
+            return r === target || map.project([r.lat, r.lng], z).distanceTo(at) >= (r._size + target._size) / 2;
+          });
+          if (alone) return z;
+        }
+        return max;
+      }
+
+      // The place's key in the gallery's place filter (?place=): the slugs
+      // of the region's path joined by dots, as js/gallery.js builds it.
+      function placeKey(region) {
+        function slug(name) {
+          return String(name).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+            .replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        }
+        return Array.isArray(region.path) ? region.path.map(slug).join('.') : '';
+      }
+
       // Zoom to a group's places: at least one level in, so a click always
       // does something. From the keyboard, focus stays on the marker if it
       // is still there, or goes to the map.
@@ -474,8 +527,7 @@
           var marker = L.marker([region.lat, region.lng], {
             icon: L.divIcon({
               className: 'kr-map-pin',
-              html: '<div class="kr-map-marker kr-map-marker--photo" style="width:' + size + 'px;height:' + size + 'px;' +
-                  'background-image:url(/img/photography/thumb/' + region.photos[0] + '.webp)">' +
+              html: '<div class="kr-map-marker kr-map-marker--photo" style="width:' + size + 'px;height:' + size + 'px">' +
                   '<span class="kr-map-marker__n">' + count + '</span></div>',
               iconSize: [size, size],
               iconAnchor: [size / 2, size / 2]
@@ -542,8 +594,8 @@
                       '<img src="/img/photography/thumb/' + krEscapeHtml(stem) + '.webp" alt="Photo ' + krEscapeHtml(stem) + ' taken in ' + safeName + '" width="86" height="64" loading="lazy"></a>';
               }).join('') +
               '</div>' +
-              (count > 9
-                  ? '<a href="/gallery.html?photo=' + encodeURIComponent(region.photos[9]) + '" class="kr-map-more" data-stem="' + krEscapeHtml(region.photos[9]) + '">View all ' + count + ' &rarr;</a>'
+              (placeKey(region)
+                  ? '<a href="/gallery.html?place=' + encodeURIComponent(placeKey(region)) + '" class="kr-map-all">See all in the gallery &rarr;</a>'
                   : '') +
               '</div>';
           marker.bindPopup(html, popupOptions());
@@ -554,12 +606,13 @@
         });
         gather(regions);
         map.on('zoomend', function () { gather(regions); });
+        map.on('moveend', function () { paintMarkers(regions); });
 
         var wanted = null;
         try { wanted = new URLSearchParams(window.location.search).get('region'); } catch (e) {}
         var target = wanted && regionsByName[wanted];
         if (target && target._marker) {
-          map.setView([target.lat, target.lng], 9);
+          map.setView([target.lat, target.lng], zoomToStand(target, regions));
           setTimeout(function () { target._marker.openPopup(); }, 350);
         } else {
           if (wanted) writeRegion(null);
@@ -568,6 +621,7 @@
           var pad = Math.min(60, Math.round(mapEl.clientWidth / 10));
           map.fitBounds(bounds, { padding: [pad, pad], maxZoom: 6 });
         }
+        paintMarkers(regions);
       }
 
       // The places could not be loaded: say so under the map, with a link
@@ -600,7 +654,7 @@
       // Through krFetchJson, so the command palette's copy of the same
       // file is this request rather than a second one.
       krFetchJson('data/photo-locations.json').then(addRegions, function () { showFailure(); });
-    }());
+    });
   </script>
 </body>
 </html>

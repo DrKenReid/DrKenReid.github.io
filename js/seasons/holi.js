@@ -294,19 +294,15 @@
        is. Under reduced motion it still lands, without the bloom. */
     function stains() {
         gradients();
-        // Not on the carousel's copies of its slides (.cloned), which come
-        // and go as it loops.
         var hosts = document.querySelectorAll('.breadcrumb-area, .kr-opener, .welcome-area .single-welcome-slide');
-        Array.prototype.forEach.call(hosts, function (host) {
-            if (!host.closest('.owl-item.cloned')) layerFor(host);
-        });
+        Array.prototype.forEach.call(hosts, layerFor);
         Array.prototype.forEach.call(document.querySelectorAll('.breadcrumb-area, .kr-opener, .welcome-area'), function (area) {
             area.addEventListener('click', function (e) {
-                if (e.target.closest('a, button, input, select, textarea, label, [role="button"], .owl-dots, .owl-nav, .kr-season-corner')) return;
+                if (e.target.closest('a, button, input, select, textarea, label, [role="button"], .kr-season-corner')) return;
                 var sel = window.getSelection && window.getSelection();
                 if (sel && String(sel).length) return;
                 var host = area.classList.contains('welcome-area') ? e.target.closest('.single-welcome-slide') : area;
-                if (!host || host.closest('.owl-item.cloned')) return;
+                if (!host) return;
                 var boxes = typeBoxes(host), r = boxes.host;
                 if (!r.width || !r.height) return;
                 var x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;

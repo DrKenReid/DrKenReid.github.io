@@ -94,14 +94,14 @@ var PRECACHE = [
   './offline.html',
   './style.min.css',
   './js/site.js',
-  './js/jquery.min.js',
-  './js/alime.bundle.js',
   './js/theme.js',
   './js/palette.js',
   './js/shared-components.js',
+  './js/post-end.js',
+  './js/post-extras.js',
+  './js/photo-strip.js',
   './js/lightbox.js',
   './js/kr-viz.js',
-  './js/default-assets/active.js',
   './data/posts.json'
 ];
 

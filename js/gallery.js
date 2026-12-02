@@ -80,9 +80,18 @@
  *   tags (KR_SEASONS), its own subject leads the row: "Spooky" at
  *   Halloween is every abandoned or silhouette frame.
  *
+ * Order
+ *   Newest first is the default; the Order toggle also offers Oldest and
+ *   Shuffle (?order=oldest, ?order=shuffle; newest is the absence of the
+ *   parameter). The order is a view of the same frames, so it combines with
+ *   every filter, and the lightbox's previous and next follow the grid. A
+ *   shuffle is seeded: one seed holds for the visit (sessionStorage, so a
+ *   reload or a ?photo= link keeps the sequence) and "Shuffle again" draws
+ *   a new one, so batches added while scrolling continue the same sequence.
+ *
  * Deep links
- *   ?tag=<subject>, ?place=<place key>, ?shape=<orientation> and
- *   ?colour=<family> open with those filters; ?photo=<stem> opens that
+ *   ?tag=<subject>, ?place=<place key>, ?shape=<orientation>,
+ *   ?colour=<family> and ?order=<oldest|shuffle> open with those; ?photo=<stem> opens that
  *   frame in the lightbox,
  *   loading batches until it is in the grid. All are written back while
  *   browsing (a filter change, each frame viewed, the lightbox closing),
@@ -95,13 +104,12 @@
  *   walk through every photograph viewed before leaving the page.
  *
  * The lightbox's set
- *   Magnific's set is the tiles in the grid when a tile is clicked, which
- *   is only the batches loaded so far. The set is the whole view instead:
- *   paging to within SET_LOOKAHEAD frames of the last loaded tile loads
- *   the next batch into the grid and onto the set (growSet), and paging
- *   back from the first frame loads the rest of the view and goes to its
- *   true last frame, rather than to the last tile that happened to be
- *   loaded. The counter and the "Photograph n of N" announcement count
+ *   The tiles in the grid when a tile is clicked are only the batches
+ *   loaded so far. The set is the whole view instead: paging to within
+ *   SET_LOOKAHEAD frames of the last loaded tile loads the next batch
+ *   into the grid and onto the set (growSet), and paging back from the
+ *   first frame loads the rest of the view and goes to its true last
+ *   frame, rather than to the last tile that happened to be loaded. The counter and the "Photograph n of N" announcement count
  *   the whole view throughout.
  *
  * Slideshow
@@ -139,8 +147,8 @@
  * gallery.html and this file is deferred, so its globals (KR_RELEASE,
  * KR_PHOTO_CATEGORIES, KR_PHOTO_TAG_RENAMED, krFetchJson, krEscapeHtml)
  * are always defined by the time anything here runs, and are used
- * directly; so are lightbox.js's (krLightboxA11y, krLightboxPreview,
- * krLightboxCaption), which loads before it.
+ * directly; so are lightbox.js's (krLightbox, krLightboxCaption),
+ * which loads before it.
  */
 var galleryAll = [];
 var galleryView = [];
@@ -156,7 +164,7 @@ var AUTO_LOAD_MARGIN = 800;
 // for the morph before opening without it.
 var THUMB_WAIT_MS = 1500;
 // The lightbox adds the next batch to its set once the viewer is this
-// many frames from the last one it holds: past Magnific's preload of two,
+// many frames from the last one it holds: past the lightbox's preload of two,
 // so the frames it fetches ahead are the real next ones.
 var SET_LOOKAHEAD = 3;
 var GAP = 6;                 // px between frames; matches .kr-justified's gap
@@ -183,6 +191,9 @@ var placeKeyOf = {};         // stem -> the key of its region's node
 var activePlace = '';        // '' anywhere, else a node key
 var activeShape = '';        // '' any, else a key of SHAPES
 var activeColour = '';       // '' any, else a key of COLOURS
+var activeOrder = 'newest';  // a key of ORDERS
+var shuffleSeed = 0;         // the visit's shuffle, from sessionStorage
+var SEED_KEY = 'kr-gallery-seed';
 // Each filter row (subject, place) shows this many pills, the largest
 // first, and keeps the rest behind "+N more", so the two rows stay a line
 // each on a desktop screen.
@@ -433,6 +444,11 @@ function startGallery() {
     var wantedColour = readParam('colour');
     activeColour = COLOURS[wantedColour] && galleryAll.some(function(f) { return inColour(f, wantedColour); }) ? wantedColour : '';
     if (wantedColour && !activeColour) writeUrl({ colour: null });
+    var wantedOrder = readParam('order');
+    activeOrder = ORDERS[wantedOrder] ? wantedOrder : 'newest';
+    if (wantedOrder && (activeOrder === 'newest')) writeUrl({ order: null });
+    if (activeOrder === 'shuffle') shuffleSeed = loadSeed();
+    renderOrderRow();
     var placeToggle = document.querySelector('#gallery-filter-toggles button[aria-controls="gallery-places"]');
     if (placeToggle) placeToggle.hidden = !placeTree || !placeTree.children.length;
     var colourToggle = document.querySelector('#gallery-filter-toggles button[aria-controls="gallery-colour-row"]');
@@ -617,7 +633,7 @@ function filterGallery(cat) {
    again with counts for the new view. */
 function applyFilter(cat) {
     activeCat = cat;
-    galleryView = galleryAll.filter(function(filename) { return passes(filename); });
+    galleryView = orderedAll().filter(function(filename) { return passes(filename); });
     galleryIndex = 0;
     var container = document.getElementById('gallery-grid');
     if (container) container.innerHTML = '';
@@ -677,6 +693,8 @@ function syncFilterToggles() {
     setToggle('gallery-places', place && place !== placeTree ? place.name : 'Anywhere', !!activePlace);
     setToggle('gallery-shape-row', shape ? shape.label : 'Any', !!shape);
     setToggle('gallery-colour-row', COLOURS[activeColour] || 'Any', !!activeColour);
+    setToggle('gallery-order-row', ORDERS[activeOrder].value, activeOrder !== 'newest');
+    syncOrderRow();
     var reset = document.getElementById('gallery-reset-filters');
     if (reset) reset.hidden = activeCat === '*' && !activePlace && !shape && !activeColour;
     // The count beside the toggles is for the eye; the live counter under
@@ -724,6 +742,96 @@ function setToggle(rowId, value, isSet) {
     if (r.width && (r.right > line.right || r.left < line.left)) {
         btn.parentNode.scrollLeft += r.right > line.right ? r.right - line.right + 8 : r.left - line.left - 8;
     }
+}
+
+// ----------------------------------------------------------------------
+// Order
+// ----------------------------------------------------------------------
+
+var ORDERS = {
+    newest: { label: 'Newest', value: 'Newest' },
+    oldest: { label: 'Oldest', value: 'Oldest' },
+    shuffle: { label: 'Shuffle', value: 'Shuffled' }
+};
+
+/** A small seeded generator (mulberry32): the same seed, the same sequence. */
+function seededRandom(seed) {
+    var a = seed >>> 0;
+    return function() {
+        a = (a + 0x6D2B79F5) >>> 0;
+        var t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function newSeed() {
+    var seed = Math.floor(Math.random() * 4294967295) + 1;
+    try { sessionStorage.setItem(SEED_KEY, String(seed)); } catch (e) {}
+    return seed;
+}
+
+function loadSeed() {
+    var seed = 0;
+    try { seed = parseInt(sessionStorage.getItem(SEED_KEY), 10) || 0; } catch (e) {}
+    return seed || newSeed();
+}
+
+/** Every frame in the order chosen. The filters keep this order, so a
+    frame's neighbours are the same with or without a filter in force. */
+function orderedAll() {
+    if (activeOrder === 'oldest') return galleryAll.slice().reverse();
+    if (activeOrder !== 'shuffle') return galleryAll;
+    var list = galleryAll.slice();
+    var random = seededRandom(shuffleSeed);
+    for (var i = list.length - 1; i > 0; i--) {
+        var j = Math.floor(random() * (i + 1));
+        var held = list[i];
+        list[i] = list[j];
+        list[j] = held;
+    }
+    return list;
+}
+
+/** The Order row: three pills with fixed labels, one pressed, and while
+    shuffled a button that draws a new sequence. */
+function renderOrderRow() {
+    var row = document.getElementById('gallery-order');
+    if (!row || row.dataset.bound) return;
+    row.dataset.bound = 'true';
+    row.innerHTML = Object.keys(ORDERS).map(function(key) {
+        return '<button type="button" class="btn gallery-filter-btn" data-order="' + key + '" aria-pressed="false">' +
+            ORDERS[key].label + '</button>';
+    }).join('') +
+        '<button type="button" class="btn gallery-filter-btn" id="gallery-reshuffle" hidden>Shuffle again</button>';
+    row.addEventListener('click', function(e) {
+        var again = e.target.closest('#gallery-reshuffle');
+        var pill = e.target.closest('button[data-order]');
+        if (again) setOrder('shuffle', true);
+        else if (pill) setOrder(pill.getAttribute('data-order'), false);
+    });
+    syncOrderRow();
+}
+
+function syncOrderRow() {
+    var row = document.getElementById('gallery-order');
+    if (!row) return;
+    Array.prototype.forEach.call(row.querySelectorAll('button[data-order]'), function(btn) {
+        krSetPressed(btn, btn.getAttribute('data-order') === activeOrder);
+    });
+    var again = document.getElementById('gallery-reshuffle');
+    if (again) again.hidden = activeOrder !== 'shuffle';
+}
+
+/** A reader's order change; `reseed` draws a new shuffle. */
+function setOrder(key, reseed) {
+    if (!ORDERS[key] || (key === activeOrder && !reseed)) return;
+    activeOrder = key;
+    if (key === 'shuffle') shuffleSeed = reseed ? newSeed() : loadSeed();
+    writeUrl({ order: key === 'newest' ? null : key, photo: null });
+    var container = document.getElementById('gallery-grid');
+    krGalleryMorph(container, function() { applyFilter(activeCat); });
 }
 
 // ----------------------------------------------------------------------
@@ -1119,6 +1227,8 @@ function updateCounter() {
     if (place && place !== placeTree) noun += ' from ' + placeName(place);
     if (SHAPES[activeShape]) noun += ', ' + SHAPES[activeShape].label.toLowerCase() + ' format';
     if (COLOURS[activeColour]) noun += ', mostly ' + COLOURS[activeColour].toLowerCase();
+    if (activeOrder === 'oldest') noun += ', oldest first';
+    else if (activeOrder === 'shuffle') noun += ', shuffled';
     counter.textContent = 'Showing ' + galleryIndex + ' of ' + galleryView.length + ' ' + noun;
 }
 
@@ -1520,12 +1630,6 @@ function autoLoadIfNear() {
 // Lightbox
 // ----------------------------------------------------------------------
 
-// lightbox.js names the popup; these are photographs, so it says so, and
-// counts the whole view rather than the tiles loaded so far.
-function a11y(mfp) {
-    if (window.krLightboxA11y) window.krLightboxA11y(mfp, { noun: 'Photograph', total: galleryView.length });
-}
-
 /**
  * Add tiles to the open set (see "The lightbox's set" at the top): the
  * next batch when the viewer is near the last frame the set holds, or
@@ -1533,107 +1637,123 @@ function a11y(mfp) {
  * batch always does, so closing the lightbox morphs back into a real
  * tile, and onto the set in grid order. True when the set grew.
  */
-function growSet(mfp, all) {
+function growSet(lb, all) {
     if (galleryIndex >= galleryView.length) return false;
-    if (!all && mfp.index < mfp.items.length - SET_LOOKAHEAD) return false;
+    if (!all && lb.index < lb.items.length - SET_LOOKAHEAD) return false;
     do {
         loadMoreImages(true);
     } while (all && galleryIndex < galleryView.length);
-    // Magnific keeps a link until it parses it, then an object holding it.
-    var held = mfp.items.map(function(it) { return it && it.el ? it.el[0] : it; });
+    var held = lb.items.map(function(it) { return it.el; });
     var grew = false;
     var links = document.querySelectorAll('#gallery-grid .portfolio-img');
     Array.prototype.forEach.call(links, function(link) {
         if (held.indexOf(link) === -1) {
-            mfp.items.push(link);
+            lb.items.push(setItem(link));
             grew = true;
         }
     });
+    if (grew) lb.updateChrome();
     return grew;
 }
 
+// One frame of the set: the tile's link, which holds its address and the
+// words the caption and the announcement take.
+function setItem(link) {
+    return { src: link.getAttribute('href'), el: link };
+}
+
+// The caption of the frame on screen: its words, number, place, Copy link
+// and the exposure line, then the Edit buttons.
+function captionFor(item) {
+    var stem = stemOf(item.src);
+    return window.krLightboxCaption({
+        text: item.el.getAttribute('data-caption') || '',
+        stem: stem,
+        place: item.el.getAttribute('data-place') || '',
+        url: galleryHref({ photo: stem }),
+        // The edit on screen, so each edit of a photograph
+        // gives its own exposure, or none.
+        exif: photoExif[stem]
+    }) + editButtons(stem);
+}
+
 /**
- * One delegated binding on the grid, made once: whatever tiles the grid
- * holds when a tile is clicked are the set, so batches and filters need
- * no rebinding, and nothing outside the grid is touched. The set then
- * grows as the viewer pages (growSet).
+ * Open the lightbox on the tile `link`. The set is the tiles the grid
+ * holds now, so batches and filters need no rebinding, and it grows as the
+ * viewer pages (growSet).
  */
-function bindGalleryLightbox() {
-    if (typeof jQuery === 'undefined' || !jQuery.fn.magnificPopup) return;
-    jQuery('#gallery-grid').magnificPopup({
-        delegate: '.portfolio-img',
-        type: 'image',
-        mainClass: 'kr-lightbox mfp-fade' + (krLightboxMorph.enabled() ? ' kr-morph' : ''),
-        closeOnContentClick: false,
-        removalDelay: krLightboxMorph.enabled() ? 340 : 0,
-        callbacks: {
-            open: function() {
-                var mfp = this;
-                // Magnific wraps from the first frame to the last item it
-                // holds, which is only the last tile loaded so far. Every
-                // way back (the arrow, the key, a swipe) calls prev(), so
-                // this one override covers them; afterClose removes it.
-                mfp.prev = function() {
-                    if (mfp.index === 0) growSet(mfp, true);
-                    jQuery.magnificPopup.proto.prev.call(mfp);
+function openLightbox(grid, link) {
+    if (!window.krLightbox || !krLightbox.supported) return null;
+    var links = Array.prototype.slice.call(grid.querySelectorAll('.portfolio-img'));
+    var morph = krLightboxMorph.enabled();
+    return krLightbox.open(links.map(setItem), links.indexOf(link), {
+        noun: 'Photograph',
+        total: galleryView.length,
+        className: morph ? 'kr-morph' : '',
+        removalDelay: morph ? 340 : 0,
+        preload: [0, 2],
+        returnFocus: link,
+        caption: captionFor,
+        // Counts the whole view, not the tiles loaded so far.
+        counter: function(box) { return (box.index + 1) + ' of ' + galleryView.length; },
+        on: {
+            open: function(box) {
+                // The lightbox wraps from the first frame to the last item
+                // it holds, which is only the last tile loaded so far.
+                // Every way back (the arrow, the key, a swipe) calls
+                // prev(), so this one override covers them.
+                var prev = box.prev;
+                box.prev = function() {
+                    if (box.index === 0) growSet(box, true);
+                    prev.call(box);
                 };
-                a11y(mfp);
-                krLightboxStrip.open(mfp);
-                krLightboxMorph.open(mfp);
-                writeUrl({ photo: stemOf(mfp.currItem.src) });
+                growSet(box);
+                krLightboxStrip.open(box);
+                krLightboxMorph.open(box);
+                writeUrl({ photo: stemOf(box.item().src) });
             },
-            // After Magnific's own counter, which counts only the tiles
-            // loaded so far.
-            markupParse: function(template, values, item) {
-                if (galleryView.length > 1) values.counter = (item.index + 1) + ' of ' + galleryView.length;
+            size: function(box) { krLightboxMorph.settle(box); },
+            // A frame that cannot load must not leave the ghost over the message.
+            error: function(box) { krLightboxMorph.change(box); },
+            load: function(box) { krLightboxMorph.settle(box); },
+            change: function(box) {
+                growSet(box);
+                krLightboxMorph.change(box);
+                krLightboxStrip.sync(box);
+                writeUrl({ photo: stemOf(box.item().src) });
             },
-            imageHasSize: function() { krLightboxMorph.settle(this); },
-            imageLoadComplete: function() {
-                krLightboxMorph.settle(this);
-                if (window.krLightboxFit) krLightboxFit(this);
-            },
-            change: function() {
-                growSet(this);
-                a11y(this);
-                window.krLightboxPreview(this);
-                krLightboxMorph.change(this);
-                krLightboxStrip.sync(this);
-                // The caption's rows (an edit's buttons among them) set the
-                // room under the picture.
-                if (window.krLightboxFit) krLightboxFit(this);
-                writeUrl({ photo: stemOf(this.currItem.src) });
-            },
-            beforeClose: function() {
+            beforeclose: function(box) {
                 // Focus goes back to the tile of the frame on screen, not
                 // the one first clicked: the viewer may have paged far from
                 // it, and the morph has just shrunk into this one.
-                var el = this.currItem && this.currItem.el && this.currItem.el[0];
-                if (el && el.isConnected) this._lastFocusedEl = el;
-                krLightboxMorph.close(this);
+                var el = box.item() && box.item().el;
+                if (el && el.isConnected) box.returnFocus = el;
+                krLightboxMorph.close(box);
             },
-            afterClose: function() {
-                delete this.prev;
+            close: function() {
+                krLightboxMorph.kill();
                 krLightboxStrip.close();
                 writeUrl({ photo: null });
                 // Batches the set loaded went in silently.
                 updateCounter();
             }
-        },
-        image: {
-            titleSrc: function(item) {
-                var stem = stemOf(item.src);
-                return window.krLightboxCaption({
-                    text: item.el.attr('data-caption') || '',
-                    stem: stem,
-                    place: item.el.attr('data-place') || '',
-                    url: galleryHref({ photo: stem }),
-                    // The edit on screen, so each edit of a photograph
-                    // gives its own exposure, or none.
-                    exif: photoExif[stem]
-                }) + editButtons(stem);
-            }
-        },
-        gallery: {enabled: true, preload: [0, 2], navigateByImgClick: false, tPrev: 'Previous', tNext: 'Next'}
+        }
+    });
+}
+
+/**
+ * One delegated click handler on the grid, made once. A click with a
+ * modifier key is left to the browser, which opens the frame in a new tab.
+ */
+function bindGalleryLightbox() {
+    var grid = document.getElementById('gallery-grid');
+    if (!grid || !window.krLightbox || !krLightbox.supported) return;
+    grid.addEventListener('click', function(e) {
+        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        var link = e.target && e.target.closest ? e.target.closest('.portfolio-img') : null;
+        if (!link || !grid.contains(link)) return;
+        e.preventDefault();
+        openLightbox(grid, link);
     });
 }
 
@@ -1656,35 +1776,30 @@ function editButtons(stem) {
  * An Edit button: show that edit in place. The tile takes it as its face
  * first (setTileFace), so the preview lightbox.js shows while the full
  * frame loads is the right thumbnail; then the item's source changes and
- * Magnific draws it again, which also runs the change callback (the
+ * the lightbox draws it again, which also runs the change handler (the
  * address, the filmstrip, the reader's announcement). Focus returns to
  * the pressed button, which the redraw replaced.
  */
 function showEdit(stem) {
-    var mfp = jQuery.magnificPopup && jQuery.magnificPopup.instance;
-    var item = mfp && mfp.isOpen ? mfp.currItem : null;
+    var lb = window.krLightbox && krLightbox.current;
+    var item = lb && lb.isOpen ? lb.item() : null;
     if (!item || stemOf(item.src) === stem) return;
-    setTileFace(item.el && item.el[0], stem);
+    setTileFace(item.el, stem);
     item.src = KR_RELEASE + stem + '.png';
-    item.hasSize = false;
-    item.loaded = false;
-    item.loadError = false;
-    mfp.updateItemHTML();
+    lb.refresh();
     // The filmstrip drew its thumbnails from the tiles when it opened.
-    krLightboxStrip.open(mfp);
+    krLightboxStrip.open(lb);
     var edits = editsFor(groupOf[stem] || stem);
-    if (window.krLightboxA11y && krLightboxA11y.announce) {
-        krLightboxA11y.announce(mfp, 'Edit ' + (edits.indexOf(stem) + 1) + ' of ' + edits.length);
-    }
+    lb.announce('Edit ' + (edits.indexOf(stem) + 1) + ' of ' + edits.length);
     // The redraw took the pressed button away with the old caption, and
-    // the new one is hidden until Magnific knows the frame's size, so
+    // the new one is hidden until the lightbox knows the frame's size, so
     // keep trying for a moment.
     var sel = window.CSS && CSS.escape ? CSS.escape(stem) : stem;
     var tries = 0;
     (function refocus() {
-        var btn = mfp.wrap && mfp.wrap[0].querySelector('.kr-lightbox-edit[data-edit="' + sel + '"]');
+        var btn = lb.dialog && lb.dialog.querySelector('.kr-lightbox-edit[data-edit="' + sel + '"]');
         if (btn) btn.focus();
-        if ((!btn || document.activeElement !== btn) && mfp.isOpen && ++tries < 40) setTimeout(refocus, 50);
+        if ((!btn || document.activeElement !== btn) && lb.isOpen && ++tries < 40) setTimeout(refocus, 50);
     })();
 }
 
@@ -1734,13 +1849,12 @@ function openTile(grid, link) {
     link.scrollIntoView({ block: 'center', behavior: 'instant' });
     // Focus first, so closing the lightbox hands focus back to this tile.
     link.focus({ preventScroll: true });
-    var index = Array.prototype.indexOf.call(grid.querySelectorAll('.portfolio-img'), link);
     var img = link.querySelector('img');
     var opened = false;
     function go() {
         if (opened) return;
         opened = true;
-        jQuery(grid).magnificPopup('open', index);
+        openLightbox(grid, link);
     }
     // The morph flies the thumbnail itself, so let it arrive first (it is
     // lazy, and was off screen a moment ago), but not for long.
@@ -1753,20 +1867,21 @@ function openTile(grid, link) {
 
 
 /**
- * Lightbox morph. Magnific cross-fades; this grows the thumbnail you
+ * Lightbox morph. The lightbox fades; this grows the thumbnail you
  * clicked into the full frame instead, and shrinks it back on close.
  *
  * A ghost <img> (the thumbnail's own source, so it is already decoded)
- * is fixed over the tile, then animated to where the full image will
- * sit. That box is predicted from photo-dims.json and the lightbox's own
- * paddings, because the full frame comes from the photos release and can
- * take a moment. As soon as the frame's size is known (imageHasSize,
- * long before a large PNG has finished) the ghost is nudged to the real
- * box and faded out over the lightbox's own image, which shows the same
- * thumbnail until the full frame has arrived (krLightboxPreview in
- * lightbox.js), so nothing grey ever shows between the two. Closing does
- * the same in reverse, aimed at whichever tile matches the frame on
- * screen (the viewer may have paged through). Off under reduced motion.
+ * is fixed over the tile, inside the dialog so it sits in the top layer
+ * with it, then animated to where the full image will sit. That box is
+ * predicted from photo-dims.json and the stage's own paddings, because
+ * the full frame comes from the photos release and can take a moment. As
+ * soon as the frame's size is known (the lightbox's size event, long
+ * before a large PNG has finished) the ghost is nudged to the real box and
+ * faded out over the lightbox's own image, which shows the same thumbnail
+ * until the full frame has arrived (the preview in lightbox.js), so
+ * nothing grey ever shows between the two. Closing does the same in
+ * reverse, aimed at whichever tile matches the frame on screen (the
+ * viewer may have paged through). Off under reduced motion.
  */
 var krLightboxMorph = (function() {
     var ghost = null, anim = null, DUR = 380, EASE = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
@@ -1775,49 +1890,40 @@ var krLightboxMorph = (function() {
             !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
     function thumbFor(item) {
-        var el = item && item.el && item.el[0];
+        var el = item && item.el;
         var tile = el && el.closest ? el.closest('.single-portfolio-content') : null;
         return tile ? tile.querySelector('img') : null;
     }
     function rect(el) { var r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; }
     function px(v) { return parseFloat(v) || 0; }
-    // The picture inside the full frame's box: the box has room for the
-    // caption above and below it as padding (style.css §13).
-    function pictureRect(img) {
-        var r = rect(img), cs = getComputedStyle(img);
-        var top = px(cs.paddingTop), bottom = px(cs.paddingBottom);
-        return { left: r.left, top: r.top + top, width: r.width, height: Math.max(0, r.height - top - bottom) };
-    }
     function stemOfItem(item) { return ((item && item.src) || '').split('/').pop().replace(/\.\w+$/, ''); }
-    // Where Magnific will put the picture: the frame's box fitted to its
-    // max-height (the viewport, less the filmstrip's room when it shows)
-    // and the container's width, centred in the container. The image
-    // element exists by now, still loading, so its paddings and max-height
-    // are read rather than repeated here.
-    function predicted(item, thumb) {
+    // Where the picture will sit: the frame fitted to the stage's content
+    // box, less the caption's row, the two centred together as the
+    // figure is. The caption is measured as it stands, which is a guess
+    // until the picture's own width is known; settle() corrects it.
+    function predicted(lb, item, thumb) {
         var d = photoDims[stemOfItem(item)];
         var ar = d && d[1] ? d[0] / d[1] : (thumb ? thumb.naturalWidth / (thumb.naturalHeight || 1) : 1.5);
-        var vw = window.innerWidth, vh = window.innerHeight;
-        var img = item && item.img && item.img[0];
-        var cs = img ? getComputedStyle(img) : null;
-        var padT = cs ? px(cs.paddingTop) : 40, padB = cs ? px(cs.paddingBottom) : 40;
-        var box = cs && /px$/.test(cs.maxHeight) ? px(cs.maxHeight) : vh;
-        var container = img && img.closest ? img.closest('.mfp-container') : null;
-        var room = vh - (container ? px(getComputedStyle(container).paddingBottom) : 0);
-        var maxW = vw - 16, maxH = Math.min(box, room) - padT - padB;
-        var w = maxW, h = w / ar;
+        var s = lb.stage.getBoundingClientRect(), cs = getComputedStyle(lb.stage);
+        var left = s.left + px(cs.paddingLeft), top = s.top + px(cs.paddingTop);
+        var availW = s.width - px(cs.paddingLeft) - px(cs.paddingRight);
+        var availH = s.height - px(cs.paddingTop) - px(cs.paddingBottom);
+        var gap = px(getComputedStyle(lb.figure).rowGap);
+        var below = lb.bar.offsetHeight + gap;
+        var maxH = Math.max(1, availH - below);
+        var w = availW, h = w / ar;
         if (h > maxH) { h = maxH; w = h * ar; }
-        return { left: (vw - w) / 2, top: (room - h - padT - padB) / 2 + padT, width: w, height: h };
+        return { left: left + (availW - w) / 2, top: top + (availH - h - below) / 2, width: w, height: h };
     }
     function frame(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
-    function makeGhost(src, r) {
+    function makeGhost(lb, src, r) {
         kill();
         ghost = document.createElement('img');
         ghost.className = 'kr-lightbox-ghost';
         ghost.src = src;
         ghost.alt = '';
         Object.assign(ghost.style, frame(r));
-        document.body.appendChild(ghost);
+        lb.dialog.appendChild(ghost);
         return ghost;
     }
     function kill() {
@@ -1825,63 +1931,64 @@ var krLightboxMorph = (function() {
         if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
         ghost = null;
     }
-    function reveal(mfp) { if (mfp && mfp.wrap) mfp.wrap.addClass('kr-morph-in'); }
-    function open(mfp) {
+    function reveal(lb) { if (lb && lb.dialog) lb.dialog.classList.add('kr-morph-in'); }
+    function open(lb) {
         if (!enabled()) return;
-        var thumb = thumbFor(mfp.currItem);
-        if (!thumb) { reveal(mfp); return; }
-        var from = rect(thumb), to = predicted(mfp.currItem, thumb);
-        var g = makeGhost(thumb.currentSrc || thumb.src, from);
+        var thumb = thumbFor(lb.item());
+        if (!thumb) { reveal(lb); return; }
+        var from = rect(thumb), to = predicted(lb, lb.item(), thumb);
+        var g = makeGhost(lb, thumb.currentSrc || thumb.src, from);
         anim = g.animate([frame(from), frame(to)], { duration: DUR, easing: EASE, fill: 'forwards' });
-        anim.onfinish = function() { anim = null; if (ghost === g) settle(mfp); };
+        anim.onfinish = function() { anim = null; if (ghost === g) settle(lb); };
         // A frame whose size never arrives (offline, a missing release
         // file) must not leave the viewer staring at a ghost: hand over to
-        // Magnific's own spinner or error message after a while.
-        setTimeout(function() { if (ghost === g) { kill(); reveal(mfp); } }, 5000);
+        // the lightbox's own spinner or error message after a while.
+        setTimeout(function() { if (ghost === g) { kill(); reveal(lb); } }, 5000);
     }
     // The frame's size is known (or the ghost has landed): match the real
-    // box, then hand over to the lightbox's own image. ImageHasSize comes
-    // a moment before Magnific shows the figure, so a box not laid out
-    // yet is measured again on the next frames.
-    function settle(mfp, tries) {
-        if (!ghost) { reveal(mfp); return; }
-        var img = mfp.currItem && mfp.currItem.img && mfp.currItem.img[0];
+    // box, then hand over to the lightbox's own image. The size is known a
+    // moment before the figure is laid out, so a box not laid out yet is
+    // measured again on the next frames.
+    function settle(lb, tries) {
+        if (!ghost) { reveal(lb); return; }
+        var img = lb.img;
         if (!img || !img.naturalWidth || anim) return;   // still travelling, or no size yet
-        var g = ghost, real = pictureRect(img);
+        var g = ghost, real = krLightbox.pictureRect(img);
         if (!real.height) {
             if ((tries || 0) < 10) {
-                requestAnimationFrame(function() { if (ghost === g) settle(mfp, (tries || 0) + 1); });
+                requestAnimationFrame(function() { if (ghost === g) settle(lb, (tries || 0) + 1); });
             } else {
                 kill();
-                reveal(mfp);
+                reveal(lb);
             }
             return;
         }
         anim = g.animate([frame(rect(g)), frame(real)], { duration: 140, easing: 'ease-out', fill: 'forwards' });
         anim.onfinish = function() {
             anim = null;
-            reveal(mfp);
+            reveal(lb);
             g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = function() { if (ghost === g) kill(); };
         };
     }
-    function change(mfp) { if (mfp.wrap && mfp.wrap.hasClass('mfp-ready')) { kill(); reveal(mfp); } }
-    function close(mfp) {
+    function change(lb) { if (lb.dialog.classList.contains('is-ready')) { kill(); reveal(lb); } }
+    function close(lb) {
         if (!enabled()) return;
-        var item = mfp.currItem, thumb = thumbFor(item), img = item && item.img && item.img[0];
+        var item = lb.item(), thumb = thumbFor(item), img = lb.img;
         if (!thumb || !img || !img.naturalWidth) { kill(); return; }
-        var from = pictureRect(img);
+        var from = krLightbox.pictureRect(img);
         // The viewer may have paged well past the tile they opened.
         var tr = thumb.getBoundingClientRect();
         if (tr.bottom < 0 || tr.top > window.innerHeight) {
             thumb.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
         var to = rect(thumb);
-        mfp.wrap.removeClass('kr-morph-in').addClass('kr-morph-out');
-        var g = makeGhost(thumb.currentSrc || thumb.src, from);
+        lb.dialog.classList.remove('kr-morph-in');
+        lb.dialog.classList.add('kr-morph-out');
+        var g = makeGhost(lb, thumb.currentSrc || thumb.src, from);
         anim = g.animate([frame(from), frame(to)], { duration: 320, easing: EASE, fill: 'forwards' });
         anim.onfinish = function() { anim = null; if (ghost === g) kill(); };
     }
-    return { enabled: enabled, open: open, settle: settle, change: change, close: close };
+    return { enabled: enabled, open: open, settle: settle, change: change, close: close, kill: kill };
 }());
 
 
@@ -1900,55 +2007,71 @@ var krLightboxStrip = (function() {
         return window.innerWidth >= 720 && window.innerHeight >= 560;
     }
     function thumbOf(it) {
-        var el = it && it.el ? it.el[0] : it;
+        var el = it && it.el;
         var tile = el && el.closest ? el.closest('.single-portfolio-content') : null;
         var img = tile ? tile.querySelector('img') : null;
         return img ? (img.currentSrc || img.src) : '';
     }
-    function open(mfp) {
+    function open(lb) {
         // A rebuild (the set grew) keeps a keyboard user's place in it.
         var hadFocus = !!(strip && strip.contains(document.activeElement));
         var rebuilding = !!strip;
         close();
-        if (!fits() || !mfp.items || mfp.items.length < 2) return;
+        if (!fits() || !lb.items || lb.items.length < 2) return;
         strip = document.createElement('div');
         strip.className = 'kr-lightbox-strip';
         strip.setAttribute('role', 'group');
         strip.setAttribute('aria-label', 'Frames in this set');
-        var total = Math.max(mfp.items.length, galleryView.length);
-        builtFor = mfp.items.length;
-        strip.innerHTML = mfp.items.map(function(it, i) {
+        var total = Math.max(lb.items.length, galleryView.length);
+        builtFor = lb.items.length;
+        strip.innerHTML = lb.items.map(function(it, i) {
             var src = thumbOf(it);
             return src ? '<button type="button" class="kr-lightbox-strip__item" data-i="' + i + '" aria-label="Frame ' + (i + 1) + ' of ' + total + '">' +
                 '<img src="' + src + '" alt="" loading="lazy"></button>' : '';
         }).join('');
+        // One Tab stop: see "roving" below.
+        strip.addEventListener('keydown', roving);
         strip.addEventListener('click', function(e) {
-            // The wrap closes on any click it takes for background; a strip
-            // click is not that.
-            e.stopPropagation();
             var b = e.target.closest('.kr-lightbox-strip__item');
-            if (b) mfp.goTo(+b.getAttribute('data-i'));
+            if (b) lb.goTo(+b.getAttribute('data-i'));
         });
-        // Buttons inside the popup wrap are exempt from its close-on-click.
-        strip.classList.add('mfp-prevent-close');
-        mfp.wrap.append(strip);
-        mfp.wrap.addClass('kr-strip');
-        var current = change(mfp, rebuilding);
+        lb.dialog.appendChild(strip);
+        lb.dialog.classList.add('kr-strip');
+        var current = change(lb, rebuilding);
         if (hadFocus && current) current.focus({ preventScroll: true });
+    }
+    // The strip is one Tab stop: the current frame's button takes it and
+    // the rest are reached by Left and Right (Home and End for the ends),
+    // which move focus along the strip without changing the frame; Enter or
+    // Space shows the frame focused. The key stops here, so the viewer's
+    // own Left and Right (which page the frame) act only when focus is
+    // elsewhere in the dialog.
+    function roving(e) {
+        var keys = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
+        if (!(e.key in keys) || e.altKey || e.ctrlKey || e.metaKey) return;
+        var items = Array.prototype.slice.call(strip.querySelectorAll('.kr-lightbox-strip__item'));
+        var at = items.indexOf(document.activeElement);
+        if (at === -1) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var to = Math.max(0, Math.min(items.length - 1, isFinite(keys[e.key]) ? at + keys[e.key] : (keys[e.key] < 0 ? 0 : items.length - 1)));
+        items[to].focus({ preventScroll: true });
+        items[to].scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'instant' });
     }
     // Ring the current frame and bring it to the middle of the strip:
     // smoothly as the viewer pages, at once when the strip was just
     // rebuilt (it would otherwise glide in from the first frame) or under
     // reduced motion. Returns the current frame's button.
-    function change(mfp, instant) {
+    function change(lb, instant) {
         if (!strip) return null;
         var still = instant || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         var current = null;
         var items = strip.querySelectorAll('.kr-lightbox-strip__item');
         Array.prototype.forEach.call(items, function(b) {
-            var on = +b.getAttribute('data-i') === mfp.index;
+            var on = +b.getAttribute('data-i') === lb.index;
             b.classList.toggle('is-current', on);
-            b.setAttribute('aria-current', on ? 'true' : 'false');
+            if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+            b.tabIndex = on ? 0 : -1;
             if (on) {
                 current = b;
                 b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still ? 'instant' : 'smooth' });
@@ -1958,10 +2081,10 @@ var krLightboxStrip = (function() {
     }
     // A frame changed: ring it, or rebuild the strip when the set has grown
     // since it was drawn (growSet). Nothing before open() has built one.
-    function sync(mfp) {
+    function sync(lb) {
         if (!strip) return;
-        if (mfp.items.length !== builtFor) open(mfp);
-        else change(mfp);
+        if (lb.items.length !== builtFor) open(lb);
+        else change(lb);
     }
     function close() {
         if (strip && strip.parentNode) strip.parentNode.removeChild(strip);

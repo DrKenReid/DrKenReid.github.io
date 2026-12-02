@@ -326,6 +326,23 @@ def meta_html(p):
     return " ".join(items)
 
 
+def citation_text(p):
+    """A plain-text citation for the Copy citation button: authors (year).
+    Title. Venue. then the DOI link, or the Scholar page when there is no
+    DOI. Built only from fields the entry has."""
+    names = ", ".join(p["authors"]) + (", et al." if p["etAl"] else "")
+    link = "https://doi.org/" + p["doi"] if p.get("doi") else p["url"]
+    return "%s (%d). %s. %s. %s" % (names, p["year"], p["title"].rstrip("."), p["venue"].rstrip("."), link)
+
+
+def copy_button_html(p):
+    """The row's Copy citation button; js/shared-components.js copies the
+    attribute's text and says so on the button."""
+    return ('<button type="button" class="kr-btn kr-btn--ghost kr-btn--sm" data-kr-copy="%s" '
+            'aria-label="Copy citation for %s">Copy citation</button>'
+            % (attr(citation_text(p)), attr(p["title"])))
+
+
 def list_lines(data, pubs):
     order = {p["id"]: i + 1 for i, p in enumerate(year_order(pubs))}
     ordered, shown = selected_order(data, pubs)
@@ -353,6 +370,7 @@ def list_lines(data, pubs):
             % (attr(p["url"]), text(p["title"])),
             '    <p class="ds-pub-authors">%s</p>' % authors_html(p),
             '    <p class="ds-pub-meta">%s</p>' % meta_html(p),
+            '    <p class="ds-pub-actions">%s</p>' % copy_button_html(p),
             '  </li>',
         ]
     lines.append('</ol>')

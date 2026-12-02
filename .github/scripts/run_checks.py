@@ -215,12 +215,22 @@ CHECKS: list[Check] = [
           script("generate_publications.py", "--check"),
           script("generate_publications.py"), fast=True),
 
-    # The <noscript> list of every post in blog.html and series.html, from
-    # posts.json, so a reader without JavaScript still finds the writing.
-    # After read-times and the opener's inputs: it prints titles and dates.
-    Check("listing", "blog and series pages list every post without JS",
+    # The first cards of blog.html's default view, baked in so the page
+    # paints them before any script, and the <noscript> list of every
+    # other post there and on series.html, from posts.json, so a reader
+    # without JavaScript still finds the writing. After read-times and the
+    # opener's inputs: it prints titles, dates and read times.
+    Check("listing", "blog and series pages list every post without JS, blog.html bakes its first cards",
           script("generate_listing_fallback.py", "--check"),
           script("generate_listing_fallback.py"), fast=True),
+
+    # data/search-words.json: each post's distinctive words, which the
+    # palette and the blog's search box read to find a word only the text
+    # uses. After every generator that edits a post's text or its
+    # post-markup (the posts' prose is its input), before the audit.
+    Check("search-words", "data/search-words.json matches the posts' text",
+          script("generate_search_words.py", "--check"),
+          script("generate_search_words.py"), fast=True),
 
     # The "Read in order" band under the blog grid: three series from
     # posts.json, each described by its series page's meta description.
@@ -252,6 +262,17 @@ CHECKS: list[Check] = [
     Check("post-head", "every post head carries the canonical elements",
           script("generate_post_head.py", "--check"),
           script("generate_post_head.py", "--fix"), fast=True),
+
+    # The skip link, header and footer in every page's HTML, written by
+    # running js/shared-components.js's own builders (krHeaderHtml,
+    # krFooterHtml) under Node, so the first paint has the navigation and a
+    # visit without script still has a menu. After post-head, whose fixer
+    # leaves the body alone, and before the stylesheet build, because the
+    # pruner reads the classes this markup uses. Needs Node, as js-tests
+    # does. The copyright year is not compared.
+    Check("site-chrome", "every page has its header, skip link and footer baked in",
+          script("generate_site_chrome.py", "--check"),
+          script("generate_site_chrome.py", "--fix"), fast=True),
 
     # The pruner's own fixtures (mixed quotes, prefixes, keyframes), run
     # before the build that trusts it to keep every rule a page can use.

@@ -26,6 +26,16 @@ posts.json, so nothing a draft guessed survives.
     python .github/scripts/apply_post_opener.py --drafts   # every draft
     python .github/scripts/apply_post_opener.py --check    # CI: none missing or stale
 
+A hero wider than SMALL_MIN_WIDTH also gets a phone-size file, written
+beside it (<n>.webp in an "opener" folder next to the gallery's "hero"
+folder for a gallery hero, else <name>-s.webp next to the image), and the opener names it in a second
+property, --kr-opener-img-s, which style.css (§06 Openers) paints at phone
+widths. The opener is a portrait box on a phone (about 390 x 575), so the
+photograph is scaled by height and its left and right edges are cut off:
+the phone file is the picture cut to a 4:5 column from the middle and no
+taller than SMALL_HEIGHT, which looks the same on a phone and is about
+half the bytes. Nothing is enlarged.
+
 A title longer than LONG_TITLE characters also gets kr-opener--long,
 which sets it a step smaller (style.css §06, "Long titles"). The
 kicker's date is a <time datetime="YYYY-MM-DD"> so it is machine
@@ -56,6 +66,18 @@ TITLE_RE = re.compile(r"class=\"(?:[^\"]* )?page-title\">([^<]+)<")
 # Openers, "--- Long titles".
 LONG_TITLE = 60
 
+# The phone-size hero (module docstring). A hero wider than SMALL_MIN_WIDTH
+# gets one: scaled down to at most SMALL_HEIGHT tall (a 430 x 932 phone's
+# opener is about 635 CSS pixels, 1270 device pixels), then cut to a column
+# SMALL_ASPECT wide (width over height) from the middle. The style.css
+# media query that paints it and the preload query in
+# generate_post_head.py (HERO_SMALL_MEDIA) are the same width.
+SMALL_MIN_WIDTH = 1000
+SMALL_HEIGHT = 1200
+SMALL_ASPECT = 0.8
+SMALL_QUALITY = 78
+PHOTO_HERO_RE = re.compile(r"^/img/photography/hero/(\d+)\.webp$")
+
 
 def tracked_posts():
     return sitelib.tracked("blog/*.html")
@@ -65,7 +87,79 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def build_opener(post, img, title, prefix="../"):
+def small_hero_url(img):
+    """Site-absolute url of the phone-size file for the hero `img`: a
+    gallery hero's goes in an "opener" folder beside the gallery's "hero"
+    folder, which the gallery's rendition and dimension checks do not
+    scan, any other beside it."""
+    photo = PHOTO_HERO_RE.match(img)
+    if photo:
+        return "/img/photography/opener/%s.webp" % photo.group(1)
+    return img.rsplit(".", 1)[0] + "-s.webp"
+
+
+def small_size(width, height):
+    """(width, height) of the phone-size file for a hero of this size."""
+    scale = min(1.0, SMALL_HEIGHT / height)
+    w, h = max(1, round(width * scale)), max(1, round(height * scale))
+    return min(w, round(h * SMALL_ASPECT)), h
+
+
+def disk_path(url):
+    return ROOT / url.lstrip("/")
+
+
+def small_wanted(img):
+    """The phone-size url for the hero `img`, or None when it wants none
+    (not wider than SMALL_MIN_WIDTH, or not a file here)."""
+    path = disk_path(img)
+    if img.startswith(("http://", "https://")) or not path.is_file():
+        return None
+    from generate_photo_dims import image_size  # standard library only
+    size = image_size(path)
+    if not size or size[0] <= SMALL_MIN_WIDTH:
+        return None
+    return small_hero_url(img)
+
+
+def write_small(img):
+    """Make the phone-size file for the hero `img` unless one of the right
+    shape is there; True when it wrote. The same source gives the same
+    bytes."""
+    from generate_photo_dims import image_size
+    from PIL import Image
+    src, dst = disk_path(img), disk_path(small_hero_url(img))
+    w, h = image_size(src)
+    want = small_size(w, h)
+    if dst.is_file() and tuple(image_size(dst)) == want:
+        return False
+    scale = min(1.0, SMALL_HEIGHT / h)
+    scaled = (max(1, round(w * scale)), want[1])
+    with Image.open(src) as im:
+        im.load()
+        im = im.convert("RGB")
+        if scaled != (w, h):
+            im = im.resize(scaled, Image.LANCZOS)
+        left = (scaled[0] - want[0]) // 2
+        im = im.crop((left, 0, left + want[0], want[1]))
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        im.save(dst, "WEBP", quality=SMALL_QUALITY, method=6)
+    return True
+
+
+def small_missing(img):
+    """True when the hero `img` wants a phone-size file and it is absent or
+    the wrong shape (what --check asks; reads headers only)."""
+    from generate_photo_dims import image_size
+    small = small_wanted(img)
+    if small is None:
+        return False
+    dst = disk_path(small)
+    return not (dst.is_file()
+                and tuple(image_size(dst)) == small_size(*image_size(disk_path(img))))
+
+
+def build_opener(post, img, title, prefix="../", small=None):
     kicker = " &middot; ".join(x for x in [
         esc(post.get("category", "")),
         '<time datetime="%s">%s</time>' % (post["date"], sitelib.long_date(post["date"])),
@@ -74,8 +168,9 @@ def build_opener(post, img, title, prefix="../"):
     credit = ('      <p class="kr-opener__credit">Photograph &copy; Ken Reid</p>\n'
               if "img/photography/" in img else "")
     modifier = " kr-opener--long" if len(html.unescape(title)) > LONG_TITLE else ""
+    small_prop = " --kr-opener-img-s: url(%s);" % small if small else ""
     return (
-        '  <header class="kr-opener%s" style="--kr-opener-img: url(%s);">\n'
+        '  <header class="kr-opener%s" style="--kr-opener-img: url(%s);%s">\n'
         '    <div class="kr-opener__media" aria-hidden="true"></div>\n'
         '    <div class="kr-opener__scrim" aria-hidden="true"></div>\n'
         '    <div class="container kr-opener__inner">\n'
@@ -91,7 +186,7 @@ def build_opener(post, img, title, prefix="../"):
         '    </div>\n'
         '    <a class="kr-opener__cue" href="#main-content-body" aria-label="Scroll to the article"><span></span></a>\n'
         '  </header>\n'
-    ) % (modifier, img, prefix, prefix, title, kicker, title, esc(post.get("excerpt", "")), credit)
+    ) % (modifier, img, small_prop, prefix, prefix, title, kicker, title, esc(post.get("excerpt", "")), credit)
 
 
 def absolute_img(url, page=None):
@@ -120,6 +215,7 @@ def absolute_img(url, page=None):
 
 
 IMG_PROP_RE = re.compile(r'--kr-opener-img: url\(([^)]+)\)')
+SMALL_PROP_RE = re.compile(r'--kr-opener-img-s: url\(([^)]+)\)')
 # The opener's own class list: "kr-opener" alone or with its modifiers.
 OPENER_RE = re.compile(r"[ \t]*<header class=\"kr-opener(?: [^\"]*)?\"[\s\S]*?</header>\n?")
 HAS_OPENER_RE = re.compile(r"<header class=\"kr-opener(?: [^\"]*)?\"")
@@ -178,7 +274,14 @@ def wanted_opener(path, text, by_url, categories):
         return None, "banner unparsed"
     prefix_m = CRUMB_PREFIX_RE.search(src)
     prefix = prefix_m.group(1) if prefix_m else "../"
-    return build_opener(post, absolute_img(img_m.group(1), path), title_m.group(1).strip(), prefix), block
+    img = absolute_img(img_m.group(1), path)
+    small = None if is_draft else small_wanted(img)
+    if small is None and not is_draft and not disk_path(img).is_file():
+        # The photograph is not here (not delivered yet): keep what the
+        # opener already names rather than drop the phone file's property.
+        kept = SMALL_PROP_RE.search(src)
+        small = kept.group(1).strip() if kept else None
+    return build_opener(post, img, title_m.group(1).strip(), prefix, small), block
 
 
 def convert(path, by_url, categories, write=True):
@@ -196,6 +299,16 @@ def convert(path, by_url, categories, write=True):
     if write:
         path.write_text(new, encoding="utf-8", newline="")
     return "refreshed" if had else "converted"
+
+
+def make_small_files(path, by_url, categories):
+    """Write the phone-size file the opener of `path` names, when it is
+    missing or the wrong shape; the number written (0 or 1)."""
+    text = path.read_text(encoding="utf-8")
+    img_m, small_m = IMG_PROP_RE.search(text), SMALL_PROP_RE.search(text)
+    if not (img_m and small_m) or not disk_path(img_m.group(1)).is_file():
+        return 0
+    return 1 if write_small(img_m.group(1).strip()) else 0
 
 
 def draft_files():
@@ -221,7 +334,7 @@ def main(argv=None):
     categories = tag_categories(posts)
 
     if check_only:
-        missing, stale = [], []
+        missing, stale, no_small = [], [], []
         for p in targets:
             rel = p.relative_to(ROOT).as_posix()
             if rel not in by_url:
@@ -231,7 +344,11 @@ def main(argv=None):
                 missing.append(rel)
             elif convert(p, by_url, categories, write=False) == "refreshed":
                 stale.append(rel)
-        if missing or stale:
+            else:
+                img_m = IMG_PROP_RE.search(t)
+                if img_m and small_missing(img_m.group(1).strip()):
+                    no_small.append(rel)
+        if missing or stale or no_small:
             if missing:
                 print("%d post(s) still carry the old banner:" % len(missing))
                 for m in missing:
@@ -239,6 +356,10 @@ def main(argv=None):
             if stale:
                 print("%d opener(s) no longer say what posts.json says:" % len(stale))
                 for m in stale:
+                    print("  " + m)
+            if no_small:
+                print("%d post(s) lack the phone-size file of their hero:" % len(no_small))
+                for m in no_small:
                     print("  " + m)
             print("run: python .github/scripts/apply_post_opener.py")
             return 1
@@ -249,6 +370,10 @@ def main(argv=None):
     for p in targets:
         r = convert(p, by_url, categories)
         tally[r] = tally.get(r, 0) + 1
+        if r in ("converted", "already", "refreshed"):
+            made = make_small_files(p, by_url, categories)
+            if made:
+                tally["phone file"] = tally.get("phone file", 0) + 1
         if r not in ("converted", "already", "refreshed"):
             print("  %-16s %s" % (r, p.relative_to(ROOT).as_posix()))
     for k, v in sorted(tally.items()):

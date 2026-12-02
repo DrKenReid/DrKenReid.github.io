@@ -257,7 +257,11 @@ A chart pane is `{label, series: [{key, tone, label, step, fill, width}], log, y
 draws a series as steps; `fill: true` shades under it; `yTicks` is a list
 of category labels for the values 1, 2, 3...; `log: true` puts the
 y axis on powers of ten. A pane with `draw(g, x, y, w, h, colors, samples)`
-draws itself and still gets the engine's layout and palette.
+draws itself and still gets the engine's layout and palette. The
+engine's own panes put the label 9px below the pane's top edge and start
+the plot 22px down (`padT` in `drawPane`), which leaves the top tick's
+label clear of it; a pane that draws itself gets the whole rectangle and
+should leave the same room.
 
 ### The context
 
@@ -468,7 +472,11 @@ not stretched.
   of its rectangle (`drawPane(x, y, w, h)`) so both layouts share one code
   path; the engine's own chart panes already do.
 - Sliders go full width on a phone and the stat tiles reflow, both in
-  §12. Do not restate either in the post.
+  §12. Do not restate either in the post. The controls are drawn there too
+  and are not the browser's: a slider is a 6px light track under an amber
+  thumb, and a select takes the small button's pill, 36px high, 13px type.
+  Put them in `data-kr-sliders` and `data-kr-toolbar` and they come
+  styled.
 - [Full screen](#full-screen) gives the main canvas a height its
   `height` function never returned: draw from `c.w` and `c.h`, not from
   the numbers that function works with.

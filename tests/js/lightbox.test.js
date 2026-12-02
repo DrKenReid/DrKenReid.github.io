@@ -5,8 +5,9 @@
  *   node --test "tests/js/*.test.js"
  *
  * lightbox.js runs after shared-components.js in the vm context that
- * tests/js/runtime.js builds, as it does on a page, with a jQuery that
- * has no Magnific, so it binds nothing and only defines its helpers.
+ * tests/js/runtime.js builds, as it does on a page. That context has no
+ * <dialog>, so krLightbox is unsupported and the script only defines its
+ * helpers (and the pictureRect and captionOf the dialog is built on).
  */
 'use strict';
 
@@ -18,14 +19,17 @@ const vm = require('node:vm');
 const { ROOT, loadRuntime } = require('./runtime.js');
 
 const rt = loadRuntime('/gallery.html');
-rt.window.jQuery = { fn: {} };
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'lightbox.js'), 'utf8'), rt, { filename: 'lightbox.js' });
 const caption = rt.window.krLightboxCaption;
-const source = rt.window.krLightboxPreview.source;
+const lightbox = rt.window.krLightbox;
+const source = lightbox.previewSource;
 
-// The link Magnific holds for an item, reduced to the one call made on it.
-function link(imgSrc) {
-    return [{ querySelector: () => (imgSrc ? { currentSrc: imgSrc } : null) }];
+// The link an item came from, reduced to the calls made on it.
+function link(imgSrc, attrs = {}, alt = null) {
+    return {
+        getAttribute: (name) => (name in attrs ? attrs[name] : null),
+        querySelector: () => (imgSrc ? { currentSrc: imgSrc, getAttribute: () => alt } : null),
+    };
 }
 
 test('krLightboxCaption: words escaped, and carried whole for the announcement', () => {
@@ -76,13 +80,13 @@ test('krLightboxCaption.exposure: whichever values the frame kept, escaped in th
     assert.match(html, /&lt;b&gt;X&lt;\/b&gt; · 50mm/);
 });
 
-test('krLightboxPreview.source: the thumbnail the reader clicked', () => {
+test('krLightbox.previewSource: the thumbnail the reader clicked', () => {
     const src = rt.KR_RELEASE + '12.png';
     assert.equal(source({ src, el: link('https://www.kenreid.co.uk/img/photography/thumb/12.webp') }),
         'https://www.kenreid.co.uk/img/photography/thumb/12.webp');
 });
 
-test('krLightboxPreview.source: the repository thumbnail of a release frame opened from data', () => {
+test('krLightbox.previewSource: the repository thumbnail of a release frame opened from data', () => {
     assert.equal(source({ src: rt.KR_RELEASE + '12.png' }), '/img/photography/thumb/12.webp');
     // A post in full resolution mode shows the original in its link: that
     // is the file being opened, not a smaller stand-in.
@@ -90,8 +94,40 @@ test('krLightboxPreview.source: the repository thumbnail of a release frame open
         '/img/photography/thumb/12.webp');
 });
 
-test('krLightboxPreview.source: nothing for an image that is its own link', () => {
+test('krLightbox.previewSource: nothing for an image that is its own link', () => {
     assert.equal(source({ src: '/blog/img/chart.png', el: link('https://www.kenreid.co.uk/blog/img/chart.png') }), '');
     assert.equal(source({ src: '/blog/img/chart.png' }), '');
     assert.equal(source({ src: rt.KR_RELEASE + '../evil.png' }), '');
+});
+
+test('krLightbox: no dialog in this browser, so a link is left to go to its picture', () => {
+    assert.equal(lightbox.supported, false);
+    assert.equal(lightbox.open([{ src: '/a.png' }], 0), null);
+    assert.equal(lightbox.current, null);
+});
+
+test('krLightbox.captionOf: the words an item says, in order of how directly it says them', () => {
+    const words = lightbox.captionOf;
+    assert.equal(words({ text: ' Plain words ', el: link('/t.webp', { 'data-caption': 'Link' }) }), 'Plain words');
+    assert.equal(words({ el: link('/t.webp', { 'data-caption': 'From the link' }, 'Alt') }), 'From the link');
+    assert.equal(words({ el: link('/t.webp', {}, 'Alt text') }), 'Alt text');
+    assert.equal(words({}), '');
+    assert.equal(words(null), '');
+});
+
+test('krLightbox.pictureRect: the picture is contained in its box, centred', () => {
+    const img = (box, nw, nh) => ({
+        naturalWidth: nw, naturalHeight: nh,
+        getBoundingClientRect: () => ({ left: box[0], top: box[1], width: box[2], height: box[3] }),
+    });
+    // Plain objects: the script's own live in another realm.
+    const fit = (i) => JSON.parse(JSON.stringify(lightbox.pictureRect(i)));
+    // A box the picture's own shape: the picture fills it.
+    assert.deepEqual(fit(img([10, 20, 400, 300], 4000, 3000)), { left: 10, top: 20, width: 400, height: 300 });
+    // A tall box round a wide picture: letterboxed top and bottom.
+    assert.deepEqual(fit(img([0, 0, 400, 600], 4000, 2000)), { left: 0, top: 200, width: 400, height: 200 });
+    // A wide box round a tall picture: pillarboxed.
+    assert.deepEqual(fit(img([100, 0, 800, 400], 1000, 2000)), { left: 400, top: 0, width: 200, height: 400 });
+    // Not loaded yet: the box itself.
+    assert.deepEqual(fit(img([5, 6, 70, 80], 0, 0)), { left: 5, top: 6, width: 70, height: 80 });
 });

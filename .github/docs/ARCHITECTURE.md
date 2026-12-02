@@ -22,10 +22,14 @@ Every page is built from the same pieces, so a reader who knows one page
 knows them all. The head carries, first to last (the order of 2, 3 and 7
 varies a little between pages and does not matter):
 
-1. An inline script that sets `data-theme` on `<html>` from
-   `localStorage` (default `dark`) before anything paints. It has to be
-   inline and first: a theme applied by a deferred script would flash
-   the other theme on every load. (The essay:
+1. An inline script that sets `data-theme` on `<html>` before anything
+   paints: the stored choice (`kr-theme`), else the system's
+   (`prefers-color-scheme: light` is light, everything else dark). It
+   also sets `data-prose` from `kr-prose` (the reader's text size) and
+   restores today's season (see item 5). One text for every page:
+   `THEME_BOOT` in `generate_post_head.py`, which `--fix` writes straight
+   after the charset. It has to be inline and first: a theme applied by a
+   deferred script would flash the other theme on every load. (The essay:
    [Dark Mode That Doesn't Flash](https://www.kenreid.co.uk/blog/dark-mode-that-doesnt-flash.html).)
 2. Meta, Open Graph and Twitter tags, the canonical link.
 3. `js/analytics.js`, deferred. It queues the page view at once and
@@ -33,8 +37,18 @@ varies a little between pages and does not matter):
    counting a visit never competes with drawing the page.
 4. A preload with `fetchpriority="high"` for the opening photograph, the
    largest paint on the page, which the browser would otherwise find
-   late (it is a CSS background).
-5. `style.min.css?v=<stamp>`, the one stylesheet. (The seasons' shared
+   late (it is a CSS background). A post has a pair, one for each opener
+   file: the phone-size one (`-s.webp`, `--kr-opener-img-s`) under
+   `HERO_SMALL_MEDIA` (a portrait screen under 576px) and the full-size
+   one under the rest, so a phone fetches only the small file.
+5. `style.min.css?v=<stamp>`, the one stylesheet, and straight after it
+   the preloads `generate_post_head.py` writes: the faces above the fold
+   (`lora-var`, `poppins-600`, `poppins-400`; `FONT_PRELOADS`, and
+   `blog.html`, `gallery.html` and `privacy.html` skip Lora) and
+   `data/posts.json`, which every page asks for as soon as the shared
+   script runs. `404.html`, `offline.html` and `slideshow.html` take no
+   preloads. A preload names the same url as its `@font-face`
+   (`css/local-fonts.css`) or the file is fetched twice. (The seasons' shared
    rules, `css/season.css`, and the season's own,
    `css/seasons/<key>.css`, are added by `js/shared-components.js` at the
    end of the body, or by the boot script in item 1 when it remembers
@@ -43,40 +57,107 @@ varies a little between pages and does not matter):
    Ctrl+K palette, which builds nothing until it is first opened.
 7. JSON-LD.
 
-The body is `#header-section` (filled by `renderHeader`),
-`main#main-content`, the page's opener and sections, an optional
-`#instagram-section` (the photo strip, `renderPhotoStrip`), and
-`#footer-section` (`renderFooter`). Then the scripts, at the foot, in this
-order:
+The body is `#header-section` (the skip link and header, baked in; see
+"The baked header and footer"), `main#main-content`, the page's opener and
+sections, an optional `#instagram-section` (the photo strip,
+`renderPhotoStrip`), and `#footer-section` (baked in as well). Then the
+scripts, at the foot, in this order:
 
 ```mermaid
 flowchart TD
-    A["js/jquery.min.js"] --> B["js/alime.bundle.js<br/>Owl Carousel and Magnific Popup"]
-    B --> C["js/site.js<br/>menu, sticky header, parallax, back to top"]
-    C --> D["js/lightbox.js<br/>content images open in Magnific"]
-    D --> E["js/default-assets/active.js<br/>starts the carousels"]
-    E --> F["js/shared-components.js<br/>chrome, cards, post furniture"]
+    C["js/site.js<br/>menu, sticky header, parallax, back to top"] --> D["js/lightbox.js<br/>the lightbox, a native dialog; content images open in it"]
+    D --> F["js/shared-components.js<br/>chrome, cards, post furniture, the photo strip"]
     F --> H["page script, if any<br/>js/blog.js, js/series-index.js, js/lab.js, js/albums.js, Leaflet"]
-    H --> G["inline script:<br/>renderHeader, renderFooter, page renders"]
+    H --> G["inline script:<br/>renderHeader, renderFooter (bind the baked markup), page renders"]
 ```
+
+### The baked header and footer
+
+The skip link, header and footer are part of each page's HTML. They are
+written between two marker pairs, `site-header` and `site-footer`, by
+`generate_site_chrome.py`, which loads `js/shared-components.js` under Node
+(the vm context `tests/js/runtime.js` builds) and calls the pure builders
+`krHeaderHtml(opts)` and `krFooterHtml(opts)`, the functions `renderHeader`
+and `renderFooter` build with themselves, so the two cannot drift. A page
+paints its navigation at first paint, and with scripts off it keeps a
+working menu and footer (`style.css` §04, "Header without script", is the
+`@media (scripting: none)` part).
+
+What the generator reads from a page: the options of its own
+`renderHeader('header-section', {...})` call, its `data-kr-root` (404.html,
+which GitHub Pages serves at any depth), whether it holds a `.blog-post` or
+`.story-post` (no "Share this page" button), and that a post is in `blog/`.
+The header is written as the desktop bar (`breakpoint-off`); one inline
+`type="module"` script after it sets `breakpoint-on` at 991px and under (the
+number is read from `js/site.js`) before the first paint, and `krInitNav`
+keeps it right from then on. It is a module on purpose: a classic inline
+script waits for the stylesheet and holds the parser with it, which put
+the largest paint half a second later on a slow phone.
+
+At runtime `renderHeader` and `renderFooter` look in the slot: if the
+header or footer is there they only bind it (`krBindHeader`,
+`krBindFooter`: the skip link's focus, the toggle's label for the theme, the
+menu in `js/site.js`, the copyright year, the Command key on a Mac, "Share
+this page", and the lists below); if the slot is empty, as on an untracked
+draft or a page the generator has not seen, they build the same markup
+first. The rendered DOM is the same either way (the smoke suite's
+`check_chrome_adoption` loads a page both ways and compares).
+
+Not baked, because it comes from `data/posts.json` or the reader: the Blog
+menu's recent posts and recent series and the footer's three latest posts
+(baking them would rewrite every page at each publish; the footer shows a
+link to every post until they arrive), the toggle's label, read marks, the
+seasons, and what `js/palette.js` adds to the bar (the Search row and the
+phone bar's search button). The desktop bar's menu would slide left by the
+Search row's width when it arrives, so `style.css` §04 holds its place
+(`--kr-nav-pill-slot`, an empty box while no `.kr-palette-hint` is in the
+menu); change the pill's padding or text and that width changes with it. The copyright year is written when the generator
+runs and set to the current year on load; `--check` ignores it, so run the
+generator without a flag in January to refresh the HTML.
+
+A new post or top-level page keeps the two empty slots
+(`<div id="header-section"></div>`, `<div id="footer-section"></div>`) and
+its `renderHeader` call; `run_checks.py --fix` (or the generator alone) writes
+the markers and the markup. Pages without slots (`offline.html`,
+`slideshow.html`) are left alone.
+
+The header menu is a set of disclosure buttons on the keyboard (`js/site.js`
+holds the full contract in its header comment). On a desktop, Tab steps
+through the top-level items alone; ArrowDown on one opens its dropdown and
+moves into it, ArrowUp and ArrowDown step through the links, Escape closes
+it and hands focus back to the parent, and the parent carries
+`aria-expanded` while it is open. A dropdown opened by hover and dismissed
+with Escape stays shut until the pointer leaves. On a phone the open menu
+takes focus and makes the rest of the page inert; under reduced motion,
+where the panel's visibility flips a frame late, the first link asks for
+focus again on the next few frames. The skip link moves focus to the
+page's `h1` (`krBindHeader` lends it `tabindex="0"` for the visit), which
+takes the focus ring where it is drawn, so the visitor sees where they
+landed and Tab carries on after the breadcrumb. `main` starts at the top of
+the page, under the header, so focus on `main` moved nothing on screen. A
+post's `h1` is read out but not drawn, so there the page also moves to the
+article (`#main-content-body`); on the homepage the drawn headline takes
+the ring for it (a rule in `index.html`'s own style block). Without script
+the link is a plain jump to `#main-content`.
 
 A synchronous page script comes straight after the shared scripts and
 before the inline renderers (`blog.html` also calls `initBlog()` in a
 line of its own between the two). `gallery.html` is the one page that
 differs: its inline `initGallery` listener sits between `js/lightbox.js`
-and `js/default-assets/active.js`.
+and `js/shared-components.js`.
 
-Two stacks use that order. Pages with a carousel (the photo strip) or a
-Magnific lightbox load all of it, and so do posts,
-whose photographs open in the lightbox. Pages with neither load only
-`js/site.js` and `js/shared-components.js`: `404.html`, `privacy.html`,
+Two stacks use that order. Pages with a lightbox load all of it, and so do
+posts, whose photographs open in the lightbox. Pages without one load only
+`js/site.js` and `js/shared-components.js` (`subscribe.html`, a plain page like
+`colophon.html`, among them): `404.html`, `privacy.html`,
 `colophon.html`, `quotes.html`, `series.html`, `lab.html` and the series
-landing pages. jQuery is loaded only for Owl Carousel and Magnific Popup, the two
-plugins in `js/alime.bundle.js`. The only first-party code that touches
-it is the code driving those plugins: `js/default-assets/active.js`,
-`js/lightbox.js`, the lightbox in `js/gallery.js`, and `renderPhotoStrip`
-and `openKrLightbox` in `js/shared-components.js`. New code should not
-use it.
+landing pages. No page loads jQuery or a plugin library: the lightbox is a
+native `<dialog>` (`js/lightbox.js`: `krLightbox.open(items, index,
+options)`, which the gallery in `js/gallery.js` and `openKrLightbox` in
+`js/shared-components.js` call), and the photo strip is a scroll-snap row
+that `addCarouselPauseControl` advances (`renderPhotoStrip` shells the strip
+in `js/shared-components.js`; `krFillPhotoStrip` and
+`addCarouselPauseControl` are in `js/photo-strip.js`). The smoke suite fails if a page asks for jQuery.
 
 | Page type | Example | Its own scripts, and where they load |
 |---|---|---|
@@ -90,7 +171,7 @@ use it.
 | Reading pages | `literature.html`, `books.html` | `js/literature.js`, `js/bookshelf.js`, `js/bookwall.js`, deferred in the head. `books.html` is the cover wall with the listings' Filter and Sort panels (genre, rating, year read, year published, length, author, re-reads), its state in the query string as the blog's is |
 | Music | `music.html` | `js/albums.js` and `js/listening.js` after the shared scripts |
 | Slideshow | `slideshow.html` | `js/shared-components.js` then `js/slideshow.js`, which starts itself on a page marked `<html data-slideshow-page>`; no header or footer, every setting in the address. `show=` picks what it shows: photographs (the default), a tour of the places, quotes, books or albums. The Slideshow link under the title of the gallery, `map.html`, `quotes.html`, `books.html` and `music.html` (`.kr-opener-play`) loads the same script and opens that page's kind over the page (`krOpenSlideshow` in `js/shared-components.js`) |
-| Photo map | `map.html` | `js/vendor/leaflet/leaflet.css` in the head, `js/vendor/leaflet/leaflet.js` after the shared scripts |
+| Photo map | `map.html` | `js/vendor/leaflet/leaflet.css` in the head, `js/vendor/leaflet/leaflet.js` and `js/kr-map.js` (the base layer, shared with the About journey) deferred in the head; the page's own script is inline, after the shared scripts |
 | Post | `blog/rating-systems.html` | nothing of its own; the post furniture starts by itself (below) |
 | Interactive post | `blog/particle-swarm-live.html` | `js/kr-viz.js` and an inline script that mounts the demo |
 | 404 | `404.html` | inline; `<html data-kr-root="/">` (see Paths) |
@@ -158,28 +239,37 @@ sequenceDiagram
 
 **Phase 1, at parse.** The last lines of the file call
 `renderBlogPostEssentials()`, `renderStoryPostEssentials()`,
-`renderFloatingBlogShare()`, `initDropCap()`,
+`renderShareButton()`, `initDropCap()`,
 `autoCollapseTopJargonBox()`, `applyJargonTooltips()`,
 `initCopyQuotes()`, `initLightboxFix()`, `initFullResMode()`,
-`initCodeHighlighting()`, `initCodeCopy()` and `initPrintExpand()`.
+`initCodeHighlighting()`, `initCodeCopy()`, `initCopyButtons()` and
+`initPrintExpand()`.
 The script sits below the article, so the article is already in the
-DOM; running now means the end band, the meta line, the drop cap and the
-code blocks' Copy buttons are in place before the first paint, and
+DOM; running now means the end band's frame (`krPostEndFrame`: the end
+mark and the baked related cards, which the progress bar, the read mark
+and the contents rail measure against), the meta line, the drop cap and
+the code blocks' Copy buttons are in place before the first paint, and
 nothing the reader sees shifts when they arrive. Each returns at once on
 a page without a post: most key on `.blog-post`,
-`renderStoryPostEssentials` on `.story-post`, and
-`renderFloatingBlogShare` on either. `initCopyQuotes`
-is the exception: it applies to any `blockquote` on any page. Use this
+`renderStoryPostEssentials` on `.story-post`, and `renderShareButton` on
+either. `initCopyQuotes`
+and `initCopyButtons` are the exceptions: the first applies to any
+`blockquote` on any page, the second is one click listener for every
+`button[data-kr-copy]` (it copies the attribute's text, says "Copied" on
+the button for two seconds and through `krAnnounce`, the page's one polite
+status region; a page needs no script of its own for it). Use this
 phase for anything that changes the layout of a post.
 
 **Phase 2, DOMContentLoaded.** The listener near the end of the file
 runs the page-wide behaviours: `initCardLight`, `initPostSidenotes`,
-`initLightboxZoom`, `annotateNewTabLinks`, `updateLastfmStats`,
+`annotateNewTabLinks`, `updateLastfmStats`,
 `renderNowStrip`, `initCountUpStats`, `initLazyImageFade`,
-`initEmbedFacades`, `initHeroTransitions`, `initScrollFlourishes`,
-`initLiveCovers`, `initTopicPosts`, `krArmPostPrerender` (only when a
-card is already in the markup; cards drawn later arm it from
-`createBlogCardElement`) and `krLabelModKeys`, and it starts a
+`initEmbedFacades`, `initHeroTransitions`, `initPlayLinks`,
+`initScrollFlourishes`, `initLiveCovers`, `initTopicPosts`,
+`krArmPostPrerender` (only when a card is already in the markup; cards
+drawn later arm it from `createBlogCardElement`), `krLoadReader` (on a post
+or a page of cards), `krAnnounce()` (which only makes its region) and
+`krLabelModKeys`, and it starts a
 `MutationObserver` that runs `annotateNewTabLinks` again on whatever is
 added later. By then the page's inline script has run, so the header,
 the footer and anything a page renderer drew are in the DOM too. Use this
@@ -200,9 +290,31 @@ attribute instead of a call: `[data-topic-tags]` (`initTopicPosts`),
 
 `js/site.js` runs before it and owns the header's behaviour (the phone
 menu and its focus handling, `window.krNavMenu`, the sticky state);
-`renderHeader` calls `window.krInitNav()` once the markup exists.
+`renderHeader` calls `window.krInitNav()` once the markup exists (baked
+into the page, or built there for an empty slot).
 
 ## What loads later, or only on demand
+
+`js/shared-components.js` holds what a page needs for its first screen.
+The rest is in files fetched through `krLoadLazy(name)`: it adds
+`js/<name>.js` once (`siteRootPrefix` gives the folder, `KR_LAZY` the
+file's `?v=` stamp), resolves with whether the file ran, and never
+rejects, so a file that cannot be fetched leaves the page as it was. When
+to ask is one of `krWhenIdle` (page loaded and the browser idle),
+`krWhenWanted(fn, {target, margin, idle, now})` (an element within
+`margin` px of the window, optionally also when idle, or now) and
+`krWhenEngaged` (the first scroll, pointer, touch or key, or idle). Every
+global a lazy file defines has a stub of the same name in the core that
+calls `krLazyCall`: it loads the file and calls the real function, which
+replaced the stub, so an early call is queued, not lost. The files:
+
+| File | Holds | Asked for |
+|---|---|---|
+| `js/post-end.js` | the end band's sign-off, Up next, related cards for a draft and comments (with the Bluesky and shelf glue), the newsletter pop-up, the share rail and the phone share sheet, a story's end (More stories, the thanks card) | on a post or story, when the end of the text is within 2500px of the window (`krPostEndLater`); at once for `#giscus-comments` or `?giscus=`; with the page idle where the rail shows on the first screen (992 to 1359px). The core builds the band's frame at parse (`krPostEndFrame`) |
+| `js/post-extras.js` | the citation cards and the dot plots' cards (`initCitePreviews`, `initDotplots`) | the first scroll, pointer, touch or key, or idle, only on a post that has a citation or a dot plot (`krPostExtrasLater`) |
+| `js/photo-strip.js` | the photo strip's frames and `addCarouselPauseControl` | the strip within 1200px of the window, or idle (`renderPhotoStrip` keeps the heading and shell in the core) |
+| `js/home-widgets.js` | the rotating quotation and the Bluesky feed (`krQuoteRotator`, `renderBlueskyFeed`) | the first call |
+| `js/reader.js`, `js/bluesky-replies.js`, `js/post-shelf.js` | see the rows below | `krLoadReader`; `js/post-end.js` |
 
 | Piece | When | Where |
 |---|---|---|
@@ -210,12 +322,13 @@ menu and its focus handling, `window.krNavMenu`, the sticky state);
 | Hover sketches | first `pointermove` or `focusin`, only with `(hover: hover)` and motion allowed; phones never fetch them. A page whose sketches play in view (`data-live-play="view"`) calls `krLoadLiveCovers` itself, on any device: `lab.html` once its cards are drawn, `data_science.html` as its portfolio nears the screen | `krLoadLiveCovers` in `js/shared-components.js` loads `js/live-covers.js`, `js/covers.js`, `js/covers-site.js` |
 | Syntax highlighting | a post with `pre code[class*="language-"]` | `initCodeHighlighting` loads `js/prism-loader.js`, which loads Prism from jsDelivr |
 | Saving a diagram as a PNG | the first press of a diagram's Save as PNG button | `initDiagramExport` loads `js/kr-export.js` |
-| Comments | the end band is built at parse; giscus loads its frame lazily | `buildGiscusSection` |
-| Replies from Bluesky | the comments within 1250px of the window (about where a browser starts giscus's lazy frame), and only on a post `data/bluesky.json` lists | `renderPostEnd` reads `data/bluesky.json` then, and loads `js/bluesky-replies.js`, which makes one request to Bluesky's public API |
+| Comments | the end band's frame is built at parse and completed by `js/post-end.js`; giscus's script is asked for once the section is within 800px of the window (at once for a link to `#giscus-comments` or the return from signing in) | `buildGiscusSection` in `js/post-end.js` |
+| New since your last visit, Continue, text size | once the page has loaded and the browser is idle, on a post and on any page of post cards. The "New" badges and the line on `blog.html`, the "Continue" chip on a post and "% read" on its card, and the "Aa" text-size control; all kept in this browser only (`kr-last-visit`, `kr-pos`, `kr-prose`; session `kr-visit-ref`, `kr-new-off`) | `krLoadReader` loads `js/reader.js`, which starts itself and exposes `window.krReader` for the tests |
+| Replies from Bluesky | the comments within 1250px of the window (about where a browser starts giscus's lazy frame), and only on a post `data/bluesky.json` lists | `renderPostEnd` (in `js/post-end.js`) reads `data/bluesky.json` then, and loads `js/bluesky-replies.js`, which makes one request to Bluesky's public API |
 | Video and other embeds | a click on the facade | `initEmbedFacades` swaps in the iframe |
 | Prerendered posts | about 200ms of hover on a post card, desktop only, never under Save-Data | `krArmPostPrerender` and `KR_PRERENDER_RULES` |
-| The palette's data | posts and places at the first open; the reading data behind the author rows (`data/books.json`, `data/quotes-all.json`) at the first character typed | `js/palette.js` |
-| From my shelf | a post whose `posts.json` record has `shelf` | `renderPostEnd` loads `js/post-shelf.js`, which reads `data/books.json` and `data/quotes-all.json` |
+| The palette's data | posts and places at the first open; the reading data behind the author rows (`data/books.json`, `data/quotes-all.json`) at the first character typed; `data/search-words.json` (the words of the posts' text) at the first query that fills fewer rows than it could. The blog's search box reads the same file on focus, through `krFetchJson`, so one request serves both | `js/palette.js`, `krPostSearchTexts` in `js/shared-components.js` |
+| From my shelf | a post whose `posts.json` record has `shelf` | `renderPostEnd` (in `js/post-end.js`) loads `js/post-shelf.js`, which reads `data/books.json` and `data/quotes-all.json` |
 | Gallery tiles | a batch at a time as the reader scrolls | `js/gallery.js` |
 | Seasonal decorations | only while a season is on (see "Seasons") | `js/shared-components.js` loads `js/season.js` |
 | Birthday hats | 12 October only (see "The birthday") | `js/shared-components.js` loads `js/birthday.js` |
@@ -268,13 +381,19 @@ or with seasons off it does nothing and the script at the end of the
 body takes over, which also points the stylesheets at the right season
 or removes them. Every season dresses the same pieces,
 documented in `season.js`'s header, and the shared rules in
-`css/season.css` serve them all in the season's tokens:
+`css/season.css` serve them all in the season's tokens. In season the
+header's wordmark takes the bar's own action colour (`--kr-bar-action`)
+rather than the season's brand gradient, so the bar reads as one accent:
 
 - a corner piece with something dangling on a thread below it (a click
   drops it);
 - things in the air over the page openers and the homepage hero, on a
   canvas: falling (leaves, petals, snow), rising (lanterns, thistledown),
-  twinkling (stars, fireflies) or fireworks;
+  twinkling (stars, fireflies) or fireworks. They keep clear of what is
+  read: `avoidRects` measures the type, links, buttons and pictures in the
+  banner (and the face in the homepage portrait) and `clearance` thins a
+  piece out and removes it before it reaches one, so they show in the
+  margins and the free band;
 - three pieces sitting on the footer's edge among small things strewn
   between them, each usually drawn with `kit.bit` (a click flares one
   and bursts something from it: most seasons toss three bits with the
@@ -425,11 +544,13 @@ flowchart LR
     photofeed --> quotes["generate_quote_wall.py"]
     quotes --> pubs["generate_publications.py"]
     pubs --> listing["generate_listing_fallback.py"]
-    listing --> band["generate_series_band.py"]
+    listing --> words["generate_search_words.py"]
+    words --> band["generate_series_band.py"]
     band --> sitemap["generate_sitemap.py"]
     sitemap --> mono["detect_monochrome.py"]
     mono --> head["generate_post_head.py --fix"]
-    head --> css["minify_css.py"]
+    head --> chrome["generate_site_chrome.py"]
+    chrome --> css["minify_css.py"]
     css --> colophon["generate_colophon.py"]
 ```
 
@@ -445,6 +566,14 @@ Why this order, in the places it matters:
   follows the read times, and it comes before the stylesheet build
   because the pruner reads every inline script, the JSON-LD it rewrites
   included.
+- The listing bakes the first cards of `blog.html` (titles, dates, read
+  times), so it follows the read times and the opener's inputs; the
+  search words read the posts' prose, so they follow every generator that
+  edits a post's text or markup, and come before the audit.
+- The baked header and footer come after the post head (whose fixer leaves
+  the body alone) and before the stylesheet build, because the pruner
+  counts the classes that markup uses; the generator reads only the pages'
+  own `renderHeader` options and `js/shared-components.js`.
 - The colophon measures the repository (bytes, counts, checks per push),
   and every generator above can move one of its figures, so it is last.
 
@@ -537,23 +666,26 @@ checks that. (The essay:
 
 | To change | Edit | Then run |
 |---|---|---|
-| Header, nav, recent posts in the menu | `renderHeader` in `js/shared-components.js`; the phone menu's behaviour in `js/site.js` | smoke suite |
-| Footer, or which pages it lists | `KR_PAGES` and `renderFooter` in `js/shared-components.js` | audit, `js-tests` |
-| The Ctrl+K palette | `js/palette.js` (pages come from `KR_PAGES`, authors from the reading data) | `js-tests`, smoke suite |
+| Header, nav, recent posts in the menu | `krHeaderHtml` (the markup) and `krBindHeader` (the recent posts) in `js/shared-components.js`; the phone menu's behaviour in `js/site.js` | `generate_site_chrome.py`, smoke suite |
+| Footer, or which pages it lists | `KR_PAGES` and `krFooterHtml` in `js/shared-components.js` | `generate_site_chrome.py`, audit, `js-tests` |
+| The Ctrl+K palette | `js/palette.js` (pages come from `KR_PAGES`, authors from the reading data, the words of the text from `data/search-words.json`) | `js-tests`, smoke suite |
+| Which words of a post's text the searches find | `generate_search_words.py` (the stop words, the size budget) | `generate_search_words.py`, `unit-tests` |
+| The first cards baked into `blog.html` | `generate_listing_fallback.py` (`BAKED_COUNT`) and `adoptBakedCards` in `js/blog.js`, together with `createBlogCardElement` | `generate_listing_fallback.py`, `tests/test_generate_listing_fallback.py`, smoke suite |
+| The reader's own conveniences (new since last visit, Continue, text size) | `js/reader.js`; the boot script's `data-prose` in `generate_post_head.py`; CSS in §10 | `js-tests`, smoke suite |
 | Any colour, size or spacing | a token in `style.css` §01, or the component's section | `minify_css.py`, `check_css.py --check` |
 | A post card | `createBlogCardElement` in `js/shared-components.js` and the baked copy in `generate_related_posts.py`, together | `generate_related_posts.py`, `tests/test_generate_related_posts.py` |
-| The end of every post | `renderPostEnd` and its helpers in `js/shared-components.js`; CSS in §10 | `check_post_template.py` |
+| The end of every post | `renderPostEnd` and its helpers in `js/post-end.js`, the frame (`krPostEndFrame`) and the trigger (`krPostEndLater`) in `js/shared-components.js`; CSS in §10 | `check_post_template.py` |
 | Replies from Bluesky under a post | `js/bluesky-replies.js` (what is shown), `refresh_bluesky.py` (which Bluesky post belongs to which post), the hook in `renderPostEnd`; CSS in §10 | `js-tests`, `unit-tests`, a browser |
 | From my shelf on a book post | `shelf` in `data/posts.json` (which posts, which authors); `js/post-shelf.js`; CSS in §10 | `audit` (`posts-shelf`), a browser |
 | The post opener | `apply_post_opener.py`, CSS in §06 | `apply_post_opener.py` |
 | The post head template | `generate_post_head.py` | `generate_post_head.py --fix` |
 | Share images | `generate_og_images.py` (bump `RENDERER`) | `generate_og_images.py` |
 | Blog filters, search, sort, the Cards / List layouts (`?view=list` is the archive: every post a line) and the "Start here" band (four hand-picked posts, in `blog.html`'s markup) | `js/blog.js`; the shared panel parts in `js/shared-components.js` | smoke suite |
-| Gallery layout or lightbox | `js/gallery.js`, `js/lightbox.js`, CSS in §13 | smoke suite |
+| Gallery layout, its Order control or the lightbox | `js/gallery.js` (the gallery's strip of frames is `krLightboxStrip`), `js/lightbox.js` (`window.krLightbox`, the native `<dialog>`), CSS in §13 | `js-tests`, smoke suite |
 | The gallery's colour filter | `generate_photo_colours.py` (which family a frame's pixels put it in), `COLOURS` and `renderColourBar` in `js/gallery.js`, the swatches in `style.css` §09 ("Colour filter") | `colours`, `unit-tests`, a browser |
 | The exposure line in the lightbox and the gallery's "By the numbers" | `generate_photo_exif.py` (what is read from an original, and what never is; run by hand against a folder of originals), `krLightboxCaption` in `js/lightbox.js`, `renderShotFigures` in `js/gallery.js`, CSS in §13 | `data-schemas`, `unit-tests`, `js-tests`, a browser |
 | The slideshow and its sounds | `js/slideshow.js` (the header lists its address settings; `MODES` holds each kind of slideshow, `SHOWS` their menu; `SOUNDS` lists each sound's file, loop length and credit), `slideshow.html`, CSS in §13 ("Slideshow"), the loops in `sounds/` (recordings under free licences, credited on the colophon under `#colo-sounds`), the Lively wallpaper package `wallpaper/kenreid-slideshow-lively.zip` (`build_lively_package.py`) | a browser: the smoke sweep only loads the page |
-| The photo map | `map.html` (its script and styles are inline), `data/photo-locations.json` | smoke suite |
+| The photo map | `map.html` (its script and styles are inline), `js/kr-map.js` (the base layer), `data/photo-locations.json` | smoke suite |
 | Reading pages | `js/bookshelf.js`, `js/literature.js`, `js/bookwall.js`, CSS in §14 | `js-tests`, smoke suite |
 | The music crate | `js/albums.js`, CSS in §15 | smoke suite |
 | The listening calendar and its figures | `js/listening.js` (the page), `refresh_listening.py` (the data); CSS in §14, shared with the reading calendar, and §15 | `js-tests`, `unit-tests` |
@@ -563,7 +695,7 @@ checks that. (The essay:
 | The Lab | `js/lab.js` (which posts, in which groups) and `lab_groups` in `generate_listing_fallback.py`, together | `generate_listing_fallback.py`, smoke suite |
 | The interactive demo engine | `js/kr-viz.js`, CSS in §12 | `viz_verify.py`, smoke suite |
 | Offline behaviour | `sw.js` (bump `VERSION` when caching changes) | `perf_budget.py` (the offline scenario) |
-| Theme toggle | `js/theme.js`, the inline head script on every page | smoke suite |
+| Theme toggle, or the first-visit theme | `js/theme.js`, and `THEME_BOOT` in `generate_post_head.py` (the two make the same choice: stored, else the system's) | `generate_post_head.py --fix`, smoke suite |
 | A season or holiday | `KR_SEASONS` in `js/shared-components.js`, `js/season.js` and `js/seasons/<key>.js`, `css/season.css` and `css/seasons/<key>.css` (see "Seasons") | `js-tests`, `tests/test_contrast.py`, smoke `check_season` |
 | Analytics | `js/analytics.js` (`GA_ID`) | audit |
 | Anything a check enforces | the check, and the doc that describes the rule | `run_checks.py` |
@@ -572,7 +704,8 @@ checks that. (The essay:
 
 1. Copy the closest existing page (`about.html` for a page with the photo
    strip, `privacy.html` for a lean one). Keep the head order and the
-   script order above.
+   script order above, and the two empty slots, `#header-section` and
+   `#footer-section`: `generate_site_chrome.py` fills them (step 5).
 2. Give it the page opener (`.breadcrumb-area`, markup in
    [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md#page-opener)) and section
    headings. In its `renderHeader` call, set `active` to the header's key
@@ -592,13 +725,14 @@ checks that. (The essay:
    `404.html` and `offline.html`, are listed in `NOT_IN_SITE_MAP` in
    `audit_site.py`. The header menu is written by hand, not built from
    `KR_PAGES`: if the page belongs in the top menu, add it to
-   `renderHeader` too.
+   `krHeaderHtml` too.
 4. If it should have a share card of its own, add it to `PAGES` in
    `generate_og_images.py`, run the script, and point `og:image` and
    `twitter:image` at `img/og/page-<name>.jpg`.
-5. `git add -N` the new file (the stylesheet pruner reads only tracked
-   files), then `python .github/scripts/run_checks.py --fix`. The sitemap
-   and the colophon pick the page up.
+5. `git add -N` the new file (the stylesheet pruner and the header and
+   footer generator read only tracked files), then
+   `python .github/scripts/run_checks.py --fix`. The baked header and
+   footer, the sitemap and the colophon pick the page up.
 6. A page that draws a list of posts from `posts.json` also gets the
    list for readers without scripts: put the `listing-fallback` marker
    pair after its grid and add the page to `targets` in

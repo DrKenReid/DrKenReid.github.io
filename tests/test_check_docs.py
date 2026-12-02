@@ -23,7 +23,7 @@ import check_docs  # noqa: E402
 TREE = check_docs.Tree([
     ".github/docs/README.md", ".github/docs/TESTING.md", ".github/scripts/run_checks.py",
     "README.md", "blog/rating-systems.html", "blog/img/cover.webp", "data/posts.json",
-    "js/site.js", "js/default-assets/active.js", "style.css",
+    "js/site.js", "js/lightbox.js", "style.css",
 ])
 
 
@@ -73,7 +73,7 @@ class PathsInTheDocs(unittest.TestCase):
 class PathsInComments(unittest.TestCase):
     def test_a_stale_path_fails(self):
         self.assertEqual(comment_findings("started in js/active.js"), ["missing-path"])
-        self.assertEqual(comment_findings("started in js/default-assets/active.js"), [])
+        self.assertEqual(comment_findings("started in js/lightbox.js"), [])
 
     def test_a_site_absolute_url_is_what_a_browser_asks_for(self):
         self.assertEqual(comment_findings("the 404 page answers /blog/no-such-post.html"), [])

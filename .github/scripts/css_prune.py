@@ -90,15 +90,6 @@ WORD = re.compile(r"-?[A-Za-z_][\w-]*")
 # Class names that no source file spells out whole and that no prefix
 # (see the module docstring) covers. Each needs a note on who builds it.
 RUNTIME_TOKENS = {
-    # Magnific Popup assembles these ('mfp-' + type + '-holder', ...).
-    # Its own sheet ships unpruned (NO_PRUNE in minify_css.py); the names
-    # are kept here for the site's overrides of them in style.css.
-    "mfp-arrow-left", "mfp-arrow-right", "mfp-image-holder", "mfp-iframe-holder",
-    "mfp-inline-holder", "mfp-ajax-holder", "mfp-s-ready", "mfp-s-error",
-    "mfp-s-loading", "mfp-ready", "mfp-removing", "mfp-wrap", "mfp-container",
-    "mfp-content", "mfp-figure", "mfp-img", "mfp-bg", "mfp-close", "mfp-counter",
-    "mfp-title", "mfp-bottom-bar", "mfp-preloader", "mfp-arrow", "mfp-hide",
-    "mfp-align-top", "mfp-auto-cursor", "mfp-prevent-close", "mfp-zoom",
     # Authoring helpers used by unpublished drafts: keep so drafts preview
     # correctly before their classes join the tracked corpus.
     "theme-img-light", "theme-img-dark", "latex-logo",

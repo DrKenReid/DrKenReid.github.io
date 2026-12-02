@@ -9,6 +9,23 @@
 :root[data-season] {
   --kr-season-cursor: auto; }
 
+/* --- The header keeps one accent ------------------------------------------
+   A season recolours the brand tokens, and with them the wordmark, but the
+   bar's links keep red for what can be clicked: the underline, the
+   chevrons and the current page's colour. The two would sit side by side
+   in two accents, so in season the wordmark takes the bar's own action
+   colour (--kr-bar-action, whose two values are held at 4.5:1 over the
+   photograph and the frosted bar) and the header reads as one. The phone
+   menu's mark for the current page follows. Both are set on the element
+   that holds --kr-bar-action, so they follow it from the photograph state
+   to the solid one. */
+:root[data-season] .main-header-area {
+  --kr-bar-mark: linear-gradient(100deg, var(--kr-bar-action), var(--kr-bar-action));
+  --kr-bar-mark-from: var(--kr-bar-action); }
+
+:root[data-season] .header-area .breakpoint-on .classynav li:not(.kr-nav-group-label) > a[aria-current="page"] {
+  background-image: linear-gradient(180deg, var(--kr-action), var(--kr-action)); }
+
 /* --- Seasonal decorations ------------------------------------------------
    Built by js/season.js, the engine, which loads only while a season is
    on (KR_SEASONS in shared-components.js; html[data-season] carries its
@@ -122,7 +139,8 @@
   60% { transform: translateY(13px); } }
 
 /* The leaves: under the opener's type, over its photograph and scrim. The
-   page opener's container is lifted to stay above them. */
+   page opener's container is lifted to stay above them. The script draws
+   none over type, links, buttons, pictures or the portrait's face. */
 .kr-season-leaves {
   position: absolute;
   inset: 0;
@@ -563,21 +581,21 @@
   width: 0;
   height: 0; }
 
-/* A band at 45 degrees, centred 40px in from the corner, long enough to
-   run off both edges. */
+/* A band at 45 degrees, centred 48px in from the corner, long enough to
+   run off both edges and to hold the longest label in 12px type. */
 .kr-season-ribbon__sash {
   position: absolute;
-  bottom: 27px;
-  left: -50px;
-  width: 180px;
+  bottom: 35px;
+  left: -72px;
+  width: 240px;
   height: 26px;
-  padding: 0 44px;
+  padding: 0 20px;
   border: 0;
   background: var(--kr-brand-gradient);
   color: var(--kr-surface-0);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   line-height: 26px;
   text-transform: uppercase;
   white-space: nowrap;
@@ -617,12 +635,12 @@
 
 @media only screen and (min-width: 768px) {
   .kr-season-ribbon__sash {
-    bottom: 34px;
-    left: -54px;
-    width: 200px;
+    bottom: 44px;
+    left: -74px;
+    width: 260px;
     height: 30px;
-    padding: 0 48px;
-    font-size: 11px;
+    padding: 0 20px;
+    font-size: 12px;
     line-height: 30px; } }
 
 .kr-season-about {

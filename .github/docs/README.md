@@ -31,9 +31,10 @@ which are published on purpose, and anything `_config.yml` excludes.
   it. The seasonal decorations' rules are in `css/season.css` (shared)
   and `css/seasons/<key>.css`, loaded only while a season is on. See
   [CONVENTIONS.md](CONVENTIONS.md#the-stylesheet).
-- `js/shared-components.js` draws the header, footer, cards and all the
+- `js/shared-components.js` builds the header, footer, cards and all the
   furniture around a post. A site-wide change is made there, not in
-  ninety HTML files.
+  ninety HTML files; the header and footer are also baked into each page
+  by `generate_site_chrome.py` (run it after changing them).
 - `data/posts.json` is the blog. Listings, cards, the palette, openers,
   heads, the feed and the sitemap are all built from it.
 - `python .github/scripts/run_checks.py` runs every check in dependency

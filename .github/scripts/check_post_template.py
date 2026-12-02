@@ -13,12 +13,20 @@ What each post must show, and the bug each assertion pins:
 
   one end band        Exactly one footer.kr-post-end, holding its slots in
                       the documented order: the end mark, the sign-off, Up
-                      next, related posts, comments (renderPostEnd in
-                      js/shared-components.js). The band replaced five
+                      next, related posts, comments (the frame is built by
+                      krPostEndFrame in js/shared-components.js, completed
+                      by renderPostEnd in js/post-end.js once the end of the
+                      post is near). The band replaced five
                       functions that each placed one piece relative to
                       whichever of the others existed yet, so the order
                       changed with network timing, and one post got two
                       related-posts blocks.
+  one header, one footer
+                      Exactly one header.header-area, one skip link (the
+                      first link in the page), one #theme-toggle and one
+                      footer.kr-footer, as baked into every post
+                      (generate_site_chrome.py) and bound by renderHeader
+                      and renderFooter, which build nothing a second time.
   no back link        No p.post-cta. Posts used to end on a hand-coded
                       "Back to all posts" pair copied from post to post;
                       the end band routes the reader on now.
@@ -118,12 +126,18 @@ PROGRESS_AT_END = 0.98
 # (renderPostToc).
 MIN_TOC_HEADINGS = 4
 
+# The frame of the end band (the mark and the baked related cards) is there
+# at load; the rest is completed by js/post-end.js, which a post asks for
+# when its end comes within 2500px of the window (krPostEndLater). Scrolled
+# here the band is wanted, and READY waits for it.
+NEAR_END = """() => scrollTo(0, document.documentElement.scrollHeight - innerHeight - 2200)"""
+
 # The template has finished building: the end band exists, Up next has
 # its links (or removed itself, which the slot check then reports), and a
 # shelf slot has been filled and shown (or removed itself, having nothing
 # to show).
 READY = """() => document.readyState === 'complete'
-    && !!document.querySelector('.kr-post-end')
+    && !!document.querySelector('.kr-post-end .kr-signoff')
     && (!document.querySelector('.kr-upnext')
         || !!document.querySelector('.kr-upnext .post-pagination a'))
     && (!document.querySelector('.kr-post-end__related')
@@ -165,6 +179,11 @@ POST_FACTS = """() => {
     const cards = [...document.querySelectorAll('.kr-post-end__related .related-posts .blog-card')];
     return {
         ends: end.length,
+        chrome: [document.querySelectorAll('header.header-area').length,
+                 document.querySelectorAll('.skip-link').length,
+                 document.querySelectorAll('#theme-toggle').length,
+                 document.querySelectorAll('footer.kr-footer').length,
+                 (document.querySelector('a[href]') || {}).className === 'skip-link' ? 1 : 0],
         slots: end.length ? [...end[0].children].map(slot) : [],
         backLinks: document.querySelectorAll('.post-cta').length,
         opener: {title: colour('.kr-opener .kr-opener__title'), kicker: colour('.kr-opener .kr-opener__kicker')},
@@ -214,6 +233,9 @@ def judge(facts, progress, in_view):
     if facts["ends"] != 1 or not slots_in_order(facts["slots"]):
         bad.append(("one end band, slots in order",
                     f"{facts['ends']} bands; slots {facts['slots']}, want {list(SLOTS)}"))
+    if facts["chrome"] != [1, 1, 1, 1, 1]:
+        bad.append(("one header, skip link first, one toggle, one footer",
+                    f"{facts['chrome']} (headers, skip links, toggles, footers, skip link first)"))
     if facts["backLinks"]:
         bad.append(("no hand-coded back link", f"{facts['backLinks']} .post-cta"))
     if facts["opener"] != OPENER_COLOURS:
@@ -244,6 +266,9 @@ def check_post(page, path, theme, sink, rep, seen):
     summary can say how much of each assertion actually ran."""
     scope = f"{path} {theme}"
     try:
+        page.wait_for_function("document.readyState === 'complete' && !!document.querySelector('.kr-post-end .kr-fin')",
+                               timeout=READY_MS)
+        page.evaluate(NEAR_END)
         page.wait_for_function(READY, timeout=READY_MS)
     except PlaywrightTimeout:
         rep.check(scope, f"template built within {READY_MS / 1000:g}s", False)

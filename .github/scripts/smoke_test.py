@@ -91,9 +91,52 @@ without one class), and the pin seen to fail.
                             page offered only the three newest posts).
   check_nav_dropdowns       At 1440 hovering Photography opens its menu
                             and hovering Blog then opens Blog's alone, and
-                            Escape shuts a hovered or a keyboard-opened one
-                            (one menu stayed open under the next, and
-                            Escape did nothing).
+                            Escape shuts a hovered one (one menu stayed open
+                            under the next, and Escape did nothing). By
+                            keyboard, Tab from About reaches Blog with its
+                            menu shut, ArrowDown opens it and enters it,
+                            Escape shuts it and returns to Blog, and Tab out
+                            of an open one shuts it (focus on a parent link
+                            used to open its menu, and Tab then walked every
+                            dropdown on the way to the page).
+  check_skip_link           The skip link lands on the page's title where
+                            the visitor can see it: the ring on a drawn
+                            h1, the article scrolled up on a post, the
+                            ring on the homepage's headline (focus on
+                            main alone moved nothing on screen, and Tab
+                            went on to the breadcrumb).
+  check_chrome_without_scripts
+                            With scripts off the skip link, header and
+                            footer are in the page: one of each, every
+                            section and page reachable, the current page
+                            marked; at 1440 one line and a dropdown's pages
+                            by keyboard, at 390 the sections wrapped inside
+                            the screen; script-only controls hidden (the
+                            whole chrome was built by the last script).
+  check_chrome_with_scripts With scripts on, still one of each; the bar is
+                            there at the first frame, before the shared
+                            script, and its box, the wordmark and the menu
+                            button do not move on load.
+  check_chrome_adoption     A page served baked and the same page served
+                            with empty slots end as the same header and
+                            footer DOM, in both themes, at both widths and
+                            on the 404 page at a nested address.
+  check_lightbox_strip_stop The gallery lightbox's thumbnail strip is one
+                            Tab stop (roving tabindex), not one per frame.
+  check_share_surfaces      A post has the share tab and no footer share
+                            button; any other page has the footer's
+                            "Share this page" and no tab.
+  check_copy_buttons        A button[data-kr-copy] reads "Copied" after a
+                            click, on contact, subscribe and a
+                            publication row.
+  check_comments_lazy       giscus is not requested while the comments are
+                            far off screen, and is once they come near.
+  check_lazy_parts          Each lazy file (post-end, post-extras, photo-strip,
+                            home-widgets) is asked for once, from the folder
+                            the page is in, only by a page that has a use for
+                            it, and not at load for the end of a post; with
+                            every one blocked a page keeps its header, footer,
+                            baked related cards and the strip's heading.
   check_back_to_top         At 390 the back-to-top button hides while the
                             reader scrolls down, shows on the way up, and
                             hides under a jargon card (it sat over the text
@@ -102,14 +145,24 @@ without one class), and the pin seen to fail.
   check_data_fetched_once   Each data/*.json requested once per load on the
                             homepage, the listing and a post (the homepage
                             fetched posts.json twice).
-  check_strip_holds         Under reduced motion the photo strip does not
-                            move in 12s and nothing off screen takes
-                            focus; on a touch screen a tap on Pause holds
-                            (Owl's touch handlers restarted autoplay).
+  check_strip_holds         An unpaused photo strip advances; under reduced
+                            motion it does not move in 12s; a frame focused
+                            off screen is scrolled in and holds it; on a
+                            touch screen a tap on Pause holds (a carousel
+                            library's touch handlers restarted autoplay).
+  check_no_jquery           No tracked page has a script tag for jQuery,
+                            Owl or Magnific, and eleven pages request none.
   check_theme_toggle        The toggle flips data-theme and theme-color
                             (#faf7f2 in light, not white) and persists, and
                             another open tab follows (it kept the old theme
                             until reloaded).
+  check_theme_default       With no stored choice the site follows the
+                            system: light under a light system, dark under
+                            a dark one, and a live change of the system
+                            setting is followed; a stored choice beats the
+                            system either way. The head's boot script also
+                            sets the stored text size (kr-prose) before
+                            any script runs, and ignores other values.
   check_phone_menu          At 390 the open menu hangs from the bar's foot:
                             the theme toggle clear of it, bar and panel one
                             colour (the panel cut through the bar's row);
@@ -254,7 +307,7 @@ import minify_css  # noqa: E402
 import sitelib  # noqa: E402
 from audit_site import EXEMPT_PAGES  # noqa: E402
 from harness import (OPENER_COLOURS, ROOT, THEMES, Reporter,  # noqa: E402
-                     contrast_ratio, describe_overflow,
+                     block_third_parties, contrast_ratio, describe_overflow,
                      element_overflow, is_own, next_frames, open_ahead,
                      own_errors, relative_luminance, serve, set_season,
                      set_theme, site_context, watch_console)
@@ -341,12 +394,13 @@ CHECKS = [
          "document.querySelectorAll('.welcome-area .single-welcome-slide').length === 1"
          " && !document.querySelector('.welcome-area .owl-item')"
          " && !!document.querySelector('.welcome-area canvas.kr-hero-evolve')"),
-        # The carousel contract in active.js, on the photo strip: slides
-        # off screen (and Owl's loop clones) are inert, so none of their
-        # links is a tab stop.
-        ("carousel slides off screen are inert",
-         "(() => { const i = [...document.querySelectorAll('.owl-item')];"
-         "  return i.length > 0 && i.every(x => x.classList.contains('active') !== x.hasAttribute('inert')); })()"),
+        # The photo strip is a native scrolling row that snaps to a frame
+        # (style.css section 07), with no carousel library behind it.
+        ("photo strip is a native scroll-snap row",
+         "(() => { const t = document.querySelector('.follow-area .kr-photo-strip');"
+         "  return !!t && getComputedStyle(t).scrollSnapType.startsWith('x')"
+         "    && t.querySelectorAll('a.single-instagram-item').length >= 6"
+         "    && !document.querySelector('.owl-carousel, .owl-item'); })()"),
     ]),
     ("blog.html", [
         ("blog tiles visible", "Array.from(document.querySelectorAll('#blog-grid .single-post-area')).filter(e => getComputedStyle(e).opacity !== '0').length >= 3"),
@@ -376,7 +430,7 @@ CHECKS = [
          "document.querySelectorAll('.related-posts').length === 1"),
         NO_BACK_LINK,
         ("toc built", "document.querySelectorAll('.kr-toc a').length >= 4"),
-        ("footer latest posts", "document.querySelectorAll('.kr-footer-posts a').length >= 1"),
+        ("footer latest posts", "document.querySelectorAll('.kr-footer-posts span').length >= 3"),
         ("progress bar", "!!document.querySelector('.kr-progress-bar')"),
     ]),
     ("series-how-this-site-is-built.html", [
@@ -916,6 +970,13 @@ BLOG_FIRST_CARD_MAX = 600
 GALLERY_GRID_TOP_MAX = 900
 MEASURE_MAX_CPL = 78
 
+# Scrolls a post to where its end is a few screens below the window, which
+# is when js/post-end.js is asked for (krPostEndLater, 2500px): the
+# sign-off, Up next, the comments, the pop-up and the share sheet and rail
+# are drawn only then. A check of any of them scrolls here first and waits
+# for the piece it reads.
+NEAR_END = "scrollTo(0, document.documentElement.scrollHeight - innerHeight - 2200)"
+
 # Named elements whose text must clear WCAG AA in both themes: 4.5:1, or
 # 3:1 for large text (24px, or 18.66px bold). The pages are the templates
 # where each kind appears.
@@ -983,9 +1044,12 @@ def check_opener_colours(browser, base, rep):
             }""")
             rep.check(scope, "opener title #fff and kicker #ffe89e", got == OPENER_COLOURS, got)
             if theme == "dark":
-                # Built by renderFloatingBlogShare at every width; the rail
-                # shows from 992px and the sheet under it, but a computed
+                # Built by renderFloatingBlogShare at every width, once the
+                # end of the post is near (js/post-end.js); the rail shows
+                # from 992px and the sheet under it, but a computed
                 # background is there to read whichever is on screen.
+                page.evaluate(NEAR_END)
+                wait_until(page, "!!document.querySelector('.kr-share-modal')", PAGE_BUDGET_MS)
                 bgs = page.evaluate("""() => [...document.querySelectorAll(
                         '.kr-share-rail .kr-share-btn, .kr-share-modal')]
                     .map(e => getComputedStyle(e).backgroundColor)""")
@@ -1183,24 +1247,25 @@ def check_gallery_keyboard_and_rows(browser, base, rep):
     context = site_context(browser, base)
     scope = f"gallery.html?photo={stem}"
     page, sink = open_page(context, base, f"gallery.html?photo={stem}", rep, scope,
-                           "!!document.querySelector('.mfp-wrap[role=dialog][aria-modal=true]')",
+                           "!!document.querySelector('dialog.kr-lightbox[open]')",
                            PAGE_BUDGET_MS + 1500)
     if page:
-        got = page.evaluate("""() => ({label: document.querySelector('.mfp-wrap').getAttribute('aria-label'),
-                                       search: location.search})""")
+        got = page.evaluate("""() => { const d = document.querySelector('dialog.kr-lightbox');
+            return {label: d.getAttribute('aria-label'), modal: d.matches(':modal'), search: location.search}; }""")
         rep.check(scope, "opens the frame as a named modal dialog",
-                  bool(got["label"]) and f"photo={stem}" in got["search"], got)
+                  bool(got["label"]) and got["modal"] and f"photo={stem}" in got["search"], got)
         page.close()
     context.close()
 
 
-LIGHTBOX_OPEN = "typeof jQuery !== 'undefined' && jQuery.magnificPopup.instance.isOpen"
-LIGHTBOX_STATE = """() => { const m = jQuery.magnificPopup.instance, q = s => document.querySelector(s);
-    const bar = q('.kr-lightbox .mfp-bottom-bar');
-    return {open: m.isOpen, index: m.index, set: !!(m.st.gallery && m.st.gallery.enabled),
-            skin: !!q('.mfp-wrap.kr-lightbox'), counter: (q('.mfp-counter') || {}).textContent || '',
+LIGHTBOX_OPEN = "!!window.krLightbox && !!krLightbox.current && krLightbox.current.isOpen"
+LIGHTBOX_INDEX = "krLightbox.current.index"
+LIGHTBOX_STATE = """() => { const m = krLightbox.current, q = s => document.querySelector(s);
+    const bar = q('.kr-lightbox__bar'), d = q('dialog.kr-lightbox');
+    return {open: m.isOpen, index: m.index, set: m.count() > 1,
+            skin: !!d && d.matches(':modal'), counter: (q('.kr-lightbox__counter') || {}).textContent || '',
             caption: !!bar && getComputedStyle(bar).display !== 'none'
-                     && !!(q('.mfp-title') || {}).textContent}; }"""
+                     && !!(q('.kr-lightbox__title') || {}).textContent}; }"""
 
 
 def check_photo_lightboxes(browser, base, rep):
@@ -1217,8 +1282,7 @@ def check_photo_lightboxes(browser, base, rep):
     context = site_context(browser, base)
     scope = f"{PHOTO_POST} lightbox"
     page, sink = open_page(context, base, PHOTO_POST, rep, scope,
-                           "typeof jQuery !== 'undefined' && document.querySelectorAll("
-                           "'.blog-post a.img-lightbox.portfolio-img').length >= 3")
+                           "document.querySelectorAll('.blog-post a.img-lightbox.portfolio-img').length >= 3")
     if page:
         page.locator(".blog-post a.img-lightbox.portfolio-img").nth(1).click()
         got = page.evaluate(LIGHTBOX_STATE) if wait_until(page, LIGHTBOX_OPEN, PAGE_BUDGET_MS) else {}
@@ -1226,7 +1290,7 @@ def check_photo_lightboxes(browser, base, rep):
                   got.get("set") and got["skin"] and got["caption"] and got["counter"].startswith("2 of "), got)
         page.keyboard.press("ArrowRight")
         rep.check(scope, "the arrow key pages the set",
-                  wait_until(page, "jQuery.magnificPopup.instance.index === 2", PAGE_BUDGET_MS))
+                  wait_until(page, f"{LIGHTBOX_INDEX} === 2", PAGE_BUDGET_MS))
         page.keyboard.press("Escape")
         rep.console_errors(scope, sink)
         page.close()
@@ -1239,7 +1303,7 @@ def check_photo_lightboxes(browser, base, rep):
         page.locator("#gallery-grid a.portfolio-img").first.click()
         first = page.evaluate(LIGHTBOX_STATE)["counter"] if wait_until(page, LIGHTBOX_OPEN, PAGE_BUDGET_MS) else None
         page.keyboard.press("ArrowLeft")
-        wait_until(page, f"jQuery.magnificPopup.instance.index === {total - 1}", PAGE_BUDGET_MS)
+        wait_until(page, f"{LIGHTBOX_INDEX} === {total - 1}", PAGE_BUDGET_MS)
         got = page.evaluate(LIGHTBOX_STATE)
         rep.check(scope, f"counts the whole view and wraps to its last frame ({total})",
                   first == f"1 of {total}" and got["index"] == total - 1 and got["counter"] == f"{total} of {total}",
@@ -1348,21 +1412,20 @@ def check_photo_swipes(browser, base, rep):
     context.route(RELEASE_GLOB, thumb_for_original)
     scope = f"{PHOTO_POST} swipe @390"
     page, sink = open_page(context, base, PHOTO_POST, rep, scope,
-                           "typeof jQuery !== 'undefined' && document.querySelectorAll("
-                           "'.blog-post a.img-lightbox.portfolio-img').length >= 4")
+                           "document.querySelectorAll('.blog-post a.img-lightbox.portfolio-img').length >= 4")
     if page:
         cdp = context.new_cdp_session(page)
         page.locator(".blog-post a.img-lightbox.portfolio-img").first.click()
-        loaded = "!!document.querySelector('.mfp-img') && document.querySelector('.mfp-img').complete"
+        loaded = "!!document.querySelector('.kr-lightbox__img') && document.querySelector('.kr-lightbox__img').complete"
         wait_until(page, f"{LIGHTBOX_OPEN} && {loaded}", PAGE_BUDGET_MS)
-        index = "jQuery.magnificPopup.instance.index"
+        index = LIGHTBOX_INDEX
         swipe(cdp, 300, 100, 420)
         rep.check(scope, "a swipe to the left pages on",
                   wait_until(page, f"{index} === 1", PAGE_BUDGET_MS), page.evaluate(index))
         wait_until(page, loaded, PAGE_BUDGET_MS)
-        box = page.locator(".mfp-img").bounding_box()
+        box = page.locator(".kr-lightbox__img").bounding_box()
         page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 3)
-        zoomed = wait_until(page, "!!document.querySelector('.mfp-img.kr-zoomed')", PAGE_BUDGET_MS)
+        zoomed = wait_until(page, "!!document.querySelector('.kr-lightbox__img.kr-zoomed')", PAGE_BUDGET_MS)
         swipe(cdp, 300, 100, 420)
         page.wait_for_timeout(300)
         rep.check(scope, "not while the frame is zoomed",
@@ -1596,9 +1659,11 @@ def dropdown_is(label, want_open):
 def check_nav_dropdowns(browser, base, rep):
     """At 1440 hovering Photography opens its dropdown, and hovering Blog
     then opens Blog's alone; Escape closes a dropdown the pointer holds
-    open, and one keyboard focus opened, with focus handed back to its
-    parent link. Pins: a dropdown that stayed open under the next one
-    hovered, and Escape closing neither kind."""
+    open. From the keyboard, Tab from About reaches Blog with its dropdown
+    shut, ArrowDown opens it and focuses its first link, Escape shuts it
+    and returns focus to Blog, and Tab out of an open one shuts it. Pins:
+    a dropdown that stayed open under the next one hovered, Escape closing
+    neither kind, and focus on a parent link opening its dropdown."""
     context = site_context(browser, base, size=(1440, 900))
     scope = "desktop dropdowns"
     page, sink = open_page(context, base, "about.html", rep, scope,
@@ -1616,18 +1681,556 @@ def check_nav_dropdowns(browser, base, rep):
                   wait_until(page, dropdown_is("Blog", False), 1000))
         page.mouse.move(*away)
         wait_until(page, dropdown_is("Blog", False), 1000)
+        # Keyboard: Tab passes along the top-level items without opening a
+        # submenu; ArrowDown opens it and enters it; Escape shuts it and
+        # hands focus back; Tab out of an open one shuts it.
+        in_blog = ("(li => !!li && li.contains(document.activeElement) && "
+                   "document.activeElement !== li.firstElementChild)"
+                   "([...document.querySelectorAll('.classynav > ul > li')]"
+                   ".find(li => li.firstElementChild.textContent.trim() === 'Blog'))")
+        on_blog = "document.activeElement.textContent.trim() === 'Blog'"
         page.locator(".classynav > ul > li > a", has_text="About").focus()
         page.keyboard.press("Tab")
-        opened = wait_until(page, dropdown_is("Blog", True), 1000)
-        page.keyboard.press("Tab")
+        rep.check(scope, "Tab from About reaches Blog and leaves its dropdown shut",
+                  wait_until(page, f"{on_blog} && {dropdown_is('Blog', False)}", 1000),
+                  page.evaluate("document.activeElement.textContent.trim()"))
+        page.keyboard.press("ArrowDown")
+        rep.check(scope, "ArrowDown on Blog opens its dropdown and focuses its first link",
+                  wait_until(page, f"{dropdown_is('Blog', True)} && {in_blog}", 1000),
+                  page.evaluate("document.activeElement.textContent.trim()"))
         page.keyboard.press("Escape")
-        back = wait_until(page, f"{dropdown_is('Blog', False)}"
-                                " && document.activeElement.textContent.trim() === 'Blog'", 1000)
-        rep.check(scope, "Tab opens Blog; Escape inside it shuts it and focuses Blog",
-                  opened and back, page.evaluate("document.activeElement.textContent.trim()"))
+        rep.check(scope, "Escape inside it shuts it and focuses Blog",
+                  wait_until(page, f"{dropdown_is('Blog', False)} && {on_blog}", 1000),
+                  page.evaluate("document.activeElement.textContent.trim()"))
+        page.keyboard.press("ArrowDown")
+        wait_until(page, in_blog, 1000)
+        for _ in range(40):
+            if not page.evaluate(in_blog):
+                break
+            page.keyboard.press("Tab")
+        rep.check(scope, "Tab out of an open dropdown shuts it",
+                  wait_until(page, dropdown_is("Blog", False), 1000),
+                  page.evaluate("document.activeElement.textContent.trim()"))
         rep.console_errors(scope, sink)
         page.close()
     context.close()
+
+
+def check_skip_link(browser, base, rep):
+    """Activating the skip link puts focus on the page's h1 and shows the
+    visitor where they landed. Pins: focus went to main, which starts at
+    the top of the page under the header, so nothing moved on screen, no
+    ring showed and the next Tab stop was the breadcrumb's Home link."""
+    context = site_context(browser, base, size=(1280, 900))
+    scope = "skip link"
+    ready = "!!document.querySelector('.skip-link') && !!document.querySelector('#main-content h1')"
+    state = """() => {
+        const a = document.activeElement, h = document.querySelector('#main-content h1');
+        const cs = getComputedStyle(a), r = a.getBoundingClientRect();
+        const body = document.getElementById('main-content-body');
+        const hero = document.querySelector('.kr-hero-title');
+        return {
+            onTitle: a === h,
+            drawn: r.width > 1 && r.height > 1,
+            ring: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2,
+            inView: r.top >= 0 && r.bottom <= innerHeight,
+            articleTop: body ? Math.round(body.getBoundingClientRect().top) : null,
+            heroRing: hero ? getComputedStyle(hero).outlineStyle !== 'none' : null,
+            hash: location.hash,
+            what: a.tagName + '.' + a.className
+        };
+    }"""
+    after = """() => {
+        const a = document.activeElement, h = document.querySelector('#main-content h1');
+        return {
+            inMain: document.getElementById('main-content').contains(a),
+            pastTitle: !!(h.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING),
+            lent: h.hasAttribute('tabindex'),
+            what: a.tagName + '.' + a.className
+        };
+    }"""
+    for path, kind in (("about.html", "page"), (READING_POST, "post"), ("index.html", "home")):
+        page, sink = open_page(context, base, path, rep, scope, ready)
+        if not page:
+            continue
+        page.focus(".skip-link")
+        page.keyboard.press("Enter")
+        wait_until(page, "document.activeElement === document.querySelector('#main-content h1')", 1000)
+        if kind == "post":
+            wait_until(page, "document.getElementById('main-content-body').getBoundingClientRect().top < 200", 3000)
+        got = page.evaluate(state)
+        rep.check(scope, f"{path}: Enter on the skip link puts focus on the page's h1, without a fragment in the address",
+                  got["onTitle"] and got["hash"] == "", got)
+        if kind == "page":
+            rep.check(scope, f"{path}: the title is on screen with the focus ring round it",
+                      got["drawn"] and got["ring"] and got["inView"], got)
+        elif kind == "post":
+            rep.check(scope, f"{path}: the page moves to the article, clear of the header",
+                      got["articleTop"] is not None and 60 <= got["articleTop"] < 200, got)
+        else:
+            rep.check(scope, f"{path}: the drawn headline takes the ring for the h1 that is only read out",
+                      not got["drawn"] and got["heroRing"] is True, got)
+        page.keyboard.press("Tab")
+        went = page.evaluate(after)
+        rep.check(scope, f"{path}: Tab then carries on after the title, inside the page",
+                  went["inMain"] and went["pastTitle"], went)
+        rep.check(scope, f"{path}: the title gives back the tabindex it was lent", not went["lent"], went)
+        rep.console_errors(scope, sink)
+        page.close()
+    context.close()
+
+
+# The skip link, header and footer are in each page's HTML
+# (generate_site_chrome.py), so they exist before and without script. The
+# pages are one at the top level and one post; the adoption pin adds the
+# 404 page at a nested address, whose links go by its declared root.
+CHROME_PAGES = ("about.html", "blog/rating-systems.html")
+
+# Every page the header and the footer reach on their own, as paths under
+# the site root.
+HEADER_REACHES = ("/index.html", "/about.html", "/blog.html", "/series.html", "/gallery.html", "/map.html",
+                  "/slideshow.html", "/data_science.html", "/lab.html", "/literature.html", "/books.html",
+                  "/quotes.html", "/music.html", "/contact.html")
+FOOTER_REACHES = ("/about.html", "/data_science.html", "/gallery.html", "/map.html", "/slideshow.html",
+                  "/music.html", "/literature.html", "/books.html", "/quotes.html", "/blog.html", "/series.html",
+                  "/lab.html", "/contact.html", "/subscribe.html", "/colophon.html", "/privacy.html", "/feed.xml")
+
+CHROME_COUNTS = """() => ({
+    headers: document.querySelectorAll('header.header-area').length,
+    skips: document.querySelectorAll('.skip-link').length,
+    footers: document.querySelectorAll('footer.kr-footer').length,
+    navs: document.querySelectorAll('#alimeNav').length,
+    toggles: document.querySelectorAll('#theme-toggle').length,
+    searches: document.querySelectorAll('.kr-bar-search').length,
+    hints: document.querySelectorAll('.kr-palette-hint').length,
+    skipTarget: document.querySelector('.skip-link').getAttribute('href'),
+    hasMain: !!document.getElementById('main-content')
+})"""
+
+PATHS_UNDER = """sel => [...document.querySelectorAll(sel + ' a[href]')]
+    .map(a => new URL(a.getAttribute('href'), location.href))
+    .filter(u => u.origin === location.origin).map(u => u.pathname)"""
+
+# Where the page's own place is marked in the header: the links carrying
+# aria-current.
+CURRENT_LINKS = """() => [...document.querySelectorAll('#alimeNav a[aria-current="page"]')]
+    .map(a => new URL(a.getAttribute('href'), location.href).pathname)"""
+
+
+def check_chrome_without_scripts(browser, base, rep):
+    """With scripts off the header, skip link and footer are in the page:
+    one of each, with every section and page of the site reachable and the
+    current page marked. At 1440 the bar is on one line and a dropdown's
+    pages are reached from the keyboard (focus inside the item opens it);
+    at 390 the seven sections wrap beneath the wordmark inside the screen,
+    each a target of at least 24px. The controls that need script (the
+    theme toggle, the menu button, "Share this page", the Ctrl K hint) are
+    not shown. Pin: the whole chrome used to be built by the last script in
+    the page, so a visit without script had no menu at all."""
+    for size in ((1440, 900), (390, 844)):
+        context = site_context(browser, base, "light", size, java_script_enabled=False)
+        for path in CHROME_PAGES:
+            scope = f"{path} without scripts @{size[0]}"
+            page, _sink = open_page(context, base, path, rep, scope, "!!document.querySelector('footer.kr-footer')")
+            if not page:
+                continue
+            got = page.evaluate(CHROME_COUNTS)
+            rep.check(scope, "one header, one skip link to main, one footer",
+                      (got["headers"], got["skips"], got["footers"], got["navs"], got["toggles"]) == (1, 1, 1, 1, 1)
+                      and got["skipTarget"] == "#main-content" and got["hasMain"], got)
+            rep.check(scope, "no search button or hint is made without script",
+                      got["searches"] == 0 and got["hints"] == 0, got)
+            header = set(page.evaluate(PATHS_UNDER, "#alimeNav"))
+            footer = set(page.evaluate(PATHS_UNDER, ".kr-footer"))
+            rep.check(scope, "the header links reach every section and page",
+                      not set(HEADER_REACHES) - header, sorted(set(HEADER_REACHES) - header))
+            rep.check(scope, "the footer links reach every page it lists",
+                      not set(FOOTER_REACHES) - footer, sorted(set(FOOTER_REACHES) - footer))
+            want = ["/about.html"] if path == "about.html" else ["/blog.html"]
+            rep.check(scope, "the current page is marked", page.evaluate(CURRENT_LINKS) == want,
+                      page.evaluate(CURRENT_LINKS))
+            shown = page.evaluate("""() => ['#theme-toggle', '.classy-navbar-toggler', '.kr-footer-hint', '.kr-footer-share']
+                .filter(s => document.querySelector(s) && getComputedStyle(document.querySelector(s)).display !== 'none')""")
+            rep.check(scope, "the controls that need script are not shown", not shown, shown)
+            tops = page.evaluate("""() => [...document.querySelectorAll('#nav > li > a')].map(a => {
+                const r = a.getBoundingClientRect();
+                return {name: a.textContent.trim(), left: Math.round(r.left), right: Math.round(r.right),
+                        top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)};
+            })""")
+            inside = all(t["width"] >= 24 and t["height"] >= 24 and t["left"] >= 0 and t["right"] <= size[0] for t in tops)
+            rep.check(scope, "the seven sections are on screen, each at least 24px",
+                      len(tops) == 7 and inside, tops)
+            if size[0] == 1440:
+                rows = {t["top"] for t in tops}
+                rep.check(scope, "the bar is on one line", len(rows) == 1, sorted(rows))
+                page.locator("#nav > li > a", has_text="Photography").focus()
+                page.keyboard.press("Tab")
+                reached = page.evaluate("""() => { const a = document.activeElement;
+                    return {name: a.textContent.trim(), shown: getComputedStyle(a.closest('.dropdown') || a).visibility}; }""")
+                rep.check(scope, "Tab from Photography reaches Photo Map, in an open dropdown",
+                          reached == {"name": "Photo Map", "shown": "visible"}, reached)
+            else:
+                over = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+                rep.check(scope, "the page does not scroll sideways", over <= 0, f"{over}px")
+            page.close()
+        context.close()
+
+
+# The bar's boxes: where the header, the wordmark and the menu button sit.
+BAR_BOXES = """() => {
+    const box = s => { const e = document.querySelector(s); if (!e) return null;
+        const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+    return {header: box('.header-area'), bar: box('.main-header-area'), brand: box('.nav-brand'),
+            burger: box('.classy-navbar-toggler'), link: box('#nav > li:first-child > a'),
+            last: box('#nav > li:nth-child(7) > a')};
+}"""
+
+# The scripts that touch the bar: with these refused a page stays as it was
+# painted at the first frame, before any of them had run.
+BAR_SCRIPTS = re.compile(r".*/js/(site|shared-components|palette)\.js(\?.*)?$")
+
+
+def check_chrome_with_scripts(browser, base, rep):
+    """With scripts on there is still exactly one header, skip link and
+    footer (binding the baked markup builds nothing a second time), and the
+    bar does not change shape when the scripts arrive: the page is loaded
+    once with the scripts that touch the bar refused (the bar as painted at
+    the first frame) and once as served, and the header's box, the
+    wordmark's and, on a phone, the menu button's are where they were, and
+    on a desktop so are the menu's links (palette.js adds the Search pill
+    to the menu, whose place the stylesheet holds until it does). The
+    menu's layout class follows the width in both (the bar at 991px and
+    under is the phone bar from the first paint). Pin: the bar used to be
+    built after load, so it arrived late and, written for one width, would
+    have jumped on the other."""
+    for size, phone in (((1440, 900), False), ((390, 844), True)):
+        kw = {"is_mobile": True, "has_touch": True} if phone else {}
+        painted = site_context(browser, base, "light", size, **kw)
+        painted.route(BAR_SCRIPTS, lambda r: r.abort())
+        context = site_context(browser, base, "light", size, **kw)
+        for path in CHROME_PAGES:
+            scope = f"{path} with scripts @{size[0]}"
+            first_page, _ = open_page(painted, base, path, rep, scope + " (painted)",
+                                      "!!document.querySelector('.header-area') && document.readyState === 'complete'")
+            first = first_page.evaluate(BAR_BOXES) if first_page else None
+            first_class = first_page.evaluate("document.querySelector('.classy-nav-container').className") if first_page else ""
+            first_scripted = first_page.evaluate("document.documentElement.classList.contains('kr-js')") if first_page else True
+            if first_page:
+                first_page.close()
+            page, sink = open_page(context, base, path, rep, scope,
+                                   "!!document.querySelector('.kr-palette-hint') && !!document.querySelector('.kr-nav-recent')")
+            if not page:
+                continue
+            got = page.evaluate(CHROME_COUNTS)
+            rep.check(scope, "one header, one skip link, one footer, one toggle",
+                      (got["headers"], got["skips"], got["footers"], got["navs"], got["toggles"]) == (1, 1, 1, 1, 1), got)
+            rep.check(scope, "one Search row and at most one bar search button",
+                      got["hints"] == 1 and got["searches"] <= 1, got)
+            klass = page.evaluate("document.querySelector('.classy-nav-container').className")
+            rep.check(scope, "the menu's layout class matches the width, painted and bound",
+                      all(("breakpoint-on" in c) == phone and ("breakpoint-off" in c) != phone for c in (klass, first_class)),
+                      (first_class, klass))
+            now = page.evaluate(BAR_BOXES)
+            rep.check(scope, "the bar was painted without any script",
+                      bool(first) and not first_scripted and first["header"][3] > 0, (first, first_scripted))
+            if first:
+                keys = ("header", "bar", "brand") + (("burger",) if phone else ("link", "last"))
+                moved = [k for k in keys if first[k] != now[k]]
+                rep.check(scope, "the bar's box, the wordmark, the menu button (phone) and the menu's links (desktop, "
+                          "the Search pill's place held) did not move when the scripts arrived",
+                          not moved, {k: (first[k], now[k]) for k in moved})
+            rep.console_errors(scope, sink)
+            page.close()
+        context.close()
+        painted.close()
+
+
+# The baked blocks, taken out of a page as it is served: the slot left
+# empty, as it is on a draft, so the browser builds the chrome itself.
+BAKED_BLOCK = re.compile(r"[ \t]*<!-- BEGIN site-(header|footer) -->.*?<!-- END site-\1 -->\n?", re.S)
+
+# One slot's markup as the page holds it once bound: comments, scripts and
+# whitespace between tags left out (the baked page also carries a line that
+# sets the menu's layout, which the built one has no need of).
+BOUND_SLOT = """id => {
+    const el = document.getElementById(id).cloneNode(true);
+    const walk = n => [...n.childNodes].forEach(c => {
+        if (c.nodeType === 8 || (c.nodeType === 3 && !c.nodeValue.trim())) c.remove();
+        else if (c.nodeType === 1) { if (c.tagName === 'SCRIPT') c.remove(); else walk(c); }
+    });
+    walk(el);
+    return el.innerHTML;
+}"""
+
+
+def serve_without_chrome(context):
+    """Answer every HTML request in `context` with the page's slots empty."""
+    def route(r):
+        response = r.fetch()
+        if "text/html" in response.headers.get("content-type", ""):
+            r.fulfill(response=response, body=BAKED_BLOCK.sub("", response.text()))
+        else:
+            r.fulfill(response=response)
+    context.route(re.compile(r".*\.html(\?.*)?$"), route)
+
+
+def first_difference(a, b, span=70):
+    for i, (x, y) in enumerate(zip(a, b)):
+        if x != y:
+            return f"at {i}: ...{a[max(0, i - 20):i + span]}... | ...{b[max(0, i - 20):i + span]}..."
+    return f"lengths {len(a)} and {len(b)}"
+
+
+def check_chrome_adoption(browser, base, rep):
+    """The header and footer are the same DOM whether the page was served
+    with them baked in (bound as they stand) or with the slots empty (built
+    by renderHeader and renderFooter, as a draft's are): each page is
+    loaded both ways and the bound slots compared, in each theme, at both
+    widths, and on the 404 page at a nested address (links by its declared
+    root). Pin: a baked page and a built one drifting apart, which the
+    generator alone cannot see since it writes what the builders return."""
+    ready = ("!!document.querySelector('.kr-nav-recent') && !!document.querySelector('.kr-palette-hint')"
+             " && !!document.querySelector('#kr-footer-posts span')")
+    for theme, size, phone, path in (("light", (1440, 900), False, "about.html"),
+                                     ("dark", (390, 844), True, "blog/rating-systems.html"),
+                                     ("light", (1440, 900), False, "blog/not-a-page.html"),
+                                     ("dark", (1440, 900), False, "series-feedback.html")):
+        kw = {"is_mobile": True, "has_touch": True} if phone else {}
+        bound = {}
+        for how in ("baked", "built"):
+            context = site_context(browser, base, theme, size, **kw)
+            if how == "built":
+                serve_without_chrome(context)
+            scope = f"{path} chrome {how} @{size[0]} {theme}"
+            page, sink = open_page(context, base, path, rep, scope, ready)
+            if page:
+                bound[how] = {slot: page.evaluate(BOUND_SLOT, slot) for slot in ("header-section", "footer-section")}
+                if path.endswith("not-a-page.html"):
+                    sink = [e for e in sink if not e.startswith("HTTP 404") or not e.endswith("/" + path)]
+                rep.console_errors(scope, sink)
+                page.close()
+            context.close()
+        scope = f"{path} chrome @{size[0]} {theme}"
+        if len(bound) == 2:
+            for slot in ("header-section", "footer-section"):
+                a, b = bound["baked"][slot], bound["built"][slot]
+                rep.check(scope, f"{slot} is the same DOM baked and built", a == b and len(a) > 500,
+                          "" if a == b else first_difference(a, b))
+
+
+def check_lightbox_strip_stop(browser, base, rep):
+    """The gallery lightbox's thumbnail strip is one Tab stop: the frame in
+    view is tabbable and the rest are reached by the arrow keys. Pins: every
+    thumbnail was its own stop, so Tab walked the whole view before it
+    left the lightbox."""
+    context = site_context(browser, base, size=(1440, 900))
+    scope = "gallery.html lightbox strip"
+    page, sink = open_page(context, base, "gallery.html", rep, scope,
+                           "document.querySelectorAll('#gallery-grid a.portfolio-img').length >= 12")
+    if page:
+        page.locator("#gallery-grid a.portfolio-img").first.click()
+        wait_until(page, f"{LIGHTBOX_OPEN} && document.querySelectorAll('.kr-lightbox-strip__item').length > 3",
+                   PAGE_BUDGET_MS)
+        got = page.evaluate("""() => { const items = [...document.querySelectorAll('.kr-lightbox-strip__item')];
+            return {items: items.length, stops: items.filter(e => e.tabIndex >= 0).length}; }""")
+        rep.check(scope, "the strip is one Tab stop", got["items"] > 3 and got["stops"] == 1, got)
+        page.keyboard.press("Escape")
+        rep.console_errors(scope, sink)
+        page.close()
+    context.close()
+
+
+def check_share_surfaces(browser, base, rep):
+    """Sharing: a post carries the share tab and no footer button; any
+    other page carries the footer's "Share this page" and no tab. Pins: the
+    tab was on every page, and the footer had no way to share one."""
+    context = site_context(browser, base, "light", (390, 844), has_touch=True, is_mobile=True)
+    facts = """() => ({tab: !!document.querySelector('.kr-share-tab'),
+        foot: [...document.querySelectorAll('.kr-footer-bottom button.kr-footer-share')].map(b => b.textContent.trim())})"""
+    for path, tab, foot in ((PIN_POST, True, []), ("about.html", False, ["Share this page"])):
+        scope = f"share surfaces on {path}"
+        page, sink = open_page(context, base, path, rep, scope, "!!document.querySelector('.kr-footer-bottom')")
+        if page:
+            wait_until(page, "document.readyState === 'complete'", 1000)
+            got = page.evaluate(facts)
+            rep.check(scope, "the share tab and the footer button are where they belong",
+                      got["tab"] == tab and got["foot"] == foot, got)
+            rep.console_errors(scope, sink)
+            page.close()
+    context.close()
+
+
+def check_copy_buttons(browser, base, rep):
+    """A button[data-kr-copy] says "Copied" once pressed, and puts its
+    label back. Pins: the copy buttons were wired by one page's own script,
+    so a row drawn by another page never worked."""
+    context = site_context(browser, base, size=(1280, 900))
+    for path, selector in (("contact.html", "button[data-kr-copy]"),
+                           ("subscribe.html", "button[data-kr-copy]"),
+                           ("data_science.html", ".ds-pub-actions button[data-kr-copy]")):
+        scope = f"copy button on {path}"
+        page, sink = open_page(context, base, path, rep, scope, f"!!document.querySelector('{selector}')")
+        if page:
+            button = page.locator(f"{selector} >> visible=true").first
+            before = button.text_content().strip()
+            button.scroll_into_view_if_needed()
+            button.click()
+            rep.check(scope, "reads Copied after a click",
+                      wait_until(page, f"document.querySelector('{selector}').textContent.trim() === 'Copied'", 1000),
+                      page.evaluate(f"document.querySelector('{selector}').textContent.trim()"))
+            rep.check(scope, "and the label comes back",
+                      wait_until(page, f"document.querySelector('{selector}').textContent.trim() === {before!r}", 2500),
+                      before)
+            rep.console_errors(scope, sink)
+            page.close()
+    context.close()
+
+
+def check_comments_lazy(browser, base, rep):
+    """giscus is not asked for while the comments are far below the window,
+    and is once they come within reach. Pins: every reader of a post was
+    sent to giscus.app at load, most of them for comments they never
+    scrolled to."""
+    context = site_context(browser, base, size=(1280, 900))
+    scope = f"comments on {PIN_POST}"
+    page = context.new_page()
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "giscus.app" in r.url else None)
+    sink = []
+    watch_console(page, sink, base)
+    page.goto(f"{base}/{PIN_POST}", wait_until="domcontentloaded", timeout=30000)
+    if wait_until(page, "!!document.getElementById('giscus-comments')", PAGE_BUDGET_MS):
+        let_network_settle(page)
+        far = page.evaluate("document.getElementById('giscus-comments').getBoundingClientRect().top - innerHeight")
+        rep.check(scope, "not requested at load", far > 800 and not asked, (far, asked))
+        page.evaluate("document.getElementById('giscus-comments').scrollIntoView()")
+        rep.check(scope, "requested once the comments are near",
+                  wait_until(page, "!!document.querySelector('#giscus-comments script[src*=\"giscus.app\"]')",
+                             PAGE_BUDGET_MS), asked)
+    else:
+        rep.check(scope, "the comments section is built", False)
+    rep.console_errors(scope, sink)
+    page.close()
+    context.close()
+
+
+# The files js/shared-components.js fetches when they are wanted, and the
+# page that asks for each (see "Lazy parts" in the script).
+LAZY_FILES = ("post-end", "post-extras", "photo-strip", "home-widgets")
+LAZY_URL = re.compile(r"/js/(" + "|".join(LAZY_FILES) + r")\.js")
+
+
+def check_lazy_parts(browser, base, rep):
+    """Each lazy file is asked for once, from the right path, by the pages
+    that need it and by no other, and a page whose lazy files cannot be
+    fetched still works. Pins: the end of a post, the photo strip, the
+    citation cards and the home page's quotation moved out of the script
+    every page runs first, so a stub that asked twice, from the wrong
+    folder, on a page with no use for the file, or that took the page down
+    with it when the request failed, would go unseen."""
+    def watch(page):
+        asked = []
+        page.on("request", lambda r: asked.append(LAZY_URL.search(r.url).group(1)) if LAZY_URL.search(r.url) else None)
+        return asked
+
+    # A post: none at load, post-end.js once the end is near, and the
+    # post-extras and home-widgets files only where they have something to do.
+    for path, size, extras in ((PIN_POST, (390, 844), False), (READING_POST, (1440, 900), True)):
+        context = site_context(browser, base, "light", size,
+                               **(dict(has_touch=True, is_mobile=True) if size[0] < 500 else {}))
+        scope = f"lazy parts on {path} at {size[0]}"
+        page = context.new_page()
+        sink = []
+        watch_console(page, sink, base)
+        asked = watch(page)
+        page.goto(f"{base}/{path}", wait_until="domcontentloaded", timeout=30000)
+        if not wait_until(page, "!!document.querySelector('.kr-post-end .kr-fin')", PAGE_BUDGET_MS):
+            rep.check(scope, "the end band's frame is built at parse", False)
+            page.close()
+            context.close()
+            continue
+        let_network_settle(page)
+        rep.check(scope, "the end band is a frame at load: the mark and the baked related cards, no sign-off",
+                  page.evaluate("!!document.querySelector('.kr-post-end__related .related-posts')"
+                                " && !document.querySelector('.kr-signoff, .kr-invite, #giscus-comments')"),
+                  asked)
+        rep.check(scope, "post-end.js is not asked for at load", "post-end" not in asked, asked)
+        page.evaluate("scrollTo(0, document.documentElement.scrollHeight - innerHeight - 2200)")
+        rep.check(scope, "the end of the post being near, the band is completed",
+                  wait_until(page, "!!document.querySelector('.kr-signoff') && !!document.querySelector('#giscus-comments')"
+                                   " && !!document.querySelector('.kr-upnext a')", PAGE_BUDGET_MS), asked)
+        rep.check(scope, "post-end.js was asked for once", asked.count("post-end") == 1, asked)
+        rep.check(scope, "post-extras.js only where there is a citation or a dot plot",
+                  (asked.count("post-extras") == 1) == extras and asked.count("post-extras") <= 1, asked)
+        rep.check(scope, "a post has no use for the photo strip's or the home page's files",
+                  "photo-strip" not in asked and "home-widgets" not in asked, asked)
+        rep.console_errors(scope, sink)
+        page.close()
+        context.close()
+
+    # The pages with the strip and the quotation.
+    context = site_context(browser, base, "dark", (800, 700))
+    for path, wants in (("index.html", {"photo-strip": 1, "home-widgets": 1}),
+                        ("about.html", {"photo-strip": 1, "home-widgets": 0})):
+        scope = f"lazy parts on {path}"
+        page = context.new_page()
+        sink = []
+        watch_console(page, sink, base)
+        asked = watch(page)
+        page.goto(f"{base}/{path}", wait_until="domcontentloaded", timeout=30000)
+        wait_until(page, "!!document.querySelector('.follow-area')", PAGE_BUDGET_MS)
+        let_network_settle(page)
+        page.evaluate("document.querySelector('.follow-area').scrollIntoView({block: 'center'})")
+        rep.check(scope, "the strip is filled once it is near",
+                  wait_until(page, "document.querySelectorAll('.follow-area .kr-photo-strip a').length >= 4", PAGE_BUDGET_MS),
+                  asked)
+        let_network_settle(page)
+        got = {name: asked.count(name) for name in LAZY_FILES if name != "post-end" and name != "post-extras"}
+        rep.check(scope, "each file the page needs was asked for once, and no other", got == wants, (got, asked))
+        rep.check(scope, "no post file on a page that is not a post", "post-end" not in asked and "post-extras" not in asked, asked)
+        rep.console_errors(scope, sink)
+        page.close()
+    context.close()
+
+    # A draft's folder is two or three deep: the file is found from there.
+    # (Drafts are not tracked, so the pin reads the address the loader builds.)
+    context = site_context(browser, base, "light", (1280, 900))
+    page = context.new_page()
+    page.goto(f"{base}/index.html", wait_until="domcontentloaded", timeout=30000)
+    built = page.evaluate("""() => { const seen = [];
+        const add = document.head.appendChild.bind(document.head);
+        document.head.appendChild = function(el) { if (el.tagName === 'SCRIPT') seen.push(el.getAttribute('src')); return el; };
+        history.replaceState(null, '', '/blog/drafts/series/example.html');
+        krLoadLazy('post-end'); krLoadLazy('post-end');
+        document.head.appendChild = add;
+        return seen; }""")
+    rep.check("lazy parts from a draft's folder", "one request, three folders up", len(built) == 1 and built[0].startswith("../../../js/post-end.js"), built)
+    page.close()
+    context.close()
+
+    # Blocked: the page keeps its header, footer and baked related cards, the
+    # strip keeps its heading, and nothing is thrown.
+    for path in (PIN_POST, "index.html", READING_POST):
+        context = site_context(browser, base, "dark", (1280, 900))
+        scope = f"lazy parts blocked on {path}"
+        page = context.new_page()
+        for name in LAZY_FILES:
+            context.route(f"**/js/{name}.js*", lambda route: route.abort())
+        thrown = []
+        page.on("pageerror", lambda e: thrown.append(str(e)))
+        page.goto(f"{base}/{path}", wait_until="domcontentloaded", timeout=30000)
+        let_network_settle(page)
+        page.mouse.move(200, 200)
+        for _ in range(10):
+            page.mouse.wheel(0, 3000)
+            next_frames(page)
+        let_network_settle(page)
+        got = page.evaluate("""() => ({ header: !!document.querySelector('.header-area'), footer: !!document.querySelector('.kr-footer .kr-footer-grid'),
+            related: !document.querySelector('.blog-post') || !!document.querySelector('.kr-post-end__related .related-posts'),
+            heading: !document.querySelector('.follow-area') || !!document.querySelector('.follow-area .section-heading') })""")
+        rep.check(scope, "the page still works with every lazy file blocked", all(got.values()) and not thrown, (got, thrown))
+        page.close()
+        context.close()
 
 
 # The back-to-top button, once any fade has ended: 'shown' (displayed,
@@ -1737,59 +2340,85 @@ def check_data_fetched_once(browser, base, rep):
     context.close()
 
 
-# The photo strip's position and its pause button's label. The strip is
-# the site's one rotating carousel (the homepage hero was the other until
-# it became a single slide), so the carousel contract is held here.
+# The photo strip's position (in frames) and its pause button's label. The
+# strip is the site's one carousel that moves by itself (the homepage hero
+# was the other until it became a single slide), so the carousel contract
+# is held here.
 STRIP_STATE = """() => {
-    const core = window.jQuery && jQuery('.follow-area .instragram-feed-area').data('owl.carousel');
+    const row = document.querySelector('.follow-area .kr-photo-strip'), first = row && row.firstElementChild;
     const btn = document.querySelector('.follow-area .carousel-pause-btn');
-    return {at: core ? core.current() : null, label: btn && btn.getAttribute('aria-label')};
+    return {at: first ? Math.round(row.scrollLeft / first.getBoundingClientRect().width) : null,
+            label: btn && btn.getAttribute('aria-label'),
+            scrolls: !!row && row.scrollWidth > row.clientWidth + 1};
 }"""
-STRIP_READY = ("!!document.querySelector('.follow-area .instragram-feed-area.owl-loaded')"
+STRIP_READY = ("document.querySelectorAll('.follow-area .kr-photo-strip a.single-instagram-item').length > 3"
                " && !!document.querySelector('.follow-area .carousel-pause-btn')")
 
-# Elements inside slides off screen that can still take focus. Tried for
-# real (focus() and see whether it stuck) rather than inferred from inert
-# or tabindex, which is the mechanism under test.
-FOCUSABLE_OFF_SCREEN = """() => {
-    const found = [];
-    for (const el of document.querySelectorAll('.follow-area .owl-item:not(.active), .follow-area .owl-item:not(.active) *')) {
-        if (!el.matches('a[href], button, input, select, textarea, summary, [tabindex]')) continue;
-        el.focus({preventScroll: true});
-        if (document.activeElement === el) { found.push(el.tagName.toLowerCase()); el.blur(); }
-    }
-    return found;
-}"""
+# Wide enough that the strip shows a few frames of its ten and scrolls,
+# narrow enough to be a laptop (at 1200px and up every frame fits).
+STRIP_SIZE = (800, 900)
 
 
 def check_strip_holds(browser, base, rep):
-    """The photo strip stays put when it has been told to.
+    """The photo strip stays put when it has been told to, and moves when it
+    has not.
 
     Under prefers-reduced-motion it starts paused and does not move in
-    STRIP_WATCH_MS, and nothing in a slide off screen can take focus. On a
-    touch screen, a tap on Pause holds through a touch on the strip and a
-    tap elsewhere on the page. Pins: Owl restarting autoplay from its
-    touch and mouse handlers (touchend without asking whether it was
-    rotating), which made the pause a suggestion on phones, and the
-    reduced-motion start that relied on autoplay:false alone.
+    STRIP_WATCH_MS. A frame off screen can be focused (it stays in the Tab
+    order), which scrolls it into view and holds the strip. On a touch
+    screen, a tap on Pause holds through a touch on the strip and a tap
+    elsewhere on the page. A strip nobody has paused does advance, so the
+    holds are not passing because nothing ever moved. Pins: the pause being
+    a suggestion on phones (a carousel library restarting itself from its
+    touch handlers), and the reduced-motion start that relied on turning
+    autoplay off alone.
 
-    Both run on Playwright's fake clock, installed before the page loads
-    so Owl's timer is one of its timers: fast_forward() then fires every
-    timer due in the window at once, and twelve seconds cost nothing.
+    Each runs on Playwright's fake clock, installed before the page loads
+    so the strip's timer is one of its timers: fast_forward() then fires
+    every timer due in the window at once, and twelve seconds cost nothing.
+    The scroll itself is the browser's, so a step is waited for in real
+    time.
     """
-    context = site_context(browser, base, reduced_motion="reduce")
+    context = site_context(browser, base, size=STRIP_SIZE)
+    scope = "index.html photo strip"
+    page = context.new_page()
+    page.clock.install()
+    page.goto(f"{base}/index.html", wait_until="domcontentloaded")
+    if settle(page, scope, rep, STRIP_READY, PAGE_BUDGET_MS):
+        page.locator(".follow-area").scroll_into_view_if_needed()
+        before = page.evaluate(STRIP_STATE)
+        page.clock.fast_forward(4000)
+        stepped = wait_until(page, "(() => { const r = document.querySelector('.follow-area .kr-photo-strip');"
+                                   " return r.scrollLeft > 0; })()", PAGE_BUDGET_MS)
+        rep.check(scope, "a strip nobody has paused advances by itself", before["scrolls"] and stepped, before)
+        # A frame off screen takes focus, is scrolled into view, and holds.
+        page.evaluate("document.querySelector('.follow-area .kr-photo-strip').scrollLeft = 0")
+        page.evaluate("document.querySelector('.follow-area .kr-photo-strip').lastElementChild.focus()")
+        shown = wait_until(page, "(() => { const r = document.querySelector('.follow-area .kr-photo-strip');"
+                                 " const f = r.lastElementChild.getBoundingClientRect(), b = r.getBoundingClientRect();"
+                                 " return f.right <= b.right + 2 && f.left >= b.left - 2; })()", PAGE_BUDGET_MS)
+        at = page.evaluate(STRIP_STATE)["at"]
+        page.clock.fast_forward(STRIP_WATCH_MS)
+        page.wait_for_timeout(600)
+        rep.check(scope, "a frame focused off screen is scrolled into view and holds the strip",
+                  shown and page.evaluate(STRIP_STATE)["at"] == at, f"{at} -> {page.evaluate(STRIP_STATE)}")
+    page.close()
+    context.close()
+
+    context = site_context(browser, base, size=STRIP_SIZE, reduced_motion="reduce")
     scope = "index.html reduced motion"
     page = context.new_page()
     page.clock.install()
     page.goto(f"{base}/index.html", wait_until="domcontentloaded")
     if settle(page, scope, rep, STRIP_READY, PAGE_BUDGET_MS):
+        page.locator(".follow-area").scroll_into_view_if_needed()
         before = page.evaluate(STRIP_STATE)
         page.clock.fast_forward(STRIP_WATCH_MS)
+        page.wait_for_timeout(600)
         after = page.evaluate(STRIP_STATE)
         rep.check(scope, f"photo strip does not advance in {STRIP_WATCH_MS // 1000}s",
-                  before["at"] is not None and before["at"] == after["at"], f"{before} -> {after}")
-        stray = page.evaluate(FOCUSABLE_OFF_SCREEN)
-        rep.check(scope, "nothing in a slide off screen takes focus", not stray, stray[:5])
+                  before["scrolls"] and before["at"] is not None and before["at"] == after["at"]
+                  and (before["label"] or "").startswith("Play"), f"{before} -> {after}")
     page.close()
     context.close()
 
@@ -1805,10 +2434,8 @@ def check_strip_holds(browser, base, rep):
                       " e => { if (e.target.closest('a.single-instagram-item')) e.preventDefault(); }, true)")
         page.tap(".follow-area .carousel-pause-btn")
         before = page.evaluate(STRIP_STATE)
-        # A touch on the strip (Owl's touchstart and touchend handlers,
-        # plus the mouseover a tap emulates), then a tap on plain page
-        # content outside it (the emulated mouseleave).
-        frame = page.evaluate("(() => { const r = document.querySelector('.follow-area .instragram-feed-area')"
+        # A touch on the strip, then a tap on plain page content outside it.
+        frame = page.evaluate("(() => { const r = document.querySelector('.follow-area .kr-photo-strip')"
                               ".getBoundingClientRect(); return [r.left + 20, r.top + r.height * 0.5]; })()")
         page.touchscreen.tap(*frame)
         page.evaluate("window.scrollBy(0, -500)")
@@ -1816,10 +2443,12 @@ def check_strip_holds(browser, base, rep):
         if outside:
             page.touchscreen.tap(*outside)
         page.clock.fast_forward(STRIP_WATCH_MS)
+        page.wait_for_timeout(600)
         after = page.evaluate(STRIP_STATE)
         rep.check(scope, "a tap on Pause holds the photo strip",
-                  bool(outside) and before["label"] == after["label"] and before["at"] == after["at"]
-                  and (before["label"] or "").startswith("Play"), f"{before} -> {after}")
+                  bool(outside) and before["scrolls"] and before["label"] == after["label"]
+                  and before["at"] == after["at"] and (before["label"] or "").startswith("Play"),
+                  f"{before} -> {after}")
     page.close()
     context.close()
 
@@ -1835,6 +2464,48 @@ PLAIN_POINT = """() => {
         }
     return null;
 }"""
+
+
+# The pages the no-jQuery check loads for real: the homepage, a listing, a
+# prose post, an interactive post, the gallery, the map, the literature page,
+# About, Data Science, the slideshow and the 404 page.
+NO_JQUERY_PAGES = ("index.html", "blog.html", PHOTO_POST, "blog/ant-colony-live.html", "gallery.html",
+                   "map.html", "literature.html", "about.html", "data_science.html", "slideshow.html",
+                   "404.html")
+OLD_LIBRARIES = ("jquery", "alime.bundle", "default-assets/active")
+
+
+def check_no_jquery(browser, base, rep):
+    """No page loads jQuery, Owl Carousel or Magnific Popup. The lightbox is
+    a native <dialog> (js/lightbox.js) and the photo strip a scrolling row,
+    so no page names the old libraries in a script tag, and the pages
+    above request none of them. A tag copied back from an old page would
+    cost every visitor the 150 KB again with nothing using it."""
+    named = []
+    for page_file in sitelib.tracked("*.html"):
+        text = page_file.read_text(encoding="utf-8", errors="replace").lower()
+        if any(re.search(r"<script[^>]*" + re.escape(name), text) for name in OLD_LIBRARIES):
+            named.append(page_file.relative_to(ROOT).as_posix())
+    rep.check("no jQuery", "no tracked page has a script tag for jQuery, Owl or Magnific", not named, named[:5])
+    context = site_context(browser, base, size=DESKTOP)
+    for path in NO_JQUERY_PAGES:
+        page = context.new_page()
+        sink, asked = [], []
+        watch_console(page, sink, base)
+        page.on("request", lambda r, asked=asked: asked.append(r.url))
+        try:
+            page.goto(f"{base}/{path}", wait_until="domcontentloaded", timeout=30000)
+        except Exception as e:  # noqa: BLE001 - reported, the suite goes on
+            rep.check(f"{path} no jQuery", "navigation", False, e)
+            page.close()
+            continue
+        let_network_settle(page)
+        old = [u for u in asked if any(name in u.lower() for name in OLD_LIBRARIES)]
+        rep.check(f"{path} no jQuery", "requests no jQuery, Owl or Magnific and no jQuery global",
+                  not old and page.evaluate("typeof window.jQuery") == "undefined", old[:3])
+        rep.console_errors(f"{path} no jQuery", sink)
+        page.close()
+    context.close()
 
 
 def check_theme_toggle(browser, base, rep):
@@ -1880,6 +2551,81 @@ def check_theme_toggle(browser, base, rep):
     context.close()
 
 
+def check_theme_default(browser, base, rep):
+    """The theme rule, in the page head's boot script and in js/theme.js:
+    a stored choice (kr-theme) wins; with none, the system's
+    prefers-color-scheme (light if it says light, else dark), and while
+    nothing is stored a live change of the system setting is followed.
+    The text size the reader stored (kr-prose, s or l) is on <html> before
+    any script runs: js/reader.js is blocked here to prove the head did it."""
+    scope = "theme default"
+    theme = "() => document.documentElement.dataset.theme"
+
+    def fresh(scheme, stored=None, block=()):
+        context = browser.new_context(service_workers="block", color_scheme=scheme,
+                                      viewport={"width": 1280, "height": 900})
+        set_season(context)
+        if stored:
+            context.add_init_script(
+                "try { %s } catch (e) {}"
+                % " ".join("localStorage.setItem('%s', '%s');" % kv for kv in stored))
+        block_third_parties(context, base)
+        for pattern in block:
+            context.route(pattern, lambda r: r.abort())
+        return context
+
+    # System light, nothing stored: light. System dark: dark.
+    for scheme in ("light", "dark"):
+        context = fresh(scheme)
+        page, sink = open_page(context, base, "about.html", rep, scope,
+                               "!!document.getElementById('theme-toggle')")
+        if page:
+            rep.check(scope, f"system {scheme}, no stored choice: {scheme}",
+                      page.evaluate(theme) == scheme, page.evaluate(theme))
+            rep.check(scope, f"system {scheme}: nothing stored by looking",
+                      page.evaluate("() => localStorage.getItem('kr-theme')") is None)
+            if scheme == "dark":
+                # A live change is followed while there is no choice...
+                page.emulate_media(color_scheme="light")
+                followed = wait_until(page, "document.documentElement.dataset.theme === 'light'", 1000)
+                rep.check(scope, "no stored choice: a change of the system setting is followed",
+                          followed, page.evaluate(theme))
+                # ...and ignored once the toggle has stored one.
+                page.click("#theme-toggle")
+                wait_until(page, "document.documentElement.dataset.theme === 'dark'", 1500)
+                page.emulate_media(color_scheme="dark")
+                page.emulate_media(color_scheme="light")
+                page.wait_for_timeout(300)
+                rep.check(scope, "a stored choice is not moved by the system setting",
+                          page.evaluate(theme) == "dark", page.evaluate(theme))
+            rep.console_errors(scope, sink)
+            page.close()
+        context.close()
+
+    # A stored choice beats the system, in both directions.
+    for stored, scheme in (("dark", "light"), ("light", "dark")):
+        context = fresh(scheme, [("kr-theme", stored)])
+        page, sink = open_page(context, base, "about.html", rep, scope,
+                               "!!document.getElementById('theme-toggle')")
+        if page:
+            rep.check(scope, f"stored {stored} beats a {scheme} system",
+                      page.evaluate(theme) == stored, page.evaluate(theme))
+            rep.console_errors(scope, sink)
+            page.close()
+        context.close()
+
+    # The stored text size is in place with no script of the site's run.
+    for value, want in (("l", "l"), ("s", "s"), ("x", None)):
+        context = fresh("dark", [("kr-prose", value)], block=("**/js/*.js",))
+        page, _sink = open_page(context, base, "blog/cma-es-live.html", rep, scope)
+        if page:
+            got = page.evaluate("() => document.documentElement.getAttribute('data-prose')")
+            rep.check(scope, f"kr-prose {value!r} gives data-prose {want!r} before any script",
+                      got == want, got)
+            page.close()
+        context.close()
+
+
 # The open phone menu, measured once its slide in has ended: the panel's
 # box, the bar's, the theme toggle's, and the colours of the bar's surface
 # and the panel's.
@@ -1911,6 +2657,10 @@ def check_phone_menu(browser, base, rep):
                                "!!document.querySelector('.classy-navbar-toggler')")
         if page:
             page.click(".classy-navbar-toggler")
+            # Under reduced motion too, focus lands on the first link.
+            rep.check(scope, "opening it puts focus on its first link",
+                      wait_until(page, "document.activeElement === document.querySelector('.classynav a[href]')", 1000),
+                      page.evaluate("document.activeElement.tagName + '.' + document.activeElement.className"))
             wait_until(page, "(() => { const m = document.querySelector('.classy-menu.menu-on');"
                              " return !!m && m.getBoundingClientRect().left >= 0; })()", 1000)
             facts = page.evaluate(PHONE_MENU_FACTS)
@@ -2385,12 +3135,15 @@ def check_post_reach(browser, base, rep):
     that the only part so far of a series names it (the series line was
     drawn from the second part on)."""
     scope = f"{READING_POST} reach"
-    # The pager and the series line fill in from the same posts.json.
-    ready = ("!!document.querySelector('.kr-toc-mobile') && !!document.querySelector('.post-pagination a')"
-             " && !!document.querySelector('.blog-post abbr')")
+    # The series line fills in from posts.json; the pager is in the end
+    # band, which is completed when the end is near.
+    ready = "!!document.querySelector('.kr-toc-mobile') && !!document.querySelector('.blog-post abbr')"
     context = site_context(browser, base, "light", DESKTOP)
     page, sink = open_page(context, base, READING_POST, rep, scope, ready)
     if page:
+        page.evaluate(NEAR_END)
+        wait_until(page, "!!document.querySelector('.post-pagination a')", PAGE_BUDGET_MS)
+        page.evaluate("scrollTo(0, 0)")
         line = page.evaluate("(document.querySelector('.kr-series') || {}).textContent || ''")
         rep.check(scope, "a series' only part names its series", "Part 1" in line, line or "no series line")
         keyboard_focus(page, "[...document.querySelectorAll('.blog-post .blog-meta a')].pop()")
@@ -2429,6 +3182,9 @@ def check_post_reach(browser, base, rep):
     context = site_context(browser, base, "light", (1200, 900))
     page, sink = open_page(context, base, READING_POST, rep, scope, ready)
     if page:
+        # The rail is drawn by js/post-end.js, which arrives once the page is
+        # idle at this width.
+        wait_until(page, "!!document.querySelector('.kr-share-rail')", PAGE_BUDGET_MS)
         # The last Tab stop in the text before the rail.
         keyboard_focus(page, """(() => {
             const rail = document.querySelector('.kr-share-rail');
@@ -2644,7 +3400,7 @@ CONTRAST_COLLECT = """({targets, photo, sample}) => {
         return (!pseudo || (cs.content !== 'none' && cs.content !== 'normal')) && cs.backgroundImage !== 'none'; };
     const shown = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
         return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden'
-            && !el.closest('[inert], [aria-hidden=true], .owl-item:not(.active), .kr-offstage:not(.is-visible)')
+            && !el.closest('[inert], [aria-hidden=true], .kr-offstage:not(.is-visible)')
             && el.checkVisibility({opacityProperty: true}) && (el.innerText || '').trim(); };
     const out = [];
     let n = 0;
@@ -2910,7 +3666,7 @@ SURFACE_COLLECT = """({controls, photo}) => {
     const out = [];
     for (const el of document.querySelectorAll('body *')) {
         if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
-        if (el.closest('svg, canvas, [aria-hidden=true], [inert], .owl-item:not(.active),'
+        if (el.closest('svg, canvas, [aria-hidden=true], [inert],'
                        + ' .kr-offstage:not(.is-visible), :disabled, [aria-disabled=true], .disabled, .leaflet-disabled')
             || el.closest(photo)) continue;
         const cs = getComputedStyle(el);
@@ -3012,7 +3768,7 @@ def pruned_selectors():
     source = minify_css.SOURCE.read_text(encoding="utf-8")
     parts = [minify_css.IMPORT_RE.sub("", source)]
     parts += [(ROOT / imp).read_text(encoding="utf-8")
-              for imp in minify_css.IMPORT_RE.findall(source) if imp not in minify_css.NO_PRUNE]
+              for imp in minify_css.IMPORT_RE.findall(source)]
     defined = set()
     for part in parts:
         defined |= _selectors(minify_css.minify(minify_css.CHARSET_RE.sub("", part)))
@@ -3410,10 +4166,17 @@ def check_birthday(browser, base, rep):
         context = site_context(browser, base, size=size)
         for path, photo in pages:
             scope = f"birthday {path} {photo} @{size[0]}"
+            # The author's portrait is in the sign-off, drawn when the end of
+            # the post is near; the hat follows it in (js/birthday.js watches).
+            late = photo == ".kr-author__photo"
             page, sink = open_page(context, base, path + "?birthday=on", rep, scope,
-                                   f"!!document.querySelector('.kr-bday-note') && !!document.querySelector({json.dumps(photo)})")
+                                   "!!document.querySelector('.kr-bday-note')" +
+                                   ("" if late else f" && !!document.querySelector({json.dumps(photo)})"))
             if not page:
                 continue
+            if late:
+                page.evaluate(NEAR_END)
+                wait_until(page, f"!!document.querySelector({json.dumps(photo)})", PAGE_BUDGET_MS)
             page.locator(photo).first.scroll_into_view_if_needed()
             page.evaluate("scrollBy(0, -160)")
             page.wait_for_timeout(300)
@@ -3466,10 +4229,21 @@ def run_pins(browser, base, rep):
     check_palette_paths(browser, base, rep)
     check_not_found_page(browser, base, rep)
     check_nav_dropdowns(browser, base, rep)
+    check_skip_link(browser, base, rep)
+    check_chrome_without_scripts(browser, base, rep)
+    check_chrome_with_scripts(browser, base, rep)
+    check_chrome_adoption(browser, base, rep)
+    check_lightbox_strip_stop(browser, base, rep)
+    check_share_surfaces(browser, base, rep)
+    check_copy_buttons(browser, base, rep)
+    check_comments_lazy(browser, base, rep)
+    check_lazy_parts(browser, base, rep)
     check_back_to_top(browser, base, rep)
     check_data_fetched_once(browser, base, rep)
     check_strip_holds(browser, base, rep)
+    check_no_jquery(browser, base, rep)
     check_theme_toggle(browser, base, rep)
+    check_theme_default(browser, base, rep)
     check_phone_menu(browser, base, rep)
     check_blog_url_state(browser, base, rep)
     check_listing_arrivals(browser, base, rep)

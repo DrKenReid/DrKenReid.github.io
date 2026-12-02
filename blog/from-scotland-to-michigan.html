@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
   <meta charset="UTF-8">
-  <script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem('kr-theme');}catch(e){}if(!t)t='dark';d.setAttribute('data-theme',t);try{var c=(localStorage.getItem('kr-season-day')||'').split('|'),n=new Date();if(c[0]&&c[3]===n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate()&&!sessionStorage.getItem('kr-season-preview')&&localStorage.getItem('kr-season')!=='off'){d.setAttribute('data-season',c[0]);[1,2].forEach(function(i){var l=document.createElement('link');l.rel='stylesheet';l.id=i<2?'kr-season-shared-css':'kr-season-css';l.href=c[i];l.setAttribute('blocking','render');document.head.appendChild(l);});}}catch(e){}})();</script>
+  <script>(function(){var d=document.documentElement,t,p;try{t=localStorage.getItem('kr-theme');p=localStorage.getItem('kr-prose');}catch(e){}if(!t)t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';d.setAttribute('data-theme',t);if(p==='s'||p==='l')d.setAttribute('data-prose',p);try{var c=(localStorage.getItem('kr-season-day')||'').split('|'),n=new Date();if(c[0]&&c[3]===n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate()&&!sessionStorage.getItem('kr-season-preview')&&localStorage.getItem('kr-season')!=='off'){d.setAttribute('data-season',c[0]);[1,2].forEach(function(i){var l=document.createElement('link');l.rel='stylesheet';l.id=i<2?'kr-season-shared-css':'kr-season-css';l.href=c[i];l.setAttribute('blocking','render');document.head.appendChild(l);});}}catch(e){}})();</script>
   <meta name="description" content="From Scotland to Michigan: a personal account of culture shock, free education, healthcare, xenophobia, weather, and what it means to belong somewhere new.">
   <meta name="keywords" content="personal">
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
@@ -35,8 +35,13 @@
   <link rel="apple-touch-icon" href="../img/core-img/apple-touch-icon.png">
   <meta name="theme-color" content="#1a1a1a">
   <link rel="manifest" href="../manifest.json">
-  <link rel="preload" as="image" href="../img/photography/hero/18.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="../img/photography/opener/18.webp" media="(max-width: 575.98px) and (orientation: portrait)" fetchpriority="high">
+  <link rel="preload" as="image" href="../img/photography/hero/18.webp" media="(min-width: 576px), (orientation: landscape)" fetchpriority="high">
   <link rel="stylesheet" href="../style.min.css?v=20260923a">
+  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/lora-var.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-600.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-400.woff2" crossorigin>
+  <link rel="preload" as="fetch" href="../data/posts.json" crossorigin>
   <link rel="canonical" href="https://www.kenreid.co.uk/blog/from-scotland-to-michigan.html">
   <link rel="alternate" type="application/rss+xml" title="Ken Reid's Blog" href="https://www.kenreid.co.uk/feed.xml">
   <script type="application/ld+json">
@@ -108,10 +113,15 @@
   <script defer src="../js/palette.js?v=20260923a"></script>
 </head>
 <body>
-  <div id="header-section"></div>
+  <div id="header-section">
+  <!-- BEGIN site-header -->
+  <a class="skip-link" href="#main-content">Skip to main content</a><header class="header-area"><div class="main-header-area"><div class="classy-nav-container breakpoint-off"><div class="container"><nav class="classy-navbar justify-content-between" id="alimeNav" aria-label="Primary"><a class="nav-brand" href="../index.html" aria-label="Ken Reid, home"><span class="kr-wordmark kr-gradient-text" aria-hidden="true">Ken<span class="kr-wordmark__dot">.</span></span></a><div class="classy-menu"><div class="classynav"><ul id="nav"><li><a href="../about.html">About</a></li><li class="active cn-dropdown-item has-down"><a href="../blog.html" aria-current="page">Blog</a><ul class="dropdown kr-nav-dd-wide"><li class="kr-nav-group-label kr-nav-label-blogs">Recent <a href="../blog.html">Blogs</a></li><li class="kr-nav-group-label kr-nav-label-series">Recent <a href="../series.html">Series</a></li></ul></li><li class="cn-dropdown-item has-down"><a href="../gallery.html">Photography</a><ul class="dropdown"><li><a href="../map.html">Photo Map</a></li><li><a href="../slideshow.html">Slideshow</a></li></ul></li><li class="cn-dropdown-item has-down"><a href="../data_science.html">Data Science</a><ul class="dropdown"><li><a href="../data_science.html#publications">Publications</a></li><li><a href="../data_science.html#portfolio">Portfolio</a></li><li><a href="../lab.html">Lab</a></li></ul></li><li class="cn-dropdown-item has-down"><a href="../literature.html">Literature</a><ul class="dropdown"><li><a href="../books.html">Every Book</a></li><li><a href="../quotes.html">Quote Wall</a></li></ul></li><li><a href="../music.html">Music</a></li><li><a href="../contact.html">Contact</a></li></ul></div></div><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg><svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.35 5.35l1.55 1.55M17.1 17.1l1.55 1.55M5.35 18.65l1.55-1.55M17.1 6.9l1.55-1.55"/></svg></button><button type="button" class="classy-navbar-toggler" aria-label="Open menu" aria-expanded="false"><span class="navbarToggler" aria-hidden="true"><span></span><span></span><span></span></span></button></nav></div></div></div></header>
+  <script type="module">if(window.innerWidth<=991){var c=document.querySelector('.classy-nav-container');c.className='classy-nav-container breakpoint-on'}</script>
+  <!-- END site-header -->
+  </div>
 
   <main id="main-content">
-  <header class="kr-opener" style="--kr-opener-img: url(/img/photography/hero/18.webp);">
+  <header class="kr-opener" style="--kr-opener-img: url(/img/photography/hero/18.webp); --kr-opener-img-s: url(/img/photography/opener/18.webp);">
     <div class="kr-opener__media" aria-hidden="true"></div>
     <div class="kr-opener__scrim" aria-hidden="true"></div>
     <div class="container kr-opener__inner">
@@ -369,13 +379,14 @@
 
   </main>
   <hr>
-  <div id="footer-section"></div>
+  <div id="footer-section">
+  <!-- BEGIN site-footer -->
+  <footer class="footer-area kr-footer"><div class="container"><div class="kr-footer-grid"><div class="kr-footer-col"><div class="kr-footer-brand">Ken<span>.</span></div><p class="kr-footer-tagline">Data scientist, photographer, writer and avid reader. Scottish-built, Michigan-based.</p><div class="social-info"><a href="https://www.linkedin.com/in/kennethneilreid" aria-label="LinkedIn"><i class="ti-linkedin" aria-hidden="true"></i></a><a href="https://github.com/DrKenReid" aria-label="GitHub"><i class="fa fa-github" aria-hidden="true"></i></a><a href="https://www.instagram.com/drkenreid/" aria-label="Instagram"><i class="fa fa-instagram" aria-hidden="true"></i></a><a href="https://bsky.app/profile/kenreid.co.uk" aria-label="Bluesky"><svg class="bluesky-icon" viewBox="0 0 568 501" xmlns="http://www.w3.org/2000/svg"><path d="M123.121 33.664C188.241 82.553 258.281 181.68 284 234.873c25.719-53.192 95.759-152.32 160.879-201.21C491.866-1.611 568-28.906 568 57.947c0 17.346-9.945 145.713-15.778 166.555-20.275 72.453-94.155 90.933-159.875 79.748C507.222 323.8 536.444 388.56 473.333 453.32c-119.86 122.992-172.272-30.859-185.702-70.281-2.462-7.227-3.614-10.608-3.631-7.733-.017-2.875-1.169.506-3.631 7.733-13.43 39.422-65.842 193.273-185.702 70.281-63.111-64.76-33.889-129.52 80.986-149.071-65.72 11.185-139.6-7.295-159.875-79.748C9.945 203.659 0 75.291 0 57.946 0-28.906 76.135-1.612 123.121 33.664z"/></svg></a><a href="https://drkenreid.substack.com" aria-label="Substack newsletter"><svg class="substack-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.539 8.242H1.46V5.406h21.08v2.836zM1.46 10.812V24L12 18.11 22.539 24V10.812H1.46zM22.539 0H1.46v2.836h21.08V0z"/></svg></a><a href="https://www.goodreads.com/user/show/42371562-ken-reid" aria-label="Goodreads"><i class="fa fa-book" aria-hidden="true"></i></a><a href="https://www.last.fm/user/GoheX" aria-label="Last.fm"><i class="fa fa-lastfm" aria-hidden="true"></i></a><a href="/feed.xml" aria-label="RSS Feed"><i class="ti-rss" aria-hidden="true"></i></a></div></div><div class="kr-footer-col"><div class="kr-footer-heading">Explore</div><ul class="kr-footer-nav"><li><a href="../about.html">About</a></li><li><a href="../data_science.html">Data Science</a><ul><li><a href="../lab.html">Lab</a></li></ul></li><li><a href="../gallery.html">Photography</a><ul><li><a href="../map.html">Photo Map</a></li><li><a href="../slideshow.html">Slideshow</a></li></ul></li><li><a href="../music.html">Music</a></li><li><a href="../literature.html">Literature</a><ul><li><a href="../books.html">Every Book</a></li><li><a href="../quotes.html">Quote Wall</a></li></ul></li><li><a href="../blog.html">Blog</a></li><li><a href="../series.html">Series</a></li><li><a href="../contact.html">Contact</a></li></ul></div><div class="kr-footer-col"><div class="kr-footer-heading">Latest writing</div><ul class="kr-footer-posts" id="kr-footer-posts"><li><a href="../blog.html">All posts</a></li></ul><p class="kr-footer-hint">Press <kbd class="kr-palette-kbd"><kbd class="kr-kbd-mod">Ctrl</kbd> <kbd>K</kbd></kbd> to search everything.</p></div></div><div class="kr-footer-bottom"><p>Copyright &copy; 2026 Ken Reid. Photographs &copy; Ken Reid, all rights reserved.</p><p><a href="../subscribe.html">Subscribe</a> &middot; <a href="../colophon.html">Colophon</a> &middot; <a href="../privacy.html">Privacy</a> &middot; <a href="/feed.xml">RSS</a></p></div></div></footer>
+  <!-- END site-footer -->
+  </div>
 
-  <script src="../js/jquery.min.js"></script>
-  <script src="../js/alime.bundle.js?v=20260923a"></script>
   <script src="../js/site.js?v=20260923a"></script>
   <script src="../js/lightbox.js?v=20260923a"></script>
-  <script src="../js/default-assets/active.js?v=20260923a"></script>
   <script src="../js/shared-components.js?v=20260923a"></script>
   <script>renderHeader('header-section', { basePath: '../', active: 'blog' });
 renderFooter('footer-section');</script>

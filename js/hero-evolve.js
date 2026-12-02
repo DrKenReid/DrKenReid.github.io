@@ -267,11 +267,9 @@
 
         // Run only while the canvas is on screen (the homepage hero, and
         // the post about this script), so arriving at it builds the
-        // headline in front of the reader. The carousel branch is kept
-        // for a canvas placed inside an Owl slide, as the hero once was.
-        var inCarousel = canvas.closest && canvas.closest('.owl-carousel');
+        // headline in front of the reader.
         var onScreen = true;
-        if (!inCarousel && 'IntersectionObserver' in window) {
+        if ('IntersectionObserver' in window) {
             onScreen = false;
             new IntersectionObserver(function (entries) {
                 onScreen = entries[entries.length - 1].isIntersecting;
@@ -279,10 +277,7 @@
         }
 
         function active() {
-            var item = canvas.closest ? canvas.closest('.owl-item') : null;
-            // In a carousel that has not initialised, just run.
-            if (!item) return inCarousel ? true : onScreen;
-            return item.classList.contains('active');
+            return onScreen;
         }
 
         function step() {

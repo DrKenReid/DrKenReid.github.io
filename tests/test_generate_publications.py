@@ -139,6 +139,21 @@ class Markup(unittest.TestCase):
         meta = gp.meta_html(paper("a", 2021, 1, ["KN Reid"], pdf="https://arxiv.org/pdf/1"))
         self.assertIn(">PDF</a>", meta)
 
+    def test_each_row_has_a_copy_citation_button(self):
+        p = paper("a", 2021, 1, ["X Other", "KN Reid"], title="A & B <c>.", venue="Venue \"a\"", doi="10.1/x")
+        self.assertEqual(gp.citation_text(p), 'X Other, KN Reid (2021). A & B <c>. Venue "a". https://doi.org/10.1/x')
+        button = gp.copy_button_html(p)
+        self.assertIn('data-kr-copy="X Other, KN Reid (2021). A &amp; B &lt;c&gt;. Venue &quot;a&quot;. https://doi.org/10.1/x"', button)
+        self.assertIn(">Copy citation</button>", button)
+        self.assertIn('aria-label="Copy citation for A &amp; B &lt;c&gt;."', button)
+        pubs = Order.pubs
+        lines = gp.list_lines(dataset(pubs), pubs)
+        self.assertEqual(sum("data-kr-copy" in ln for ln in lines), len(pubs))
+
+    def test_citation_without_a_doi_ends_on_the_scholar_page_and_marks_et_al(self):
+        p = paper("b", 2020, 0, ["J Han"], etAl=True)
+        self.assertEqual(gp.citation_text(p), "J Han, et al. (2020). Paper b. Venue b. " + p["url"])
+
     def test_size_label(self):
         self.assertEqual([gp.size_label(n) for n in (300, 26329, 999_499, 6_658_553, 12_000_000)],
                          ["1 KB", "26 KB", "999 KB", "6.7 MB", "12.0 MB"])

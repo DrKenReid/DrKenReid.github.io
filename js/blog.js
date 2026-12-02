@@ -18,9 +18,15 @@
  *
  * SEARCH
  *   Every word typed must start a word in the post's title, summary,
- *   topics or series name (krListMatches, krPostSearchTexts): "log" no
- *   longer finds every "blog", and "wellness" finds the parts of Wellness
- *   From the Science. A search or filter that leaves nothing offers the
+ *   topics or series name, or in the distinctive words of its text
+ *   (krListMatches, krPostSearchTexts): "log" no longer finds every
+ *   "blog", and "wellness" finds the parts of Wellness From the Science.
+ *   The words of the text (data/search-words.json) are fetched when the
+ *   search box first takes focus, or at once for a link that arrives with
+ *   a search (?q=), and the list is searched again when they arrive; until
+ *   then, and if the file does not load, the search reads the rest. The
+ *   listing is in date order whatever matched, so a post found only by its
+ *   text sits among the others by date. A search or filter that leaves nothing offers the
  *   ways on instead of a dead end (krListEmpty): the series pages the
  *   words name, Clear search, Clear all filters, and the whole-site
  *   search on the same words.
@@ -36,7 +42,8 @@
  * WHEN posts.json FAILS
  *   The grid says so, with a Try again link, over the page's own no-script
  *   list of every post (krLoadFailed), rather than holding a screen of
- *   nothing.
+ *   nothing. The baked cards (below) stay, and the list holds the posts
+ *   after them.
  *
  * SERIES
  *   The listing does not filter by a named series: each series has a page
@@ -59,6 +66,19 @@
  *   point of it is to see the whole run at once, and a line is cheap. The
  *   toolbar's "Type: Cards" toggle opens a panel holding the Cards / List
  *   pair (fixed labels with aria-pressed), and names the one in force.
+ *
+ * BAKED CARDS
+ *   blog.html carries the first posts of the default view (page 1, Cards,
+ *   no filter, newest first) as markup in #blog-grid, written by
+ *   generate_listing_fallback.py, so the page paints them before this
+ *   script and posts.json have arrived. The first renderPosts() adopts
+ *   them when they are what that render would draw (same posts in the
+ *   same order, adoptBakedCards): they stay in the DOM, get the parts that
+ *   depend on the day and the reader (the "New" badge, the "Read" mark),
+ *   the cover glow, and the rest of the page's cards follow them. Any
+ *   other state replaces them. A script in blog.html clears them before
+ *   paint when the address names a non-default state, so they are never
+ *   seen by a reader who asked for another list.
  *
  * START HERE
  *   Four posts chosen by hand, in blog.html's own markup (under the
@@ -122,7 +142,9 @@
  *   krInitTogglePanels, krBuildListSearchBox,
  *   krUpdateSearchCounter, krRenderListPagination, krParsePostDate,
  *   postSeriesList, postSeriesEntry, seriesPageHref, krListMatches,
- *   krPostSearchTexts, krListEmpty, krLoadFailed, krNoscriptMarkup, and
+ *   krPostSearchTexts, krLoadSearchWords, krListEmpty, krLoadFailed, krNoscriptMarkup,
+ *   krGlowHost, krMarkNewPost, krMarkReadCards, krArmPostPrerender,
+ *   krLoadReader, DEFAULT_POST_IMAGE and
  *   the panel parts krFacetRow, krFacetButton,
  *   krCountLabel, krSetPressed, krEscapeHtml, krReadMap, krHasRead,
  *   KR_READ_MARK, krClearRow, krTagFacetRow, krSortPanel,
@@ -147,6 +169,7 @@
 	var tagFilterBar = null;
 	var clearRow = null;        // krClearRow handle for the current panel
 	var toolbar = null;         // krInitTogglePanels handle
+	var firstRender = true;     // the first draw may adopt the baked cards
 
 	// Reading-time bands. Boundaries follow the shape of the corpus rather
 	// than round numbers: the three bands hold roughly a fifth, two fifths
@@ -240,6 +263,7 @@
 					krRevealPressed(document.getElementById('blog-filters'));
 				}
 				renderPosts();
+				if (searchQuery) loadSearchWords();
 				// Write the validated state back once, after renderPosts has
 				// clamped the page, so the address bar never shows a filter
 				// that was dropped (see VALIDATION) or a page past the end.
@@ -251,13 +275,33 @@
 			})
 			.catch(function(e) {
 				console.error('Failed to load posts:', e);
-				krLoadFailed(grid, 'The listing could not load just now, so here is every post as a plain list.',
+				// Baked cards stay: the plain list holds the posts after them.
+				var baked = grid && grid.children.length;
+				var note = baked ? document.createElement('div') : grid;
+				krLoadFailed(note, baked
+					? 'The listing could not load just now, so here are the other posts as a plain list.'
+					: 'The listing could not load just now, so here is every post as a plain list.',
 					krNoscriptMarkup(grid));
+				if (baked) grid.appendChild(note.firstChild);
+				if (grid) grid.setAttribute('aria-busy', 'false');
 			});
 	}
 
+	/**
+	 * Fetches the words of the posts' text once, and searches again when
+	 * they arrive if a search is waiting on them (see SEARCH).
+	 */
+	var wordsAsked = false;
+	function loadSearchWords() {
+		if (wordsAsked) return;
+		wordsAsked = true;
+		krLoadSearchWords().then(function(words) {
+			if (words && searchQuery) renderPosts();
+		});
+	}
+
 	function buildSearchBox() {
-		krBuildListSearchBox({
+		var box = krBuildListSearchBox({
 			total: allPosts.length,
 			noun: 'posts',
 			// Support /blog.html?q=term handoffs (e.g. from the 404 page's search box)
@@ -269,6 +313,7 @@
 				renderPosts();
 			}
 		});
+		if (box) box.addEventListener('focus', loadSearchWords, { once: true });
 	}
 
 	/* ------------------------------------------------------------ the URL */
@@ -733,10 +778,50 @@
 		return names;
 	}
 
+	/**
+	 * The baked cards (see BAKED CARDS), when this render is the one they
+	 * were written for: the first, Cards, page 1, and every card in the
+	 * grid is the one for the post in the same place of `pagePosts`.
+	 * Anything else (the grid holds other markup, a card names another
+	 * post, the page's posts.json has moved on) gives [], and the caller
+	 * redraws the grid.
+	 */
+	function adoptBakedCards(container, pagePosts) {
+		var held = firstRender && view === 'cards' ? container.children : [];
+		firstRender = false;
+		var root = siteRootPrefix() || '';
+		var cards = [];
+		for (var i = 0; i < held.length; i++) {
+			var area = held[i].querySelector('.single-post-area[data-href]');
+			if (!area || !pagePosts[i] || area.getAttribute('data-href') !== root + pagePosts[i].url) return [];
+			cards.push(held[i]);
+		}
+		if (cards.length > pagePosts.length) return [];
+		var total = pagePosts.length;
+		cards.forEach(function(col, i) {
+			var img = col.querySelector('img');
+			col.className = columnClassFor(i, total);
+			krGlowHost(col, img.getAttribute('src'));
+			krMarkNewPost(col, pagePosts[i]);
+			krMarkReadCards(col);
+			krArmPostPrerender();
+			krLoadReader();
+			// The builder's fallback cover; once, and a missing one must not
+			// loop. A baked image may have failed before this ran, when its
+			// error event had no listener to reach: that one is swapped now.
+			function fallBack() {
+				img.removeAttribute('srcset');
+				img.src = root + DEFAULT_POST_IMAGE;
+			}
+			if (img.complete && !img.naturalWidth) fallBack();
+			else img.addEventListener('error', fallBack, { once: true });
+		});
+		return cards;
+	}
+
 	function renderPosts() {
 		var container = document.getElementById('blog-grid');
 		if (!container) return;
-		container.innerHTML = '';
 		container.setAttribute('aria-busy', 'false');
 
 		var filtered = getFilteredPosts();
@@ -747,6 +832,9 @@
 
 		var start = (currentPage - 1) * POSTS_PER_PAGE;
 		var pagePosts = filtered.slice(start, start + POSTS_PER_PAGE);
+		var baked = currentPage === 1 ? adoptBakedCards(container, pagePosts) : [];
+		firstRender = false;
+		if (!baked.length) container.innerHTML = '';
 
 		if (filtered.length === 0) {
 			krListEmpty(container, {
@@ -770,6 +858,7 @@
 		}
 
 		pagePosts.forEach(function(post, i) {
+			if (i < baked.length) return;
 			// The cards sit straight under the page's h1, so their titles are h2s.
 			var col = createBlogCardElement(post, {
 				cardStyle: 'overlay',

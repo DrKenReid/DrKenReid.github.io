@@ -95,6 +95,8 @@ PAGES: dict[str, tuple[str, tuple[str, ...], str]] = {
                  "img/photography/hero/141.webp"),
     "contact": ("Contact", ("Email", "Social media"),
                 "img/photography/hero/117.webp"),
+    "subscribe": ("Subscribe", ("Email", "RSS feeds", "Social media"),
+                  "img/photography/hero/1.webp"),
 }
 
 

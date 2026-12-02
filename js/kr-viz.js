@@ -584,7 +584,7 @@
       // itself; it still gets the engine's layout and palette
       if (pane.draw) { pane.draw(g, x, y, w, h, colors, samples); return; }
       var series = pane.series || [];
-      var padL = pane.yTicks ? 34 : 30, padT = 16, padB = 12;
+      var padL = pane.yTicks ? 34 : 30, padT = 22, padB = 12;
       var x0 = x + padL, x1 = x + w, yTop = y + padT, yBot = y + h - padB;
       var vals = [];
       samples.forEach(function (s) {

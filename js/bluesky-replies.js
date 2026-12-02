@@ -21,7 +21,7 @@
  *   one I have hidden from the thread (the threadgate's hiddenReplies).
  *
  * Loaded by
- *   renderPostEnd() in shared-components.js, and only when two things
+ *   renderPostEnd() in post-end.js, and only when two things
  *   are true: data/bluesky.json (written by
  *   .github/scripts/refresh_bluesky.py) has an entry for this post, and
  *   the comments have come near the window, about as far ahead as a

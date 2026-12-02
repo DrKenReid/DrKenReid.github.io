@@ -5,6 +5,8 @@
  *   - every page marked inPalette in KR_PAGES (shared-components.js), the
  *     site map the footer reads too, with a live count for a few (LIVE_SUB)
  *   - every post, by title, tags and excerpt        (data/posts.json)
+ *   - every post, by the distinctive words of its text, after everything
+ *     else and marked "Mentioned in the text"       (data/search-words.json)
  *   - every series, named in those same posts       (data/posts.json)
  *   - the gallery's photo tags, as filtered views   (KR_PHOTO_CATEGORIES -> gallery.html?tag=)
  *   - the photo map's places                        (data/photo-locations.json -> map.html?region=)
@@ -14,10 +16,14 @@
  *                                                    data/books.json -> books.html?author=)
  *
  * WHAT IT DOES NOT, ON PURPOSE
- *   No text from inside posts, no individual quotes, no individual photographs.
- *   A full-text index grows with every word written and answers a question
- *   nobody asks a personal site; titles, tags and excerpts answer "take me to
- *   the thing I half remember". The argument is made in
+ *   No paragraphs: no individual quotes, no individual photographs, and no
+ *   full-text index of the posts. A post's text reaches the palette only as
+ *   a list of its distinctive words (generate_search_words.py: about a
+ *   hundred a post, rare ones and proper nouns first, under 35 KB gzipped
+ *   for the whole blog), enough to answer "which post mentioned sepsis"
+ *   with a link to the post, never with a passage. Those rows come last
+ *   (see TEXT, below). Titles, tags and excerpts still answer "take me to
+ *   the thing I half remember". The first argument is made in
  *   blog/ctrl-k-for-a-static-site.html (https://kenreid.co.uk/blog/ctrl-k-for-a-static-site.html).
  *   A new source should be a destination (a page, a filtered view, a place),
  *   never a paragraph. The authors keep to that: a name leads to a page
@@ -50,9 +56,31 @@
  *   an entry is tried again as a singular, at a small discount
  *   (singular()), and a page can carry `also` words in KR_PAGES for what
  *   people type that its name does not say ("cv", "email", "rss").
+ *   A word of five letters or more that matches nothing the palette knows
+ *   (no word holds it, as typed or as a singular) is tried against the
+ *   words of titles, topics and names within one misspelling (two from
+ *   nine letters up): "bayesan" finds Bayesian. Those results come after
+ *   every other one and fill only the rows the others leave (search(),
+ *   below); the distance is Damerau-Levenshtein, since typed words go
+ *   wrong by a slipped, dropped, added or swapped letter.
  *   An author's name is a title held to the word-start rule (a field
  *   flagged `tight`): there are hundreds of names, and inside a word "art"
  *   is in Stuart, Martin and Bartlett, enough rows to push the posts out.
+ *
+ * TEXT (search(), textRows())
+ *   The words of the posts' text are fetched when they might matter, not
+ *   on every open: the first query typed (or handed to open()) that fills
+ *   fewer than MAX_RESULTS rows, through krFetchJson, so the listing's
+ *   search box, which reads the same file, shares the request. Until they
+ *   arrive a query that finds nothing says it is looking in the text
+ *   instead of "No matches", so the answer is not given twice. A post is
+ *   found when every word of the query (each of three letters or more)
+ *   starts a word in its title, tags, summary, series names or those
+ *   words, and the rows go after every other: below title, tag and alias
+ *   matches and below close matches, in the rows they leave over. They
+ *   name no passage, only "Mentioned in the text". The typo vocabulary
+ *   (vocab) does not read them: a misspelt word is corrected to a word
+ *   someone would search for, and the text's rare words are not that.
  *
  * PATHS
  *   Every href goes through siteRootPrefix() and every fetch through
@@ -73,14 +101,19 @@
  *   top-level reference would throw there and take Ctrl+K with it.
  *
  * PUBLIC
- *   window.krPalette = { open(query?), close(), isOpen(), ready(), authorsReady(), search(query) }
+ *   window.krPalette = { open(query?), close(), isOpen(), ready(), authorsReady(), textReady(), search(query), suggest(query) }
  *   open/close for any other control that wants to summon it (open with
  *   a query starts the search on those words); ready()
  *   resolves once the JSON sources every open fetches have loaded (posts
  *   and places; the 404 page calls it on load, so it must stay light);
  *   authorsReady() fetches the reading data as the first typed character
- *   does and resolves once the author rows are in; search() returns the
- *   ranked results as data, which is what tests should assert on.
+ *   does and resolves once the author rows are in; textReady() fetches the
+ *   words of the posts' text and resolves once they are in (search() adds
+ *   their rows only after that, and never starts the fetch itself);
+ *   search() returns the ranked results as data, which is what tests
+ *   should assert on (`fuzzy` marks a row found by typo tolerance, `text`
+ *   one found only in the text); suggest() is the reading offered for a
+ *   query that finds nothing, or null.
  */
 (() => {
     'use strict';
@@ -92,11 +125,22 @@
     const MIN_SCORE = 40;
     const MAX_RESULTS = 10;
 
+    // Typo tolerance: the shortest word that is corrected, or corrected to;
+    // how far a word may be from the one it is read as (one change, two
+    // from FUZZY_LONG letters); and what rows found that way score against
+    // the same rows typed right.
+    const FUZZY_MIN = 5;
+    const FUZZY_LONG = 9;
+    const FUZZY_FACTOR = 0.5;
+
     // How much a hit in each kind of field counts, so a title hit outranks a
     // tag hit, which outranks one in a description. `name` is the title of a
     // filtered view (a photo tag, a place): a destination, but a post or a
     // page of the same name should come first.
-    const WEIGHT = { title: 1, name: 0.9, tag: 0.7, excerpt: 0.6, subtitle: 0.5 };
+    // `alias` is a word the palette adds for a page (PAGE_ALIASES), a little
+    // over the page's own `also` words, so "rss" lands on the page that
+    // explains the feeds before the one that only mentions them.
+    const WEIGHT = { title: 1, name: 0.9, alias: 0.75, tag: 0.7, excerpt: 0.6, subtitle: 0.5 };
 
     // A plural retried as a singular (singular(), below) scores this much
     // of a match on the word as typed, so the entries that hold the plural
@@ -121,14 +165,40 @@
     // someone types for a page that its name and blurb do not hold ("cv",
     // "email", "rss"), matched as tags.
     function pages() {
-        return KR_PAGES.filter((p) => p.inPalette).map((p) => ({
+        const list = KR_PAGES.filter((p) => p.inPalette);
+        // A page the site map does not list (yet), kept after Contact.
+        for (const extra of EXTRA_PAGES) {
+            if (list.some((p) => p.href === extra.href)) continue;
+            const at = list.findIndex((p) => p.key === 'contact');
+            list.splice(at === -1 ? list.length : at + 1, 0, extra);
+        }
+        return list.map((p) => ({
             title: p.label,
             sub: (LIVE_SUB[p.key] && LIVE_SUB[p.key]()) || p.blurb,
             url: p.href,
-            also: p.also
+            also: p.also,
+            alias: PAGE_ALIASES[p.key] || (p.href === 'subscribe.html' ? PAGE_ALIASES.subscribe : '')
         }));
     }
 
+    // More words people type for a page, by KR_PAGES key, matched like the
+    // page's `also` words but a little higher (WEIGHT.alias). A phrase and
+    // each word of it are separate tags ("email ken" and "email").
+    const PAGE_ALIASES = {
+        subscribe: 'rss feed feeds subscribe newsletter email follow updates atom',
+        contact: 'email ken email me get in touch',
+        privacy: 'cookies forget delete my data tracking',
+        colophon: 'how this site is built credits',
+        slideshow: 'slideshow slides',
+        map: 'map places',
+        quotes: 'quotes',
+        lab: 'lab'
+    };
+
+    // The email newsletter and the feeds have a page of their own.
+    const EXTRA_PAGES = [
+        { key: 'subscribe', label: 'Subscribe', href: 'subscribe.html', blurb: 'The email newsletter and the RSS feeds' }
+    ];
     // Initials only count over words at least this long. Shorter words are
     // mostly "the", "and", "a", and let "tsp" find "the selection pressure"
     // and "ant" find "and no tracking". Measured on the post excerpts in
@@ -140,6 +210,7 @@
     let input = null;
     let list = null;
     let empty = null;
+    let note = null;
     let live = null;
     let items = [];
     let active = 0;
@@ -148,13 +219,25 @@
     let places = null;
     let authors = null;
     let entries = null;
+    let known = [];
+    let vocab = new Map();
+    let themeEntry = null;
     let indexReady = null;
     let authorsLoading = null;
+    let textIndex = null;        // slug -> the post's searchable words, folded; null until loaded
+    let textLoading = null;
+    let textFailed = false;
     let returnFocus = null;
 
     // Looked up when called, not when this file is parsed (see SHARED
     // HELPERS): an alias taken here threw on every page that still loads
     // this file without defer, above shared-components.js.
+    // 'x' for blog/x.html, the key data/search-words.json uses.
+    function slugOf(url) {
+        const m = /([^/]+)\.html$/.exec(String(url || ''));
+        return m ? m[1] : '';
+    }
+
     function esc(text) {
         return krEscapeHtml(text);
     }
@@ -356,13 +439,17 @@
             // Literature's "books" whole, as it does a post tagged books
             // (and on the tie the page comes first); the words together
             // are one more, for a query of several ("email me").
-            const also = p.also ? [p.also, ...p.also.split(' ')] : [];
+            const words = (text, weight) => (text
+                ? [text, ...new Set(text.split(' '))].map((t) => ({ text: t, weight }))
+                : []);
             add('Page', p.title, p.sub, p.url, [
                 { text: p.title, weight: WEIGHT.title, title: true },
                 { text: p.sub, weight: WEIGHT.subtitle },
-                ...also.map((text) => ({ text, weight: WEIGHT.tag }))
+                ...words(p.also, WEIGHT.tag),
+                ...words(p.alias, WEIGHT.alias)
             ]);
         }
+        themeAction(out);
         // Series before posts: a series and one of its parts often share a
         // word ("Live"), and on a tie the collection is the better landing.
         for (const s of series) {
@@ -377,6 +464,7 @@
                 ...tags.map((tag) => ({ text: tag, weight: WEIGHT.tag })),
                 { text: p.excerpt, weight: WEIGHT.excerpt, excerpt: true }
             ]);
+            out[out.length - 1].slug = slugOf(p.url);
         }
         for (const tag of KR_PHOTO_CATEGORIES) {
             add('Photos', `${tag.label} photos`, 'Gallery filter', `gallery.html?tag=${encodeURIComponent(tag.key)}`, [
@@ -410,7 +498,58 @@
             }
         }
         entries = out;
+        indexWords(out);
         return out;
+    }
+
+    // The theme switch, as a row: it presses the header's own toggle, so
+    // the choice is stored and the page changed by js/theme.js, not here.
+    // Only where there is a toggle to press. Its title follows the theme
+    // on every search (syncTheme).
+    function themeAction(out) {
+        themeEntry = null;
+        if (!document.getElementById('theme-toggle')) return;
+        themeEntry = { id: optionId('Action', 'theme', out), kind: 'Action', title: '', sub: 'On this device', href: '#',
+            fields: [{ text: '', weight: WEIGHT.title, title: true },
+                { text: 'dark mode light mode theme appearance colour scheme night day', weight: WEIGHT.tag }],
+            run: () => {
+                const toggle = document.getElementById('theme-toggle');
+                close();
+                if (toggle) toggle.click();
+            } };
+        out.push(themeEntry);
+        syncTheme();
+    }
+
+    function syncTheme() {
+        if (!themeEntry) return;
+        const dark = document.documentElement.getAttribute('data-theme') !== 'light';
+        themeEntry.title = `Switch to ${dark ? 'light' : 'dark'} theme`;
+        themeEntry.fields[0].text = themeEntry.title;
+    }
+
+    // What typo tolerance reads, built with the catalogue: every word the
+    // entries hold (`known`, to tell a word that is there from a misspelt
+    // one), and the words of titles, topics and names of FUZZY_MIN letters
+    // or more (`vocab`, with how many fields hold each, the commoner word
+    // winning a tie). Excerpts are in `known` and never in `vocab`: a
+    // correction is to a word someone would search for.
+    function indexWords(list) {
+        const all = new Set();
+        vocab = new Map();
+        for (const e of list) {
+            for (const f of e.fields) {
+                const words = f.text ? f.text.toLowerCase().match(/[a-z0-9]+/g) : null;
+                if (!words) continue;
+                for (const w of words) {
+                    all.add(w);
+                    if (!f.excerpt && f.weight !== WEIGHT.subtitle && w.length >= FUZZY_MIN) {
+                        vocab.set(w, (vocab.get(w) || 0) + 1);
+                    }
+                }
+            }
+        }
+        known = [...all];
     }
 
     // A season's entries (KR_SEASONS in shared-components.js): its photos
@@ -517,28 +656,206 @@
         return top;
     }
 
-    function search(query) {
-        const q = String(query || '').trim().toLowerCase().replace(/\s+/g, ' ');
-        const all = catalogue();
-        // No query: the pages, as a menu.
-        if (!q) return all.filter((e) => e.kind === 'Page').map((e) => ({ entry: e, score: 0 }));
+    function normalise(query) {
+        return String(query || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
 
-        // An entry the query misses gets a second try with its plurals
-        // made singular, a little below what the word as typed would score:
-        // "photos" finds Photography, "quotes" Quote Wall.
+    // An entry's best field for the query, then for its singular.
+    function bestOf(e, q) {
         const one = singular(q);
+        let top = best(e, q, 1);
+        if (one && (!top || top.score < MIN_SCORE)) {
+            const again = best(e, one, SINGULAR_FACTOR);
+            if (again && (!top || again.score > top.score)) top = again;
+        }
+        return top && top.score >= MIN_SCORE ? top : null;
+    }
+
+    // Every entry the query finds, best first, not cut to a length. An
+    // entry the query misses gets a second try with its plurals made
+    // singular, a little below what the word as typed would score:
+    // "photos" finds Photography, "quotes" Quote Wall. A query of several
+    // words that no one field holds whole finds, as a last resort, the
+    // entries whose fields hold each word between them (a title for one,
+    // the excerpt for the next), at the mean of the words less 10. With
+    // `partial` (a misspelt query's reading, never one typed as it is),
+    // and still nothing, the entries that hold some of the words, at the
+    // best word's score in proportion to the words held.
+    function rank(q, partial) {
+        const all = catalogue();
         const results = [];
         for (const e of all) {
-            let top = best(e, q, 1);
-            if (one && (!top || top.score < MIN_SCORE)) {
-                const again = best(e, one, SINGULAR_FACTOR);
-                if (again && (!top || again.score > top.score)) top = again;
+            const top = bestOf(e, q);
+            if (top) results.push({ entry: e, ...top });
+        }
+        if (!results.length && q.includes(' ')) {
+            const words = q.split(' ');
+            for (const e of all) {
+                const parts = words.map((w) => bestOf(e, w));
+                if (!parts.every(Boolean)) continue;
+                const mean = parts.reduce((sum, t) => sum + t.score, 0) / parts.length - 10;
+                const lead = parts.reduce((a, b) => (b.score > a.score ? b : a));
+                if (mean >= MIN_SCORE) results.push({ entry: e, ...lead, score: mean });
             }
-            if (top && top.score >= MIN_SCORE) results.push({ entry: e, ...top });
+        }
+        if (!results.length && partial && q.includes(' ')) {
+            const words = q.split(' ');
+            for (const e of all) {
+                const parts = words.map((w) => bestOf(e, w)).filter(Boolean);
+                if (!parts.length) continue;
+                const lead = parts.reduce((a, b) => (b.score > a.score ? b : a));
+                results.push({ entry: e, ...lead, score: lead.score * parts.length / words.length });
+            }
         }
         // Array sort is stable, so equal scores keep catalogue order:
         // pages, series, posts newest first, photo tags, places, authors.
-        return results.sort((a, b) => b.score - a.score).slice(0, MAX_RESULTS);
+        return results.sort((a, b) => b.score - a.score);
+    }
+
+    // The Damerau-Levenshtein distance (optimal string alignment) between
+    // two words: the fewest inserted, dropped or changed letters, or swaps
+    // of two neighbours, that make one the other. Gives up past `max` and
+    // returns max + 1, so a far word costs a few cells, not a table.
+    function editDistance(a, b, max) {
+        const n = a.length;
+        const m = b.length;
+        if (Math.abs(n - m) > max) return max + 1;
+        let before = null;
+        let prev = [];
+        for (let j = 0; j <= m; j++) prev.push(j);
+        let prevLow = 0;
+        for (let i = 1; i <= n; i++) {
+            const cur = [i];
+            let low = i;
+            for (let j = 1; j <= m; j++) {
+                let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+                if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                    v = Math.min(v, before[j - 2] + 1);
+                }
+                cur[j] = v;
+                if (v < low) low = v;
+            }
+            if (low > max && prevLow > max) return max + 1;
+            before = prev;
+            prev = cur;
+            prevLow = low;
+        }
+        return Math.min(prev[m], max + 1);
+    }
+
+    // Is this word one the palette has: inside a word it holds, as typed
+    // or as a singular?
+    function isKnown(w) {
+        const one = singular(w);
+        return known.some((k) => k.includes(w) || (one && k.includes(one)));
+    }
+
+    // The nearest word of the vocabulary to `w`, or null. `loose` is the
+    // reach of a suggestion (two changes from six letters); a correction
+    // made without asking reaches one (two from FUZZY_LONG letters).
+    function nearest(w, loose) {
+        const reach = w.length >= FUZZY_LONG || (loose && w.length > FUZZY_MIN) ? 2 : 1;
+        let pick = null;
+        for (const [word, count] of vocab) {
+            if (w.length - word.length > reach) continue;
+            let d = editDistance(w, word, reach);
+            // A word cut short ("algorthm" for algorithms) is near the
+            // start of the longer word: as near as a whole word is, but
+            // behind it on a tie.
+            let cut = 0;
+            if (d > reach && word.length > w.length && word[0] === w[0]) {
+                for (let k = -1; k <= 1; k++) {
+                    const dp = editDistance(w, word.slice(0, w.length + k), reach);
+                    if (dp < d) { d = dp; cut = 1; }
+                }
+            }
+            if (d > reach) continue;
+            if (!pick || d < pick.d || (d === pick.d && (cut < pick.cut || (cut === pick.cut && (count > pick.count ||
+                (count === pick.count && word.length < pick.word.length)))))) {
+                pick = { word, d, cut, count };
+            }
+        }
+        return pick && pick.word;
+    }
+
+    // The query with each long word the palette does not know read as its
+    // nearest vocabulary word, or null when nothing changed.
+    function correct(q, loose) {
+        let changed = false;
+        const words = q.split(' ').map((w) => {
+            if (w.length < FUZZY_MIN || isKnown(w)) return w;
+            const near = nearest(w, loose);
+            if (!near) return w;
+            changed = true;
+            return near;
+        });
+        return changed ? words.join(' ') : null;
+    }
+
+    // The results, best first. Those found as typed come first and are the
+    // same with or without typo tolerance; what a misspelt word's reading
+    // finds (flagged `fuzzy`, scored under FUZZY_FACTOR) only takes the
+    // rows left over. `corrected` on the array is the reading, when any
+    // such rows were added.
+    function search(query) {
+        const q = normalise(query);
+        syncTheme();
+        // No query: the pages, as a menu.
+        if (!q) return catalogue().filter((e) => e.kind === 'Page').map((e) => ({ entry: e, score: 0 }));
+
+        const out = rank(q).slice(0, MAX_RESULTS);
+        const fixed = out.length < MAX_RESULTS ? correct(q, false) : null;
+        if (fixed) {
+            const seen = new Set(out.map((r) => r.entry.id));
+            const more = rank(fixed, true).filter((r) => !seen.has(r.entry.id)).slice(0, MAX_RESULTS - out.length);
+            more.forEach((r) => { r.fuzzy = true; r.score *= FUZZY_FACTOR; });
+            if (more.length) {
+                out.push(...more);
+                out.corrected = fixed;
+            }
+        }
+        // Last: the posts whose text mentions the words, in the rows left.
+        if (textIndex && out.length < MAX_RESULTS) {
+            const seen = new Set(out.map((r) => r.entry.id));
+            out.push(...textRows(q).filter((r) => !seen.has(r.entry.id)).slice(0, MAX_RESULTS - out.length));
+        }
+        return out;
+    }
+
+    // The words of a query as a text hit reads them: letters and digits,
+    // each at least TEXT_MIN long, or none.
+    const TEXT_MIN = 3;
+    const TEXT_NOTE = 'Mentioned in the text';
+    const fold = (text) => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    function textWords(q) {
+        const words = fold(q).split(' ').filter(Boolean);
+        return words.length && words.every((w) => w.length >= TEXT_MIN) ? words : [];
+    }
+
+    // The posts whose title, tags, summary, series or text words hold every
+    // word of the query at the start of a word, as rows scored 0, under
+    // any a normal result can have, newest first (catalogue order). A row
+    // is the post's own, told apart by `text` and a second line that says
+    // where the words are.
+    function textRows(q) {
+        const words = textWords(q);
+        if (!words.length) return [];
+        const rows = [];
+        for (const e of catalogue()) {
+            const hay = e.slug && textIndex.get(e.slug);
+            if (hay && words.every((w) => hay.includes(' ' + w))) {
+                rows.push({ entry: { ...e, sub: TEXT_NOTE }, score: 0, text: true });
+            }
+        }
+        return rows;
+    }
+
+    // For a query that finds nothing: a looser reading than the one
+    // search() acts on, offered only when it finds something.
+    function suggest(query) {
+        const q = normalise(query);
+        const loose = q && correct(q, true);
+        return loose && rank(loose).length ? loose : null;
     }
 
     /* ------------------------------------------------------------------ *
@@ -591,7 +908,8 @@
         // The option's name is spelled out because the markup order puts
         // the kind first and has no pauses: read as is, it came out as
         // "Series Research, Live 3 parts". Title first, commas between.
-        const name = [e.title, e.kind.toLowerCase(), sub.text.replace(/ · /g, ', ')].filter(Boolean).join(', ');
+        const name = e.label || [e.title, e.kind.toLowerCase(), sub.text.replace(/ · /g, ', '),
+            r.fuzzy ? 'close match' : ''].filter(Boolean).join(', ');
         return `<a href="${esc(e.href)}" id="${e.id}" class="kr-palette-item" role="option" ` +
             `aria-selected="false" aria-label="${esc(name)}" tabindex="-1">` +
             `<span class="kr-palette-kind">${esc(e.kind)}</span>` +
@@ -600,16 +918,68 @@
             '</span></a>';
     }
 
+    // The two ways on for a query that finds nothing, as rows of the list:
+    // the nearest reading (rerun on the spot), and the blog's own search,
+    // which takes its words from ?q= (js/blog.js) and reads titles,
+    // summaries, topics, series names and the words of the posts' text.
+    function emptyRows(raw) {
+        const rows = [];
+        const meant = suggest(raw);
+        if (meant) {
+            rows.push({ entry: { id: 'kr-palette-opt-meant', kind: 'Try', title: `Did you mean ${meant}`,
+                label: `Did you mean ${meant}`, sub: 'Search for this instead', href: '#',
+                run: () => {
+                    input.value = meant;
+                    render(false);
+                    input.focus();
+                } }, score: 0 });
+        }
+        rows.push({ entry: { id: 'kr-palette-opt-blog', kind: 'Blog', title: `Search the blog for "${raw}"`,
+            label: `Search the blog for ${raw}`, sub: 'Titles, summaries, topics and the words in each post',
+            href: `${siteRootPrefix()}blog.html?q=${encodeURIComponent(raw)}` }, score: 0 });
+        return rows;
+    }
+
     // keepPlace: re-rendering because data arrived, not because the query
     // changed, so the reader's highlighted row stays highlighted.
     function render(keepPlace) {
         const was = keepPlace && items[active] ? items[active].entry.id : null;
+        const raw = input.value.trim().replace(/\s+/g, ' ');
         items = search(input.value);
+        // A query that fills few rows may be answered by the text: ask for it.
+        if (raw && items.length < MAX_RESULTS && textWords(raw).length) loadText();
+        // Nothing found, and the text is on its way: say so rather than
+        // announce "no matches" and then take it back.
+        if (!items.length && raw && textWords(raw).length && textLoading && !textIndex && !textFailed) {
+            list.innerHTML = '';
+            list.hidden = true;
+            note.hidden = true;
+            empty.hidden = false;
+            empty.textContent = 'Looking in the text of the posts...';
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            live.textContent = '';
+            return;
+        }
+        const none = !items.length;
+        const found = items.length;
+        const reading = items.corrected;
+        const near = reading ? items.filter((r) => r.fuzzy).length : 0;
+        const inText = items.filter((r) => r.text).length;
+        if (none) items = emptyRows(raw);
         list.innerHTML = items.map(optionHtml).join('');
         list.hidden = !items.length;
-        empty.hidden = Boolean(items.length);
+        empty.hidden = !none;
+        empty.textContent = none ? `No matches for "${raw}". Try a post title, page, series, author, photo tag, or place.` : '';
+        note.hidden = !near;
+        note.textContent = !near ? '' : near === found
+            ? `Showing results for "${reading}"` : `Also showing close matches for "${reading}"`;
         input.setAttribute('aria-expanded', String(items.length > 0));
-        live.textContent = items.length ? plural(items.length, 'result') : 'No results';
+        live.textContent = none ? `No results. ${plural(items.length, 'other option')}`
+            : near === found ? `${plural(found, 'result')}, close matches for ${reading}`
+                : near ? `${plural(found, 'result')}, ${near} of them close matches`
+                    : inText ? `${plural(found, 'result')}, ${inText} found in the text of posts`
+                        : plural(found, 'result');
         const again = was ? items.findIndex((r) => r.entry.id === was) : -1;
         setActive(again > -1 ? again : 0);
     }
@@ -646,8 +1016,9 @@
             '<input type="text" class="kr-palette-input" placeholder="Search posts, pages, photos…" ' +
             'aria-label="Search the site" role="combobox" aria-expanded="false" aria-controls="kr-palette-list" ' +
             'aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">' +
+            '<p class="kr-palette-note" hidden></p>' +
+            '<p class="kr-palette-empty" hidden></p>' +
             '<div class="kr-palette-list" id="kr-palette-list" role="listbox" aria-label="Results"></div>' +
-            '<p class="kr-palette-empty" hidden>No matches. Try a post title, page, series, author, photo tag, or place.</p>' +
             '<div class="kr-palette-live sr-only" aria-live="polite"></div>' +
             '<div class="kr-palette-foot">' +
             '<span class="kr-palette-key" aria-hidden="true">&uarr;&darr; navigate</span>' +
@@ -659,6 +1030,7 @@
         input = overlay.querySelector('.kr-palette-input');
         list = overlay.querySelector('.kr-palette-list');
         empty = overlay.querySelector('.kr-palette-empty');
+        note = overlay.querySelector('.kr-palette-note');
         live = overlay.querySelector('.kr-palette-live');
 
         overlay.addEventListener('mousedown', (e) => {
@@ -679,10 +1051,22 @@
                 setActive(active + (e.shiftKey ? -1 : 1));
             } else if (e.key === 'Enter') {
                 e.preventDefault();
-                if (items[active]) window.location.href = items[active].entry.href;
+                const row = items[active] && items[active].entry;
+                if (row && row.run) row.run();
+                else if (row) window.location.href = row.href;
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 close();
+            }
+        });
+        // A row with something to run (the theme switch, a suggestion) is
+        // run, not followed; every other row is a plain link.
+        list.addEventListener('click', (e) => {
+            const el = e.target.closest('.kr-palette-item');
+            const row = el && items.find((r) => r.entry.id === el.id);
+            if (row && row.entry.run) {
+                e.preventDefault();
+                row.entry.run();
             }
         });
         list.addEventListener('mousemove', (e) => {
@@ -749,6 +1133,37 @@
                 if (isOpen()) render(true);
             });
         return authorsLoading;
+    }
+
+    // The words of the posts' text (data/search-words.json), folded the way
+    // a query is and padded with a space each end, so a word start is a
+    // plain substring test: each post's title, tags, summary and series
+    // names go in beside its words, since a query may split its words
+    // between them. Fetched once, when a query might need them (see TEXT);
+    // through krFetchJson, so the blog's search box shares the request. A
+    // file that fails leaves the palette as it was.
+    function loadText() {
+        if (textLoading) return textLoading;
+        // After the posts, whose slugs key the words.
+        textLoading = loadIndex().then(() => krFetchJson('data/search-words.json'))
+            .then((data) => {
+                const words = data && typeof data === 'object' ? data : {};
+                const index = new Map();
+                for (const p of posts || []) {
+                    const slug = slugOf(p.url);
+                    if (!slug || typeof words[slug] !== 'string') continue;
+                    const own = [p.title, p.excerpt, p.category, ...(p.tags || []),
+                        ...[].concat(p.series || []).map((s) => s && s.name)];
+                    index.set(slug, ' ' + fold(own.join(' ')) + ' ' + fold(words[slug]) + ' ');
+                }
+                textIndex = index;
+                if (isOpen()) render(true);
+            })
+            .catch(() => {
+                textFailed = true;
+                if (isOpen()) render(true);
+            });
+        return textLoading;
     }
 
     const isOpen = () => Boolean(overlay) && overlay.classList.contains('is-open');
@@ -883,12 +1298,16 @@
         isOpen,
         ready: loadIndex,
         authorsReady: loadAuthors,
+        textReady: loadText,
         search: (query) => search(query).map((r) => ({
             kind: r.entry.kind,
             title: r.entry.title,
             sub: r.entry.sub,
             href: r.entry.href,
-            score: Math.round(r.score)
-        }))
+            score: Math.round(r.score),
+            fuzzy: Boolean(r.fuzzy),
+            text: Boolean(r.text)
+        })),
+        suggest
     };
 })();

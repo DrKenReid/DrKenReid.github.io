@@ -31,6 +31,11 @@ the stylesheet pruner cannot always see them (below).
 `KR_UPPER_CASE` (`KR_PAGES`, `KR_ROUTES`, `KR_RELEASE`). Two verbs carry
 meaning:
 
+- A global that moves to a lazy file (ARCHITECTURE.md, "What loads later")
+  keeps a stub of the same name in `js/shared-components.js` that calls
+  `krLazyCall`, so a call made before the file arrives is queued; and the
+  file's `KR_LAZY` stamp is bumped whenever its content changes, since the
+  address, not the file name, is what the browser's cache is keyed on.
 - `render*` draws markup into a host the page names (`renderHeader`,
   `renderTopicPosts`, `renderPostEnd`).
 - `init*` wires behaviour onto markup that already exists
@@ -134,10 +139,15 @@ the tracked HTML and JS. Never edit `style.min.css`; `minify_css.py
 
 ## JavaScript
 
-- **No build, no modules.** Every script is a classic `<script>` sharing
-  globals, served as written. There is no transpiler, so nothing may use
-  syntax the browser would have to have compiled for it, and there are no
-  `import` statements.
+- **No build, no modules, no libraries.** Every script is a classic
+  `<script>` sharing globals, served as written. There is no transpiler, so
+  nothing may use syntax the browser would have to have compiled for it,
+  and there are no `import` statements. There is no jQuery or plugin
+  library either (the smoke suite fails a page that asks for one): the
+  lightbox is `window.krLightbox`, a native `<dialog>`, and Leaflet is the
+  one vendored library. (The baked header's one `type="module"` script is
+  a line of inline code that sets the menu's layout, chosen so the parser
+  does not wait on the stylesheet.)
 - **Match the file.** The shared runtime (`js/shared-components.js`,
   `js/site.js`, `js/theme.js`, `js/kr-viz.js`, `js/live-covers.js`) is
   written in ES5 syntax: `var`, `function`, no arrow functions. Every page
@@ -208,8 +218,37 @@ page gains a component by writing HTML.
 | `data-kr-root` | `<html>` | the path back to the site root, for a page served at URLs it does not live at (`404.html`) |
 | `data-kr-toolbar`, `data-kr-sliders`, `data-kr-stats` | children of `.kr-viz` | where the demo engine builds its controls ([VIZ-ENGINE.md](VIZ-ENGINE.md)) |
 | `data-series` | `#series-page` | which series a landing page lists |
+| `data-kr-copy="<text>"` | a `<button>` | a click copies the text; the label reads "Copied" for two seconds and the status region says so (`initCopyButtons`, `krAnnounce`). Give it an `aria-label` that names what is copied |
+| `data-theme="dark"` or `"light"` | `<html>` | the theme, set before first paint by the head's boot script and kept by `js/theme.js`; every token that differs by theme flips on it |
+| `data-prose="s"` or `"l"` | `<html>` | the reader's text size (absent is the default): set by the boot script from `kr-prose` and by the "Aa" control in `js/reader.js`; `style.css` §10 turns it into `--kr-prose-scale` |
+| `data-season` | `<html>` | the season in force, set by the boot script when it remembers today's season, else by `js/shared-components.js` |
+| `data-store` | an item in `privacy.html`'s list | the first storage key the item describes, so the page can show what it holds on this device |
 | `data-live-play="view"` | a host, or any element around hosts | its sketches play while on screen instead of on hover, on any device, with one still frame under reduced motion (`js/live-covers.js`); the page calls `krLoadLiveCovers()` itself |
 | `data-lit`, `data-colo` | an element holding a placeholder (`&mdash;` on the colophon) or a fallback figure (`literature.html`) | replaced with a figure from data (`js/literature.js`, `colophon.html`); the smoke sweep fails if an em dash placeholder is left in any `[data-colo]`, `[data-lit]` or `[data-count]` |
+
+## Browser storage
+
+Everything kept in the reader's browser lives under a key that starts
+`kr-`, and every access is in `try/catch` (a browser may refuse storage
+altogether). Nothing is sent anywhere. `privacy.html` lists each key,
+and its "Reset everything on this device" button removes every `kr-` key
+from both areas, so a new key is added to that list in the same change.
+
+| Key | Area | Holds | Owner |
+|---|---|---|---|
+| `kr-theme` | local | `dark` or `light`; absent means follow the system | `js/theme.js`, the head boot script |
+| `kr-nerd` | local | `on` or `off` | `js/nerd-mode.js` |
+| `kr-read` | local | read marks, slug to date | `krWatchPostRead` in `js/shared-components.js` |
+| `kr-pos` | local | how far down each unfinished post the reader got (the 30 newest) | `js/reader.js` |
+| `kr-last-visit` | local | when the last session began, for "New" badges | `js/reader.js` |
+| `kr-prose` | local | `s` or `l`, the text size | `js/reader.js`, the boot script |
+| `kr-season`, `kr-season-day`, `kr-season-sound` | local | decorations off; the season remembered for today (read by the boot script); sounds on | `js/shared-components.js`, `js/season.js` |
+| `kr-invite-followed`, `kr-invite-closed` | local | the day the newsletter invitation was followed or closed | `js/shared-components.js` |
+| `kr-show-swiped` | local | the slideshow's swipe hint has been shown | `js/slideshow.js` |
+| `kr-visit-ref`, `kr-new-off` | session | the visit time this session compares posts against; the new-posts line dismissed | `js/reader.js` |
+| `kr-share-dismissed` | session | the phone share sheet dismissed | `js/shared-components.js` |
+| `kr-gallery-seed` | session | the gallery's shuffle for this visit | `js/gallery.js` |
+| `kr-season-preview`, `kr-birthday-preview`, and a season's own toys (`kr-season-beaks`, `kr-season-holi-day`, `kr-season-holi-thrown`, `kr-n7-choice`, `kr-season-shower`) | session | a preview being looked at; where a seasonal toy had got to | `js/shared-components.js`, `js/seasons/*.js` |
 
 ## File headers
 

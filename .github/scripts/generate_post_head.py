@@ -36,8 +36,8 @@ WHAT --fix WRITES, AND --check REQUIRES
       load and idle; it is idempotent, so a stray old snippet cannot
       count a visit twice.
   ?v= on the stylesheet and every first-party script, head and body
-      ASSET_QUERY where a tag has no query at all (jQuery, js/vendor/
-      and analytics.js excepted). The service worker before kr-v11 holds
+      ASSET_QUERY where a tag has no query at all (js/vendor/ and
+      analytics.js excepted). The service worker before kr-v11 holds
       the unversioned URLs stale, and a new post's first view under it
       would run last deploy's shared-components.js (sw.js).
   og:image and twitter:image = https://www.kenreid.co.uk/img/og/<slug>.jpg
@@ -161,19 +161,61 @@ OG_LOCALE = 'en_GB'
 # generate_og_images.py draws every card at this size (its W, H).
 OG_CARD_SIZE = (1200, 630)
 
-# The first thing in every head: the reader's theme, and the season
-# shared-components.js remembered for today ('kr-season-day': key, the two
-# stylesheet urls, the date), so its colours are in the first frame rather
-# than arriving with the scripts at the end of the body.
+# The first thing in every head: the reader's theme and text size, and the
+# season shared-components.js remembered for today ('kr-season-day': key,
+# the two stylesheet urls, the date), so all three are in the first frame
+# rather than arriving with the scripts at the end of the body.
+#   theme  localStorage 'kr-theme' wins; with none, the system's
+#          prefers-color-scheme (light if it says light, else dark).
+#          js/theme.js applies the same rule and, while no choice is
+#          stored, follows a live change of the system setting.
+#   prose  localStorage 'kr-prose' ('s' or 'l', the reader's text size,
+#          written by js/reader.js) becomes data-prose, so a post is laid
+#          out at that size from the first frame instead of resizing when
+#          reader.js loads.
 THEME_BOOT = (
-    "<script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem('kr-theme');}"
-    "catch(e){}if(!t)t='dark';d.setAttribute('data-theme',t);try{var c=(localStorage.getItem("
+    "<script>(function(){var d=document.documentElement,t,p;try{t=localStorage.getItem('kr-theme');"
+    "p=localStorage.getItem('kr-prose');}catch(e){}if(!t)t=window.matchMedia&&matchMedia("
+    "'(prefers-color-scheme: light)').matches?'light':'dark';d.setAttribute('data-theme',t);"
+    "if(p==='s'||p==='l')d.setAttribute('data-prose',p);try{var c=(localStorage.getItem("
     "'kr-season-day')||'').split('|'),n=new Date();if(c[0]&&c[3]===n.getFullYear()+'-'+(n.getMonth()+1)"
     "+'-'+n.getDate()&&!sessionStorage.getItem('kr-season-preview')&&localStorage.getItem('kr-season')"
     "!=='off'){d.setAttribute('data-season',c[0]);[1,2].forEach(function(i){var l=document.createElement("
     "'link');l.rel='stylesheet';l.id=i<2?'kr-season-shared-css':'kr-season-css';l.href=c[i];"
     "l.setAttribute('blocking','render');document.head.appendChild(l);});}}catch(e){}})();</script>"
 )
+
+# Preloads written just after the stylesheet link. The stylesheet takes
+# about a second and a half on a phone, and the web fonts are only found
+# once it has been parsed, so the faces above the fold (the Lora variable
+# file, the Poppins weight of the wordmark and kickers, and the one of the
+# breadcrumb and body copy) are asked for at once. The href must resolve to
+# the url css/local-fonts.css gives the same face, or the file is fetched
+# twice. At most three: a fourth competes with the hero for bandwidth.
+FONT_PRELOADS = ('lora-var', 'poppins-600', 'poppins-400')
+# data/posts.json, which every page's shared header asks for as soon as
+# shared-components.js runs. The same url and mode as krFetchJson's fetch()
+# (same origin, no credentials), so the preload is used, not repeated.
+DATA_PRELOAD = 'data/posts.json'
+# Pages whose first screen is led by a picture and set in Poppins (a card
+# listing, a gallery, a policy text) skip the Lora file: measured on a phone
+# profile it delayed the largest picture by about 150 ms on blog.html and
+# its first use there is a card title, below the picture.
+PAGE_FONT_PRELOADS = {name: ('poppins-600', 'poppins-400')
+                      for name in ('blog.html', 'gallery.html', 'privacy.html')}
+# Top-level pages that take no preloads: the 404 page is served from any
+# path, offline.html comes from the service worker's cache, and the
+# slideshow is a full-screen picture with no posts.json request.
+PAGES_WITHOUT_PRELOADS = {'404.html', 'offline.html', 'slideshow.html'}
+# A verification file, not a page of the site: no boot script either.
+PAGES_WITHOUT_HEAD = {'google1473b6928dc28ce6.html'}
+
+# A post's opener photograph also has a phone-size file (apply_post_opener.py
+# makes it, style.css §06 paints it at these widths). The hero preload is
+# gated by the same query, so a phone preloads only the small file and
+# everything else only the large one.
+HERO_SMALL_MEDIA = '(max-width: 575.98px) and (orientation: portrait)'
+HERO_LARGE_MEDIA = '(min-width: 576px), (orientation: landscape)'
 
 ICON_LINE = '<link rel="icon" href="../img/core-img/favicon.png">'
 APPLE_LINE = '<link rel="apple-touch-icon" href="../img/core-img/apple-touch-icon.png">'
@@ -200,11 +242,11 @@ FEED_LINE = ('<link rel="alternate" type="application/rss+xml" title="Ken Reid\'
 # is accepted, so a single file can still be bumped on its own.
 ASSET_QUERY = '?v=20260923a'
 ASSET_QUERY_RE = r'(?:\?v=[\w.-]+)?'
-# Left without the query: jQuery and js/vendor/ are vendored releases that
-# never change under one name (an upgrade is a new file), and
+# Left without the query: js/vendor/ holds vendored releases that never
+# change under one name (an upgrade is a new file), and
 # js/analytics.js came after the handover, so the old worker never cached
 # it (its tag is ANALYTICS_LINE, written as is).
-UNVERSIONED_ASSETS = {'js/jquery.min.js', 'js/analytics.js'}
+UNVERSIONED_ASSETS = {'js/analytics.js'}
 
 THUMB_RE = re.compile(r'^img/photography/thumb/(\d+)\.webp$')
 
@@ -252,6 +294,26 @@ def preload_image(post):
     if image.startswith('http'):
         return image
     return f'../{image}'
+
+
+def preload_lines(prefix, faces=FONT_PRELOADS, data=True):
+    """The font and data preloads, as lines without indent, for a page whose
+    root-relative urls start with `prefix` ('../' in a post, '/' on a page
+    in the root); `faces` are the font files, by stem."""
+    lines = [f'<link rel="preload" as="font" type="font/woff2" '
+             f'href="{prefix}fonts/vendor/{name}.woff2" crossorigin>' for name in faces]
+    if data:
+        lines.append(f'<link rel="preload" as="fetch" href="{prefix}{DATA_PRELOAD}" crossorigin>')
+    return lines
+
+
+def hero_preload_lines(large, small=None):
+    """The hero preload as lines without indent: one for `large`, or two
+    gated by HERO_*_MEDIA when the opener has a phone-size file `small`."""
+    if not small:
+        return [f'<link rel="preload" as="image" href="{large}" fetchpriority="high">']
+    return [f'<link rel="preload" as="image" href="{small}" media="{HERO_SMALL_MEDIA}" fetchpriority="high">',
+            f'<link rel="preload" as="image" href="{large}" media="{HERO_LARGE_MEDIA}" fetchpriority="high">']
 
 
 # --------------------------------------------------------------------------
@@ -433,8 +495,9 @@ def render_head(post):
         f'  {APPLE_LINE}',
         f'  {THEME_COLOR_LINE}',
         f'  {MANIFEST_LINE}',
-        f'  <link rel="preload" as="image" href="{preload_image(post)}" fetchpriority="high">',
+        *(f'  {line}' for line in hero_preload_lines(preload_image(post))),
         f'  <link rel="stylesheet" href="../style.min.css{ASSET_QUERY}">',
+        *(f'  {line}' for line in preload_lines('../')),
         f'  <link rel="canonical" href="{url}">',
         f'  {FEED_LINE}',
         ld_block(blogposting(post)),
@@ -536,6 +599,12 @@ def opener_hero(content):
     return match.group(1).strip().strip('\'"') if match else None
 
 
+def opener_hero_small(content):
+    """Site-absolute URL of the opener's phone-size photograph, or None."""
+    match = re.search(r'--kr-opener-img-s:\s*url\(([^)]+)\)', content)
+    return match.group(1).strip().strip('\'"') if match else None
+
+
 def resolve_from_blog(href):
     """Site-absolute form of an href written in a page under blog/."""
     if href.startswith(('http://', 'https://', '/')):
@@ -559,9 +628,14 @@ class Page:
     addressable on its own. Rules edit `head` or `text` and say whether
     they changed anything."""
 
-    def __init__(self, text, post):
+    def __init__(self, text, post, prefix='../', preloads=True, faces=FONT_PRELOADS):
         self.text = text
         self.post = post
+        # What a root-relative url starts with here, and whether the page
+        # takes the font and data preloads (see PAGES_WITHOUT_PRELOADS).
+        self.prefix = prefix
+        self.preloads = preloads
+        self.faces = faces
 
     @property
     def head(self):
@@ -605,6 +679,13 @@ def remove_line(head, line_re):
         return head
     end = match.end() + 1 if head[match.end():match.end() + 1] == '\n' else match.end()
     return head[:match.start()] + head[end:]
+
+
+def remove_all(head, line_re):
+    """`head` without any line `line_re` matches, newlines included."""
+    while line_re.search(head):
+        head = remove_line(head, line_re)
+    return head
 
 
 def rule_lang(page):
@@ -726,21 +807,85 @@ PRELOAD_RE = _line_re(r'<link rel="preload" as="image"[^>]*>')
 
 def rule_preload(page):
     """The hero preload names the opener's photograph and asks for it at
-    high priority. A post without an opener keeps whatever it preloads."""
+    high priority; when the opener has a phone-size file it is a gated
+    pair (hero_preload_lines). A post without an opener keeps whatever it
+    preloads."""
     head = page.head
-    match = PRELOAD_RE.search(head)
-    href = None
-    if match:
-        found = re.search(r'\shref="([^"]*)"', match.group(0))
-        href = found.group(1) if found else None
     hero = opener_hero(page.text)
-    if hero and (href is None or resolve_from_blog(href) != hero):
-        href = href_from_blog(hero)
-    if href is None:
+    matches = list(PRELOAD_RE.finditer(head))
+    if not hero:
         return False
-    line = f'<link rel="preload" as="image" href="{href}" fetchpriority="high">'
-    new = upsert_line(head, PRELOAD_RE, line, [_line_re(r'<link rel="manifest"[^>]*>'),
-                                               _line_re(r'<link rel="icon"[^>]*>')])
+    small = opener_hero_small(page.text)
+
+    def href_for(url):
+        # A preload already naming the file keeps its spelling (a post may
+        # write img/x.webp where ../blog/img/x.webp would do).
+        for match in matches:
+            found = re.search(r'\shref="([^"]*)"', match.group(0))
+            if found and resolve_from_blog(found.group(1)) == url:
+                return found.group(1)
+        return href_from_blog(url)
+
+    lines = hero_preload_lines(href_for(hero), href_for(small) if small else None)
+    if matches:
+        indent = matches[0].group(1)
+        block = '\n'.join(indent + line for line in lines)
+        # Rewrite the first line; drop any further hero preloads (a pair
+        # from an earlier pass), keeping a preload of some other image.
+        new = head
+        for extra in reversed(matches[1:]):
+            if 'fetchpriority="high"' in extra.group(0):
+                end = extra.end() + 1 if new[extra.end():extra.end() + 1] == '\n' else extra.end()
+                new = new[:extra.start()] + new[end:]
+        first = PRELOAD_RE.search(new)
+        new = new[:first.start()] + block + new[first.end():]
+    else:
+        anchor = None
+        for rx in (_line_re(r'<link rel="manifest"[^>]*>'), _line_re(r'<link rel="icon"[^>]*>')):
+            anchor = rx.search(head)
+            if anchor:
+                break
+        if not anchor:
+            return False
+        block = '\n'.join(anchor.group(1) + line for line in lines)
+        new = head[:anchor.end()] + '\n' + block + head[anchor.end():]
+    page.head = new
+    return new != head
+
+
+BOOT_RE = _line_re(r"<script>\(function\(\)\{[^\n]*getItem\('kr-theme'\)[^\n]*</script>")
+FONT_PRELOAD_RE = _line_re(r'<link rel="preload" as="font"[^>]*>')
+DATA_PRELOAD_RE = _line_re(r'<link rel="preload" as="fetch"[^>]*>')
+STYLESHEET_RE = _line_re(r'<link rel="stylesheet" href="[^"]*style\.min\.css[^"]*">')
+
+
+def rule_theme_boot(page):
+    """THEME_BOOT, word for word, straight after the charset: one text in
+    every page, so the theme, the text size and the season cannot drift
+    apart between pages."""
+    head = page.head
+    new = upsert_line(head, BOOT_RE, THEME_BOOT, [_line_re(r'<meta charset="[^"]*">')])
+    page.head = new
+    return new != head
+
+
+def rule_head_preloads(page):
+    """The font and data preloads (preload_lines), together, directly
+    after the stylesheet link; any other copy of them is removed. After
+    it, so the stylesheet that blocks the first paint is asked for first
+    and the files that only improve the second are queued behind it."""
+    if not page.preloads:
+        return False
+    head = page.head
+    sheet = STYLESHEET_RE.search(head)
+    if not sheet:
+        return False
+    new = head
+    for rx in (FONT_PRELOAD_RE, DATA_PRELOAD_RE):
+        new = remove_all(new, rx)
+    sheet = STYLESHEET_RE.search(new)
+    block = ''.join(sheet.group(1) + line + '\n' for line in preload_lines(page.prefix, page.faces))
+    new = new[:sheet.end() + 1] + block + new[sheet.end() + 1:]
     page.head = new
     return new != head
 
@@ -833,6 +978,8 @@ POST_RULES = [
     ('asset-query', rule_asset_query),
     ('open-graph', rule_open_graph),
     ('preload', rule_preload),
+    ('theme-boot', rule_theme_boot),
+    ('font+data-preload', rule_head_preloads),
     ('keywords/icons/manifest', rule_missing_links),
     ('jsonld-BlogPosting', rule_blogposting),
     ('jsonld-BreadcrumbList', rule_breadcrumb),
@@ -894,7 +1041,9 @@ REQUIRED_PRESENT = [
     ('apple-touch-icon', r'<link rel="apple-touch-icon"'),
     ('theme-color', r'<meta name="theme-color" content='),
     ('manifest', r'<link rel="manifest"'),
-    ('hero-preload', r'<link rel="preload" as="image" href="[^"]+" fetchpriority="high">'),
+    ('hero-preload', r'<link rel="preload" as="image" href="[^"]+"(?: media="[^"]*")? fetchpriority="high">'),
+    ('font-preload', r'<link rel="preload" as="font" type="font/woff2" href="[^"]*lora-var\.woff2" crossorigin>'),
+    ('data-preload', r'<link rel="preload" as="fetch" href="[^"]*data/posts\.json" crossorigin>'),
     ('stylesheet', r'<link rel="stylesheet" href="\.\./style\.min\.css' + ASSET_QUERY_RE + '">'),
     ('canonical', r'<link rel="canonical" href='),
     ('jsonld-BlogPosting', r'"@type":\s*"BlogPosting"'),
@@ -1028,8 +1177,39 @@ def examine(path, post):
     return (new if changed else None), newline, changed, findings
 
 
+# The rules a page in the site's root shares with the posts: the boot script
+# and the font and data preloads. The rest of a page's head is its own.
+PAGE_RULES = [
+    ('theme-boot', rule_theme_boot),
+    ('font+data-preload', rule_head_preloads),
+]
+
+
+def pages():
+    """Tracked top-level pages whose head takes PAGE_RULES."""
+    return [p for p in sitelib.tracked('*.html')
+            if p.parent == ROOT and p.name not in PAGES_WITHOUT_HEAD]
+
+
+def examine_page(path):
+    """(new text or None, newline, rule names --fix would apply) for one
+    top-level page."""
+    raw, newline = read_preserving_newlines(path)
+    text = raw.replace('\r\n', '\n')
+    if not HEAD_RE.search(text):
+        return None, newline, []
+    page = Page(text, None, prefix='/', preloads=path.name not in PAGES_WITHOUT_PRELOADS,
+                faces=PAGE_FONT_PRELOADS.get(path.name, FONT_PRELOADS))
+    changed = [name for name, rule in PAGE_RULES if rule(page)]
+    return (page.text if changed else None), newline, changed
+
+
 def run_check(posts):
     problems = []
+    for path in pages():
+        _new, _nl, changed = examine_page(path)
+        if changed:
+            problems.append((path.relative_to(ROOT).as_posix(), changed, []))
     for path, post in corpus(posts):
         if path is None:
             problems.append((post['url'], [], [('file', 'missing')]))
@@ -1053,13 +1233,20 @@ def run_check(posts):
         if any(changed for _rel, changed, _f in problems):
             print('run: python .github/scripts/generate_post_head.py --fix')
         return 1
-    print(f'post template is canonical in all {len(posts)} posts.')
+    print(f'post template is canonical in all {len(posts)} posts and the shared head of every page.')
     return 0
 
 
 def run_fix(posts):
     fixed = 0
     unfixable = 0
+    for path in pages():
+        new, newline, changed = examine_page(path)
+        if new is not None:
+            with open(path, 'w', encoding='utf-8', newline='') as fh:
+                fh.write(to_newline(new, newline))
+            fixed += 1
+            print(f'{path.relative_to(ROOT).as_posix()}: {", ".join(changed)}')
     for path, post in corpus(posts):
         if path is None:
             continue

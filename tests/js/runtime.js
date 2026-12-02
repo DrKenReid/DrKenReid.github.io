@@ -10,8 +10,11 @@
  * element methods the stubs provide. One copy, so a global the script
  * starts to need at load (URLSearchParams did) is added for every suite.
  *
- * `scripts` names more files under js/ to run after it in the same
- * context, as a page loads them (palette.js for its search). The
+ * The lazy parts (LAZY, below) run after it in the same context, as they
+ * do on a page once the core has fetched them, so the globals they define
+ * are there to test; `lazy: false` leaves the core on its own, with its
+ * stubs (tests/js/lazy.test.js). `scripts` names more files under js/ to
+ * run after them, as a page loads them (palette.js for its search). The
  * document reports itself still loading, so a script that waits for
  * DOMContentLoaded to build its DOM waits for ever and builds none.
  *
@@ -27,7 +30,12 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-function loadRuntime(pathname = '/index.html', scripts = []) {
+// The files the core loads when they are wanted (krLoadLazy). They define
+// plain globals and start themselves only on a page that has what they
+// draw, so in this document, which has none, they only define.
+const LAZY = ['post-end.js', 'photo-strip.js', 'post-extras.js', 'home-widgets.js'];
+
+function loadRuntime(pathname = '/index.html', scripts = [], { lazy = true } = {}) {
     const noop = () => {};
     const element = {
         classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
@@ -65,11 +73,11 @@ function loadRuntime(pathname = '/index.html', scripts = []) {
         sessionStorage: store({ 'kr-season-preview': 'none' }), localStorage: store({}),
     });
     window.document = document;
-    for (const name of ['shared-components.js', ...scripts]) {
+    for (const name of ['shared-components.js', ...(lazy ? LAZY : []), ...scripts]) {
         const source = fs.readFileSync(path.join(ROOT, 'js', name), 'utf8');
         vm.runInContext(source, context, { filename: name });
     }
     return context;
 }
 
-module.exports = { ROOT, loadRuntime };
+module.exports = { ROOT, LAZY, loadRuntime };

@@ -16,7 +16,7 @@
  *   with no author takes its slot away.
  *
  * Loaded by
- *   renderPostEnd in js/shared-components.js, and only on a post with a
+ *   renderPostEnd in js/post-end.js, and only on a post with a
  *   `shelf`: it makes the slot (.kr-post-end__slot.kr-post-shelf, hidden,
  *   between the sign-off and Up next) and appends this script. A post
  *   without the field loads neither this file nor the two data files.

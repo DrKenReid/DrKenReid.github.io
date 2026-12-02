@@ -3,7 +3,9 @@
  *
  * Responsibilities:
  *   - Read stored preference from localStorage on DOMContentLoaded
- *   - Default to dark mode when there is no stored preference
+ *   - With no stored preference, follow the system: light when the system
+ *     says prefers-color-scheme: light, dark otherwise, and keep following
+ *     a live change of that setting until the reader picks a theme
  *   - Apply data-theme="dark"|"light" to <html>
  *   - Keep the #theme-toggle button's label on the action it performs
  *   - Persist choice across page loads
@@ -23,7 +25,10 @@
  * back to the older slow cross-fade driven by the .theme-switching class.
  *
  * Flash-of-wrong-theme (FODT) prevention is handled by a tiny inline
- * script injected into every page's <head> (see the kr-theme check).
+ * script injected into every page's <head> (THEME_BOOT in
+ * generate_post_head.py), which makes the same choice: the stored value,
+ * else the system's. The toggle stores the reader's choice, and from then
+ * on the system setting is ignored.
  *
  * A switch reaches the site's other open tabs through the 'storage'
  * event, and a page restored from the back/forward cache (where the head
@@ -33,10 +38,20 @@
  */
 (function () {
   var STORAGE_KEY = 'kr-theme';
-  var DEFAULT_THEME = 'dark';
+  var LIGHT_QUERY = '(prefers-color-scheme: light)';
 
   function stored() {
     try { return localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
+  }
+
+  // The system's theme: light when it asks for light, else dark.
+  function systemTheme() {
+    return window.matchMedia && window.matchMedia(LIGHT_QUERY).matches ? 'light' : 'dark';
+  }
+
+  // The reader's choice, else the system's.
+  function chosen() {
+    return stored() || systemTheme();
   }
 
   function save(t) {
@@ -64,10 +79,20 @@
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  // The stored choice, applied only if the page is not already showing it.
+  // The reader's choice (else the system's), applied only if the page is not
+  // already showing it.
   function follow() {
-    var t = stored() || DEFAULT_THEME;
+    var t = chosen();
     if (document.documentElement.getAttribute('data-theme') !== t) apply(t);
+  }
+
+  // The system setting changed (the phone's evening mode, a laptop's
+  // schedule). It only matters while the reader has not chosen.
+  if (window.matchMedia) {
+    var query = window.matchMedia(LIGHT_QUERY);
+    var onSystemChange = function () { if (!stored()) follow(); };
+    if (query.addEventListener) query.addEventListener('change', onSystemChange);
+    else if (query.addListener) query.addListener(onSystemChange);
   }
 
   // Another tab switched (or cleared the key, which is the default again).
@@ -87,7 +112,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    apply(stored() || DEFAULT_THEME);
+    apply(chosen());
 
     // Delegated, so it works although the button is injected after this runs.
     var switchTimer = null;

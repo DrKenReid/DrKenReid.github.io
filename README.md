@@ -24,9 +24,10 @@ on every push.
 ## How it is built
 
 - **Plain HTML, CSS and JavaScript.** No framework, no bundler, no build
-  step on the server. Each page is an HTML file; the header, footer, post
-  cards and everything around a blog post are drawn by
-  `js/shared-components.js`.
+  step on the server. Each page is an HTML file, with its header, skip link
+  and footer written into it by a generator that runs the same builders
+  `js/shared-components.js` uses; that script also draws the post cards
+  and everything around a blog post.
 - **One stylesheet.** `style.css` is the source; `style.min.css`, the file
   pages load, is built from it and from the vendor sheets it imports, with
   every rule no page can use pruned away. The one exception is the
@@ -36,10 +37,9 @@ on every push.
   on.
 - **Bootstrap 4's CSS** for the grid and utilities, and none of its
   JavaScript.
-- **jQuery 2.2.4, for two plugins only**: Owl Carousel (the homepage hero
-  and the photo strip) and Magnific Popup (the lightbox), both in
-  `js/alime.bundle.js`. The site's own scripts touch jQuery only to
-  drive those two plugins.
+- **No jQuery.** The lightbox is a native `<dialog>` (`js/lightbox.js`)
+  and the photo strip a scroll-snap row (`renderPhotoStrip` in
+  `js/shared-components.js`).
 - **Leaflet** for the photo map, vendored in `js/vendor/leaflet/`.
 - **Self-hosted fonts**: Lora and Poppins, and icon fonts subset to the
   glyphs the site uses.

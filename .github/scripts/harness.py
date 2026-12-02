@@ -234,10 +234,10 @@ def set_theme(context, theme):
 
     Seeds localStorage['kr-theme'], the key js/theme.js and the inline boot
     script in every page head read, before any page script runs, so the
-    first paint is already in that theme. The site ignores
-    prefers-color-scheme (dark is its default), so color_scheme on the
-    context is not a substitute. Init scripts accumulate on a context, so
-    use one context per theme rather than switching one back and forth.
+    first paint is already in that theme. A stored choice beats the
+    system's prefers-color-scheme, so color_scheme on the context is not
+    a substitute. Init scripts accumulate on a context, so use one context
+    per theme rather than switching one back and forth.
     It also turns any season off (set_season).
     """
     if theme not in THEMES:
@@ -282,13 +282,16 @@ def block_third_parties(context, base):
 
 
 def site_context(browser, base, theme="dark", size=(1280, 900), **kw):
-    """A browser context for measuring the site: `theme` set (None leaves
-    the site's default), third parties aborted, the service worker
-    blocked. `size` is (width, height); None leaves the viewport to `kw`
+    """A browser context for measuring the site: `theme` set (None stores no
+    choice, so the site follows the system, which this context states as
+    dark unless `color_scheme` says otherwise: Chromium's own default is
+    light), third parties aborted, the service worker blocked. `size` is (width, height); None leaves the viewport to `kw`
     (a device profile with viewport, is_mobile and has_touch together) or
     to Playwright's default. Other keywords go to browser.new_context."""
     if size is not None:
         kw.setdefault("viewport", {"width": size[0], "height": size[1]})
+    if not theme:
+        kw.setdefault("color_scheme", "dark")
     context = browser.new_context(service_workers="block", **kw)
     if theme:
         set_theme(context, theme)

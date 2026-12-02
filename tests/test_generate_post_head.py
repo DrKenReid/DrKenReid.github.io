@@ -48,6 +48,7 @@ OLD_POST = """<!DOCTYPE html>
 <html lang="en">
 <head>
  <meta charset="UTF-8">
+ <script>(function(){var t;try{t=localStorage.getItem('kr-theme');}catch(e){}if(!t)t='dark';document.documentElement.setAttribute('data-theme',t);})();</script>
  <meta name="description" content="Hand-trimmed description.">
  <meta name="keywords" content="ai">
  <title>Ant Colony, Live - Ken Reid</title>
@@ -84,7 +85,7 @@ OLD_POST = """<!DOCTYPE html>
   <header class="kr-opener" style="--kr-opener-img: url(/blog/img/antcolony/antcolony-hero.webp);">
   </header>
  </main>
- <script src="../js/jquery.min.js"></script>
+ <script src="../js/vendor/leaflet/leaflet.js"></script>
  <script src="../js/shared-components.js"></script>
  <script src="../js/kr-viz.js?v=20260101a"></script>
 </body>
@@ -105,7 +106,7 @@ class FixOldPost(unittest.TestCase):
 
     def test_every_rule_applies_once(self):
         self.assertEqual(self.changed, ["lang", "preloader", "analytics", "asset-query",
-                                        "open-graph", "preload",
+                                        "open-graph", "preload", "theme-boot", "font+data-preload",
                                         "keywords/icons/manifest", "jsonld-BlogPosting",
                                         "jsonld-BreadcrumbList", "feed-link"])
 
@@ -148,7 +149,7 @@ class FixOldPost(unittest.TestCase):
         self.assertIn(f' <script src="../js/shared-components.js{q}"></script>', self.new)
         # A vendored release keeps its bare name; a query already there,
         # whatever its value, is left alone.
-        self.assertIn(' <script src="../js/jquery.min.js"></script>', self.new)
+        self.assertIn(' <script src="../js/vendor/leaflet/leaflet.js"></script>', self.new)
         self.assertIn(' <script src="../js/kr-viz.js?v=20260101a"></script>', self.new)
         self.assertIn(' <script defer src="../js/analytics.js"></script>', self.new)
 
@@ -170,6 +171,64 @@ class FixOldPost(unittest.TestCase):
                                  'href="../img/photography/hero/1.webp"')
         new, _changed = gph.canonicalise(stale, post())
         self.assertIn('href="img/antcolony/antcolony-hero.webp" fetchpriority="high"', new)
+
+    def test_hero_preload_is_a_gated_pair_with_a_phone_file(self):
+        text = self.new.replace(
+            'url(/blog/img/antcolony/antcolony-hero.webp);',
+            'url(/blog/img/antcolony/antcolony-hero.webp); '
+            '--kr-opener-img-s: url(/blog/img/antcolony/antcolony-hero-s.webp);')
+        new, changed = gph.canonicalise(text, post())
+        self.assertEqual(changed, ["preload"])
+        head = gph.head_of(new)
+        self.assertIn(
+            ' <link rel="preload" as="image" href="img/antcolony/antcolony-hero-s.webp"'
+            f' media="{gph.HERO_SMALL_MEDIA}" fetchpriority="high">\n'
+            ' <link rel="preload" as="image" href="img/antcolony/antcolony-hero.webp"'
+            f' media="{gph.HERO_LARGE_MEDIA}" fetchpriority="high">\n', head)
+        self.assertEqual(head.count('rel="preload" as="image"'), 2)
+        # Dropping the phone file goes back to the one plain line.
+        back, _changed = gph.canonicalise(new.replace(
+            ' --kr-opener-img-s: url(/blog/img/antcolony/antcolony-hero-s.webp);', ''), post())
+        self.assertEqual(back, self.new)
+        self.assertNotIn(("hero-preload", "missing"), gph.head_findings(head, post()))
+
+    def test_boot_script_is_the_canonical_one_after_the_charset(self):
+        self.assertIn(' <meta charset="UTF-8">\n <script>' + gph.THEME_BOOT[len('<script>'):] + '\n', self.head)
+        self.assertEqual(self.head.count("kr-theme"), 1)
+        self.assertNotIn("if(!t)t='dark';document", self.head)
+
+    def test_boot_script_rule(self):
+        # A stored choice wins; with none, the system's; the text size is
+        # the stored s or l and nothing else.
+        boot = gph.THEME_BOOT
+        self.assertIn("localStorage.getItem('kr-theme')", boot)
+        self.assertIn("matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'", boot)
+        self.assertIn("p==='s'||p==='l'", boot)
+        self.assertIn("setAttribute('data-prose',p)", boot)
+        self.assertLess(boot.index("if(!t)"), boot.index("setAttribute('data-theme',t)"))
+
+    def test_font_and_data_preloads_follow_the_stylesheet(self):
+        q = gph.ASSET_QUERY
+        fonts = ''.join(
+            f' <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/{name}.woff2" crossorigin>\n'
+            for name in gph.FONT_PRELOADS)
+        self.assertLessEqual(len(gph.FONT_PRELOADS), 3)
+        self.assertIn(f' <link rel="stylesheet" href="../style.min.css{q}">\n' + fonts
+                      + ' <link rel="preload" as="fetch" href="../data/posts.json" crossorigin>\n', self.head)
+        # A stray copy elsewhere in the head is gathered in.
+        stray = self.new.replace(' <link rel="manifest"', ' <link rel="preload" as="font" type="font/woff2" '
+                                 'href="../fonts/vendor/poppins-700.woff2" crossorigin>\n <link rel="manifest"')
+        again, changed = gph.canonicalise(stray, post())
+        self.assertEqual(changed, ["font+data-preload"])
+        self.assertEqual(again, self.new)
+
+    def test_every_font_preload_names_a_declared_face(self):
+        css = (gph.ROOT / "css" / "local-fonts.css").read_text(encoding="utf-8")
+        faces = set(gph.FONT_PRELOADS).union(*gph.PAGE_FONT_PRELOADS.values())
+        for name in faces:
+            self.assertIn(f"url('../fonts/vendor/{name}.woff2')", css)
+        for faces_of_page in (gph.FONT_PRELOADS, *gph.PAGE_FONT_PRELOADS.values()):
+            self.assertLessEqual(len(faces_of_page), 3)
 
     def test_hand_written_values_survive(self):
         data = blogposting(self.new)
@@ -211,6 +270,41 @@ class FixOldPost(unittest.TestCase):
         self.assertNotIn("hero-preload", missing)
         self.assertNotIn("analytics", missing)
         self.assertIn("twitter:title", missing)
+
+
+class SharedPageHead(unittest.TestCase):
+    """The rules a page in the site's root shares with the posts."""
+
+    PAGE = ('<!DOCTYPE html>\n<html lang="en-GB">\n<head>\n  <meta charset="UTF-8">\n'
+            '  <script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem('
+            "'kr-theme');}catch(e){}if(!t)t='dark';d.setAttribute('data-theme',t);})();</script>\n"
+            '  <link rel="preload" as="image" href="/img/a.webp" fetchpriority="high">\n'
+            '  <link rel="stylesheet" href="/style.min.css?v=1">\n  <title>x</title>\n</head>\n'
+            '<body></body>\n</html>\n')
+
+    def run_rules(self, text, preloads=True):
+        page = gph.Page(text, None, prefix='/', preloads=preloads)
+        changed = [name for name, rule in gph.PAGE_RULES if rule(page)]
+        return page.text, changed
+
+    def test_boot_and_preloads_are_written_with_root_urls(self):
+        new, changed = self.run_rules(self.PAGE)
+        self.assertEqual(changed, ["theme-boot", "font+data-preload"])
+        self.assertIn('  <script>' + gph.THEME_BOOT[len('<script>'):] + '\n', new)
+        self.assertIn('  <link rel="stylesheet" href="/style.min.css?v=1">\n'
+                      '  <link rel="preload" as="font" type="font/woff2" '
+                      'href="/fonts/vendor/lora-var.woff2" crossorigin>\n', new)
+        self.assertIn('  <link rel="preload" as="fetch" href="/data/posts.json" crossorigin>\n', new)
+        self.assertEqual(self.run_rules(new)[1], [])
+
+    def test_a_page_without_preloads_gets_only_the_boot_script(self):
+        new, changed = self.run_rules(self.PAGE, preloads=False)
+        self.assertEqual(changed, ["theme-boot"])
+        self.assertNotIn('as="font"', new)
+
+    def test_the_exempt_pages_exist(self):
+        for name in gph.PAGES_WITHOUT_PRELOADS | gph.PAGES_WITHOUT_HEAD:
+            self.assertTrue((gph.ROOT / name).is_file(), name)
 
 
 class TabIndentedHead(unittest.TestCase):

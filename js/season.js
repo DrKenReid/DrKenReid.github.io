@@ -20,7 +20,11 @@
  *             'rise' (embers, lanterns), 'twinkle' (stars, fireflies:
  *             drifting and pulsing) or 'fireworks' (rockets that burst,
  *             `rate` bursts a second per 1000px of width); shapes are
- *             paths on a 24 x 24 box, the first drawn 70% of the time
+ *             paths on a 24 x 24 box, the first drawn 70% of the time.
+ *             They thin out and vanish before any line of type, link,
+ *             button or picture in the banner and the face in the homepage
+ *             portrait (avoidRects, clearance), so they show in the
+ *             margins and the free band, never over what is read
  *   patch     three things sitting on the footer ({ art, size: big, mid
  *             or small, sound }), with `strew` (five bits of markup,
  *             each usually kit.bit) between them; a click flares one,
@@ -329,16 +333,97 @@
         };
     }
 
-    function drawLeaf(ctx, l, t) {
+    /* Where the air stays clear. The things in the air thin out and vanish
+       before they reach anything a reader reads or looks at: each line of
+       type, each link, button and picture in the host, and the face in the
+       homepage portrait. avoidRects measures them in the host's own
+       coordinates as [left, top, right, bottom]; clearance says how much
+       of a thing at (x, y), r px across, may show (0 on or within AVOID_FADE
+       px of one, 1 beyond it). On a wide screen that leaves the margins and
+       the band over the type; on a phone, the header and the foot. */
+    var AVOID_PAD = 10, AVOID_FADE = 28;
+    // The head and neck in the homepage portrait, as fractions of the photograph.
+    var FACE = [0.52, 0, 0.79, 0.82];
+    var portraits = {};
+
+    function clearance(avoid, x, y, r) {
+        var f = 1;
+        if (!avoid) return f;
+        for (var i = 0; i < avoid.length; i++) {
+            var a = avoid[i];
+            var dx = Math.max(a[0] - x, 0, x - a[2]), dy = Math.max(a[1] - y, 0, y - a[3]);
+            var d = Math.sqrt(dx * dx + dy * dy) - r;
+            if (d < AVOID_FADE) {
+                f = Math.min(f, Math.max(0, d / AVOID_FADE));
+                if (f === 0) break;
+            }
+        }
+        return f;
+    }
+
+    // The photograph's width over its height, once it has loaded (0 before).
+    function portraitRatio(bg, then) {
+        var m = /url\(["']?([^"')]+)/.exec(getComputedStyle(bg).backgroundImage || '');
+        if (!m) return 0;
+        var got = portraits[m[1]];
+        if (got === undefined) {
+            portraits[m[1]] = 0;
+            var img = new Image();
+            img.onload = function () { portraits[m[1]] = img.naturalWidth / img.naturalHeight || 0; then(); };
+            img.src = m[1];
+            return 0;
+        }
+        return got;
+    }
+
+    function avoidRects(host, then) {
+        var hr = host.getBoundingClientRect(), out = [];
+        function add(r, pad) {
+            if (r.width < 3 || r.height < 3) return;
+            out.push([r.left - hr.left - pad, r.top - hr.top - pad, r.right - hr.left + pad, r.bottom - hr.top + pad]);
+        }
+        // Not the season's own pieces (inside the host: <html> carries kr-season- classes too).
+        function shown(el) {
+            for (var up = el; up && up !== host; up = up.parentElement) {
+                if (/(^| )kr-season-/.test(up.className && up.className.baseVal === undefined ? up.className : '')) return false;
+            }
+            return !el.checkVisibility || el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        }
+        var walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT), range = document.createRange(), node;
+        while ((node = walker.nextNode())) {
+            if (!/\S/.test(node.nodeValue) || !node.parentElement || !shown(node.parentElement)) continue;
+            range.selectNodeContents(node);
+            Array.prototype.forEach.call(range.getClientRects(), function (r) { add(r, AVOID_PAD); });
+        }
+        Array.prototype.forEach.call(host.querySelectorAll('a, button, img, video, canvas:not(.kr-season-leaves)'), function (el) {
+            if (shown(el)) add(el.getBoundingClientRect(), AVOID_PAD);
+        });
+        var bg = host.querySelector('.slide-bg--portrait');
+        var ratio = bg ? portraitRatio(bg, then) : 0;
+        if (ratio) {
+            var br = bg.getBoundingClientRect(), cs = getComputedStyle(bg);
+            var ih = Math.max(br.height, br.width / ratio), iw = ih * ratio;
+            var px = parseFloat(cs.backgroundPositionX) / 100, py = parseFloat(cs.backgroundPositionY) / 100;
+            var x0 = br.left + (br.width - iw) * (isNaN(px) ? 0.5 : px), y0 = br.top + (br.height - ih) * (isNaN(py) ? 0.5 : py);
+            // The slow zoom of the photograph moves its edges a little.
+            add({ left: x0 + FACE[0] * iw, top: y0 + FACE[1] * ih, right: x0 + FACE[2] * iw, bottom: y0 + FACE[3] * ih,
+                width: 99, height: 99 }, AVOID_PAD + 14);
+        }
+        return out;
+    }
+
+    function drawLeaf(ctx, l, t, avoid) {
         var shapes = leafPaths(), cfg = airCfg();
         if (!shapes) return;
         var x = l.x + Math.sin(t * l.swaySpeed + l.phase) * l.swayAmp;
+        var clear = clearance(avoid, x, l.y, l.size * 0.5);
+        if (clear <= 0.02) return;
         ctx.save();
         ctx.translate(x, l.y);
         ctx.rotate(l.turn + t * l.spin);
         // Turning over in the air: squash one axis with a cosine.
         if (cfg.tumble) ctx.scale(Math.max(0.15, Math.abs(Math.cos(t * l.flutter + l.phase))), 1);
-        ctx.globalAlpha = cfg.kind === 'twinkle' ? 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(t * l.pulse + l.phase)) : 0.92;
+        ctx.globalAlpha = clear * (cfg.kind === 'twinkle' ? 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(t * l.pulse + l.phase)) : 0.92);
         if (cfg.glow) {
             var k = l.size / SPRITE;
             ctx.drawImage(sprite(l.shape, l.colour, 24), -(SPRITE / 2 + SPRITE_PAD) * k, -(SPRITE / 2 + SPRITE_PAD) * k,
@@ -375,7 +460,9 @@
         }
     }
 
-    function drawSpark(ctx, x, y, size, colour, alpha, glow) {
+    function drawSpark(ctx, x, y, size, colour, alpha, glow, avoid) {
+        alpha *= clearance(avoid, x, y, size * 2);
+        if (alpha <= 0.02) return;
         ctx.globalAlpha = alpha;
         if (glow) {
             var s = size * 4 * (SPRITE + SPRITE_PAD * 2) / SPRITE;
@@ -399,6 +486,7 @@
         host.insertBefore(canvas, before || host.firstChild);
         var ctx = canvas.getContext('2d');
         var w = 0, h = 0, leaves = [], rockets = [], sparks = [], visible = false, frame = 0, last = 0, clock = 0, due = 0;
+        var avoid = [], measuring = 0;
 
         function size() {
             var rect = host.getBoundingClientRect();
@@ -410,7 +498,20 @@
             var want = Math.max(6, Math.round(w / 1000 * airCfg().per1000));
             while (leaves.length < want) leaves.push(makeLeaf(w, h, true));
             leaves.length = want;
+            measure();
+        }
+
+        /* Where not to draw: measured now, and again shortly after the host's
+           contents or size change (a font arriving, the latest-post chip
+           filling in, a menu opening). */
+        function measure() {
+            avoid = avoidRects(host, later);
             if (reduced) still();
+        }
+
+        function later() {
+            clearTimeout(measuring);
+            measuring = setTimeout(measure, 120);
         }
 
         skies.push(function () {
@@ -431,7 +532,7 @@
                     var colour = cfg.colours[k % cfg.colours.length];
                     for (var i = 0; i < 24; i++) {
                         var a = i / 24 * Math.PI * 2, r = h * 0.12;
-                        drawSpark(ctx, fx * w + Math.cos(a) * r, h * 0.35 + Math.sin(a) * r, 1.6, colour, 0.85);
+                        drawSpark(ctx, fx * w + Math.cos(a) * r, h * 0.35 + Math.sin(a) * r, 1.6, colour, 0.85, false, avoid);
                     }
                 });
                 ctx.globalAlpha = 1;
@@ -443,7 +544,7 @@
                     y: lands ? h - 6 - (l.size * 0.4) : l.y,
                     swayAmp: 0, swaySpeed: 0, phase: Math.PI / 2, spin: 0, turn: l.turn, flutter: 0, pulse: 0,
                     size: l.size, colour: l.colour, shape: l.shape };
-                drawLeaf(ctx, rest, 0);
+                drawLeaf(ctx, rest, 0, avoid);
             });
         }
 
@@ -467,7 +568,7 @@
                     } else if (l.y > h + 30 || l.y < -60 || l.x > w + 60 || l.x < -60) {
                         leaves[i] = l = makeLeaf(w, h, false);
                     }
-                    drawLeaf(ctx, l, clock);
+                    drawLeaf(ctx, l, clock, avoid);
                 });
             }
             frame = requestAnimationFrame(tick);
@@ -484,7 +585,7 @@
                 r.age += dt;
                 r.y += r.vy * dt;
                 r.vy *= slow;
-                drawSpark(ctx, r.x, r.y, 1.8, r.colour, 0.9);
+                drawSpark(ctx, r.x, r.y, 1.8, r.colour, 0.9, false, avoid);
                 if (r.y > r.top && r.age < ROCKET_LIFE) return true;
                 burst(r, sparks);
                 return false;
@@ -497,7 +598,7 @@
                 s.y += s.vy * dt;
                 var left = 1 - s.age / s.life;
                 if (left <= 0) return false;
-                drawSpark(ctx, s.x, s.y, 1.7, s.colour, left, cfg.glow);
+                drawSpark(ctx, s.x, s.y, 1.7, s.colour, left, cfg.glow, avoid);
                 return true;
             });
             ctx.globalAlpha = 1;
@@ -511,6 +612,12 @@
 
         size();
         if (window.ResizeObserver) new ResizeObserver(size).observe(host);
+        if (window.MutationObserver) {
+            new MutationObserver(later).observe(host, { childList: true, characterData: true, subtree: true,
+                attributes: true, attributeFilter: ['class', 'hidden'] });
+        }
+        window.addEventListener('load', later);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
         if (reduced) return;
         if (window.IntersectionObserver) {
             new IntersectionObserver(function (entries) {

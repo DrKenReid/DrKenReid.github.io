@@ -8,17 +8,40 @@
  * page-wide behaviours. Everything is a plain global, so the names below
  * are the contract other scripts and later changes build on.
  *
+ * What a page does not need for its first screen is not here but in four
+ * files fetched when it is wanted (krLoadLazy, "Lazy parts" below):
+ *   js/post-end.js     the end band's sign-off, Up next and comments, the
+ *                      newsletter pop-up, the share rail and sheet, a
+ *                      story's end; as the end of a post nears
+ *   js/post-extras.js  citation cards and dot plot cards; when the reader
+ *                      first scrolls, points or touches, or the page is idle
+ *   js/photo-strip.js  the photo strip's frames and carousel; when the page is idle
+ *   js/home-widgets.js the rotating quotation and the Bluesky feed; when
+ *                      the page calls krQuoteRotator or renderBlueskyFeed
+ * The names those files define are kept here as stubs that load the file
+ * and run the real function, so a call made too early is not lost; every
+ * other global the pages call stays in this file.
+ *
  * Site chrome
  *   renderHeader(id, opts)          nav, wordmark, theme toggle, recent posts
  *                                   (js/site.js runs the menu itself)
+ *   krHeaderHtml(opts), krFooterHtml(opts), krSkipLinkHtml()
+ *                                   the same markup as pure strings; the page
+ *                                   generator bakes them into every tracked
+ *                                   page, and renderHeader / renderFooter bind
+ *                                   what is there or build it when the slot is
+ *                                   empty (krBindHeader, krBindFooter)
  *   KR_PAGES                        the site map: footer and palette read it
- *   renderFooter(id)                footer, latest writing, palette hint
- *   renderPhotoStrip(id)            photo strip; every frame opens in the gallery
+ *   renderFooter(id)                footer, latest writing, palette hint,
+ *                                   "Share this page" off a post
+ *   krSharePage(copied)             the device's share sheet, or copy the link
+ *   renderPhotoStrip(id)            photo strip's heading and row; the frames come
+ *                                   from js/photo-strip.js, each opens in the gallery
  *   krOpenSlideshow(link, settings) the slideshow over the page, full screen;
  *                                   initPlayLinks binds each [data-kr-play]
  *   renderNowStrip()                homepage "Now" cards (#now-strip)
  *   krQuoteRotator(section, quotes, opts)  the rotating quotation (homepage,
- *                                   literature.html), KR_QUOTE its timing
+ *                                   literature.html; js/home-widgets.js)
  *   siteRootPrefix()                path from this page back to the site root
  *
  * Cards and lists
@@ -36,7 +59,7 @@
  *   krBuildListSearchBox, krUpdateSearchCounter, krRenderListPagination,
  *   renderFilterBar, krInitTogglePanels
  *                                   listing furniture (blog, series)
- *   krListMatches(q, texts), krPostSearchTexts(post)
+ *   krListMatches(q, texts), krPostSearchTexts(post), krLoadSearchWords()
  *                                   the listings' search, by word starts
  *   krListEmpty(grid, o)            the ways on from an empty listing
  *   krLoadFailed(host, msg, html), krNoscriptMarkup(el)
@@ -46,40 +69,57 @@
  *   krSortToUrl, krToolbarLabels, krUrlList, krRevealPressed
  *                                   the filter and sort panels' parts
  *   krArmPostPrerender()            prerender posts on hover intent
- *   krShareRow(parent)              the share buttons, for the rail, sheet, sign-off
+ *   krLoadReader()                  js/reader.js, once, when the page is idle
+ *   krLoadLazy(name), krLazyCall(...), krWhenIdle(fn), krWhenWanted(fn, o),
+ *   krWhenEngaged(fn)               the loader of the lazy files and when to ask
  *
  * Post furniture (self-starting on post and story pages)
- *   renderBlogPostEssentials, renderStoryPostEssentials, renderFloatingBlogShare,
+ *   renderBlogPostEssentials, renderStoryPostEssentials,
+ *   renderShareButton (the share tab below 992px),
  *   renderPostMeta, renderSeriesNav, renderPostToc, renderReadingProgress,
- *   renderPostEnd (the end band: mark, sign-off, up next, related, comments),
- *   initPostSidenotes, initCitePreviews, initReferenceBackLinks,
+ *   krPostEndFrame (the end band's frame: the mark and the baked related
+ *   cards), krPostEndLater (asks for js/post-end.js as the end nears),
+ *   initPostSidenotes, initReferenceBackLinks,
  *   applyJargonTooltips, autoCollapseTopJargonBox, initDropCap,
  *   initFullResMode, initCopyQuotes, initCodeHighlighting, initCodeCopy,
- *   initPrintExpand, initEmbedFacades, initDotplots, initDiagrams,
- *   KR_ROUTES (the sign-off's three links per category), postRoutes(post),
+ *   initPrintExpand, initEmbedFacades, initDiagrams,
  *   KR_WIDE_POST, krWidePost()      the width of the wide post layout
+ *
+ * In js/post-end.js (stubs here): renderPostEnd (the band's sign-off, Up
+ * next and comments), renderNewsletterPopup, renderFloatingBlogShare,
+ * renderRelatedPosts, renderGiscusComments, renderBlogThanksCta,
+ * renderMoreStories; and without stubs krShareRow(parent), buildSignOff,
+ * thanksActionsHtml, KR_ROUTES, postRoutes(post), postCategory(post),
+ * postNeighbours(posts, post), fillUpNext, buildGiscusSection.
+ * In js/post-extras.js (stubs here): initCitePreviews, initDotplots.
+ * In js/photo-strip.js: krFillPhotoStrip, addCarouselPauseControl.
+ * In js/home-widgets.js (stubs here): krQuoteRotator, renderBlueskyFeed.
  *
  * Post helpers (pure; tests/js/post-runtime.test.js runs them, and
  * blog.js, series-index.js and generate_related_posts.py's up_next rely on
  * them, so a rename or a changed rule breaks a caller)
  *   postByFile(posts, file), postSeriesList(post), postSeriesEntry(post, name),
- *   seriesParts(posts, name), postNeighbours(posts, post), leadInEnd(text),
+ *   seriesParts(posts, name), leadInEnd(text),
  *   compactReference(li), relatedSeriesChipText(post, current)
  *   krTopicPosts(posts, o), krPageList(page, pages), krListMatches(q, texts)
  *                                   (tests/js/site-chrome.test.js)
  *
  * Media
- *   openKrLightbox(items, i), initLightboxFix, initLightboxZoom,
+ *   openKrLightbox(items, i), initLightboxFix,
  *   krLoadLiveCovers() (the hover sketches), initHeroTransitions
  *
  * Data
  *   krFetchJson(path)               memoised JSON: one request per URL per page
  *   loadBlogPosts()                 krFetchJson('data/posts.json')
- *   renderBlueskyFeed(el, o)        recent Bluesky posts as cards
+ *   krBlueskyPosts(), krBlueskyPermalink(post)   Ken's Bluesky posts, for the
+ *                                   Now strip and renderBlueskyFeed (home-widgets.js)
  *
  * Utilities
  *   krEscapeHtml(s), krBookTitle(t), krParsePostDate(s), formatPostDate(s),
  *   krCopyText(t, cb), krIsMac(), krLabelModKeys(scope), krOnScroll(fn),
+ *   krAnnounce(text)                the page's one polite status region
+ *   button[data-kr-copy="text"]     copies its text and says "Copied"
+ *                                   (initCopyButtons); no script needed
  *   KR_RELEASE, KR_PHOTO_CATEGORIES, KR_PHOTO_TAG_RENAMED, KR_TAGLINE,
  *   DEFAULT_POST_IMAGE
  *
@@ -614,21 +654,61 @@ var KR_NAV_LEGACY = {
 };
 
 /**
- * Site header into #targetId. opts: { basePath ('./' or '/'), active (a
+ * Where the header's options come from: { basePath ('./' or '/'), active (a
  * top-level key: 'about', 'data_science', 'gallery', 'literature',
  * 'music', 'blog', 'contact'; or nothing to underline no item, as on the
  * homepage, whose link is the wordmark, and the 404 page), child (a page
  * in that item's menu: 'map' or 'slideshow' under gallery, 'lab' under
  * data_science, 'books' or 'quotes' under literature), blogChild
- * ('series-index', or a series page's own key) }. The recent posts and series fill in once
- * posts.json arrives; the rest renders synchronously.
+ * ('series-index', or a series page's own key) }. A page that still passes
+ * { active: 'hobbies', hobbiesChild } is placed by KR_NAV_LEGACY. Pure.
+ */
+function krNavOptions(options) {
+    var opts = options || {};
+    var out = {
+        basePath: opts.basePath || './',
+        active: opts.active || '',
+        child: opts.child || '',
+        blogChild: opts.blogChild || '',
+        dark: !!opts.dark
+    };
+    if (out.active === 'hobbies') {
+        var legacy = KR_NAV_LEGACY[opts.hobbiesChild] || ['', ''];
+        out.active = legacy[0];
+        out.child = legacy[1];
+    }
+    return out;
+}
+
+/* The theme toggle's label names the action, like theme.js's. */
+function krThemeLabel(dark) {
+    return dark ? 'Switch to light mode' : 'Switch to dark mode';
+}
+
+/* The skip link: the first thing in the page, to a visitor on a keyboard. */
+function krSkipLinkHtml() {
+    return '<a class="skip-link" href="#main-content">Skip to main content</a>';
+}
+
+/**
+ * The skip link and the header as one string, from the options
+ * krNavOptions reads (and `dark`, which only picks the toggle's label).
+ * Pure: it touches no DOM, so js/shared-components.js builds it in the
+ * browser for a page whose slot is empty, and the page generator runs the
+ * same function to bake it into every tracked page's HTML (the slot
+ * between the "site-header" markers), where it paints before any script
+ * and works without one. The recent posts and recent series fill in at
+ * runtime (krBindHeader), since they come from posts.json.
  *
  * Built by hand rather than from KR_PAGES: its grouping (Photography and
  * Literature each with the pages under them, a Blog menu filled from
  * posts.json) is a design decision about this one component, not a list
  * of pages. Photography, Literature and Music were one "Hobbies" menu
- * until they were most of the site; a page that still passes
- * { active: 'hobbies', hobbiesChild } is placed by KR_NAV_LEGACY.
+ * until they were most of the site.
+ *
+ * The container is written as the desktop bar (breakpoint-off); js/site.js
+ * (krInitNav) sets the class for the viewport, and the generator follows
+ * the header with one line that does the same before first paint.
  *
  * Inside the nav, in source order: the wordmark, the menu, the theme
  * toggle, the menu button (palette.js adds a search button, shown at
@@ -639,23 +719,22 @@ var KR_NAV_LEGACY = {
  * it cannot cover the menu button or the Search hint at any width.
  * js/site.js (krInitNav) documents the phone menu's focus contract.
  */
-function renderHeader(targetId, options) {
-    var el = document.getElementById(targetId);
-    if (!el) return;
-
-    var opts = options || {};
-    var basePath = opts.basePath || './';
-    var active = opts.active || '';
-    var child = opts.child || '';
-    var blogChild = opts.blogChild || '';
-    if (active === 'hobbies') {
-        var legacy = KR_NAV_LEGACY[opts.hobbiesChild] || ['', ''];
-        active = legacy[0];
-        child = legacy[1];
-    }
+function krHeaderHtml(options) {
+    var o = krNavOptions(options);
+    var basePath = o.basePath;
+    var active = o.active;
+    var child = o.child;
+    var blogChild = o.blogChild;
 
     function current(on) {
         return on ? ' aria-current="page"' : '';
+    }
+
+    // The classes of an item with a menu under it, in the order krInitNav
+    // adds them (js/site.js), so a baked item is what the script would make
+    // and the bar does not change shape when the script arrives.
+    function owner(on) {
+        return (on ? 'active ' : '') + 'cn-dropdown-item has-down';
     }
 
     function navItem(key, file, label) {
@@ -668,27 +747,24 @@ function renderHeader(targetId, options) {
     // kids are [key, file, label].
     function navMenu(key, file, label, kids) {
         var on = active === key;
-        return '<li' + (on ? ' class="active"' : '') + '><a href="' + basePath + file + '"' + current(on && !child) + '>' + label + '</a>' +
+        return '<li class="' + owner(on) + '"><a href="' + basePath + file + '"' + current(on && !child) + '>' + label + '</a>' +
             '<ul class="dropdown">' + kids.map(function(kid) {
                 var here = on && child === kid[0];
                 return '<li' + (here ? ' class="active"' : '') + '><a href="' + basePath + kid[1] + '"' + current(here) + '>' + kid[2] + '</a></li>';
             }).join('') + '</ul></li>';
     }
 
-    // The label names the action, like theme.js's, and is right from the
-    // first paint: the inline script in <head> has already set data-theme.
-    var toLight = document.documentElement.getAttribute('data-theme') === 'dark';
-    var themeLabel = toLight ? 'Switch to light mode' : 'Switch to dark mode';
+    var themeLabel = krThemeLabel(o.dark);
 
-    el.innerHTML = '<a class="skip-link" href="#main-content">Skip to main content</a>' +
-        '<header class="header-area"><div class="main-header-area"><div class="classy-nav-container breakpoint-on"><div class="container">' +
+    return krSkipLinkHtml() +
+        '<header class="header-area"><div class="main-header-area"><div class="classy-nav-container breakpoint-off"><div class="container">' +
         '<nav class="classy-navbar justify-content-between" id="alimeNav" aria-label="Primary">' +
         '<a class="nav-brand" href="' + basePath + 'index.html" aria-label="Ken Reid, home">' +
         '<span class="kr-wordmark kr-gradient-text" aria-hidden="true">Ken<span class="kr-wordmark__dot">.</span></span></a>' +
         '<div class="classy-menu">' +
         '<div class="classynav"><ul id="nav">' +
         navItem('about', 'about.html', 'About') +
-        '<li' + (active === 'blog' ? ' class="active"' : '') + '><a href="' + basePath + 'blog.html"' + (active === 'blog' && !blogChild ? ' aria-current="page"' : '') + '>Blog</a>' +
+        '<li class="' + owner(active === 'blog') + '"><a href="' + basePath + 'blog.html"' + (active === 'blog' && !blogChild ? ' aria-current="page"' : '') + '>Blog</a>' +
         '<ul class="dropdown kr-nav-dd-wide">' +
         '<li class="kr-nav-group-label kr-nav-label-blogs">Recent <a href="' + basePath + 'blog.html">Blogs</a></li>' +
         '<li class="kr-nav-group-label kr-nav-label-series' + (blogChild === 'series-index' ? ' active' : '') + '">Recent <a href="' + basePath + 'series.html"' + (blogChild === 'series-index' ? ' aria-current="page"' : '') + '>Series</a></li>' +
@@ -705,6 +781,54 @@ function renderHeader(targetId, options) {
         '<span class="navbarToggler" aria-hidden="true"><span></span><span></span><span></span></span></button>' +
         '</nav>' +
         '</div></div></div></header>';
+}
+
+/**
+ * Binds the header in `el` (baked into the page or just built): the skip
+ * link's focus, the toggle's label for the theme showing now, the menu's
+ * behaviour (js/site.js), and the recent posts and series, which fill in
+ * once posts.json arrives. Both lists are derived rather than hard-coded,
+ * so a new series joins the nav as soon as its first post ships --
+ * provided its landing page series-<slug>.html exists, which the audit's
+ * series-page rule enforces (.github/docs/ARCHITECTURE.md, "Adding a
+ * series").
+ */
+function krBindHeader(el, basePath) {
+    // The skip link lands on the page's title: the h1 in <main> takes
+    // focus and, where it is drawn, the focus ring, so the visitor sees
+    // where they are and Tab carries on after the breadcrumb. <main>
+    // starts at the top of the page, under the header, so focus on <main>
+    // itself (or the link's own jump to the fragment) moved nothing on
+    // screen and left the breadcrumb as the next stop. A post's h1 is read
+    // out but not drawn (the opener shows the title), so there the page
+    // also moves to the article, as the opener's own cue does; the
+    // homepage's is not drawn either, and its headline takes the ring for
+    // it (a rule in index.html). The tabindex is lent for the visit and
+    // taken back when focus moves on: 0 on the title, because the
+    // template's reset takes the outline off anything with tabindex="-1",
+    // and -1 on <main>, a region with no h1, which wants no ring. Without
+    // script the link is a plain jump.
+    var skip = el.querySelector('.skip-link');
+    if (skip) skip.addEventListener('click', function(e) {
+        var main = document.getElementById('main-content');
+        if (!main) return;
+        var to = main.querySelector('h1') || main;
+        var article = to.closest('#main-content-body');
+        e.preventDefault();
+        to.setAttribute('tabindex', to === main ? '-1' : '0');
+        to.addEventListener('blur', function() { to.removeAttribute('tabindex'); }, { once: true });
+        to.focus({ preventScroll: !!article });
+        if (article) article.scrollIntoView();
+    });
+
+    // Baked for the light theme; the inline script in <head> has already
+    // set data-theme, so the label is made right before the first click.
+    var toggle = el.querySelector('#theme-toggle');
+    if (toggle) {
+        var label = krThemeLabel(document.documentElement.getAttribute('data-theme') === 'dark');
+        if (toggle.getAttribute('aria-label') !== label) toggle.setAttribute('aria-label', label);
+        if (toggle.getAttribute('title') !== label) toggle.setAttribute('title', label);
+    }
 
     // js/site.js owns the nav and is loaded before this file on every page.
     try {
@@ -714,17 +838,12 @@ function renderHeader(targetId, options) {
     }
 
     // Three most recent posts under the "Blogs" label, and the three most
-    // recently updated series under the "Series" label, once posts.json
-    // arrives (the header itself renders synchronously). Both lists are
-    // derived rather than hard-coded, so a new series joins the nav as soon
-    // as its first post ships -- provided its landing page
-    // series-<slug>.html exists, which the audit's series-page rule
-    // enforces (.github/docs/ARCHITECTURE.md, "Adding a series").
+    // recently updated series under the "Series" label.
     loadBlogPosts().then(function(posts) {
         if (!Array.isArray(posts) || !posts.length) return;
 
         function slotUnder(labelClass, items, build) {
-            var anchor = document.querySelector('.kr-nav-dd-wide .' + labelClass);
+            var anchor = el.querySelector('.kr-nav-dd-wide .' + labelClass);
             if (!anchor) return;
             items.forEach(function(item) {
                 var li = build(item);
@@ -780,6 +899,26 @@ function renderHeader(targetId, options) {
             return li;
         });
     }).catch(function() {});
+}
+
+/**
+ * Site header into #targetId; opts are krNavOptions'. A page whose slot
+ * already holds the header (the page generator bakes it in, between the
+ * "site-header" markers) is bound as it stands; a slot that is empty, as
+ * a draft's is, gets it built here, and the DOM is the same either way.
+ * The recent posts and series fill in once posts.json arrives; the rest
+ * renders synchronously.
+ */
+function renderHeader(targetId, options) {
+    var el = document.getElementById(targetId);
+    if (!el) return;
+
+    var o = krNavOptions(options);
+    if (!el.querySelector('.header-area')) {
+        o.dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        el.innerHTML = krHeaderHtml(o);
+    }
+    krBindHeader(el, o.basePath);
 }
 
 /**
@@ -846,11 +985,17 @@ function krPhotoPool() {
 }
 
 /**
- * The photography strip into #targetId: ten random frames, each a link
- * that opens that photograph in the gallery (gallery.html?photo=<stem>).
- * Instagram stays as the secondary line under the heading rather than
- * the destination of every frame: the gallery is where the photographs
- * live, with their places and the rest of their set.
+ * The photography strip into #targetId: its heading and the empty row, at
+ * once, so the page has its shape from the first frame. The ten random
+ * frames (each a link that opens that photograph in the gallery,
+ * gallery.html?photo=<stem>) and the autoplay and pause button of the row
+ * are js/photo-strip.js's, fetched once the page is idle or the strip comes
+ * within a screen of the window, whichever is first: the row has no height
+ * until its frames arrive, so they are asked for before a reader scrolls to
+ * it, as the page asked for them at load before. Instagram stays as the
+ * secondary line under the heading rather than the destination of every
+ * frame: the gallery is where the photographs live, with their places and
+ * the rest of their set.
  */
 function renderPhotoStrip(targetId) {
     var el = document.getElementById(targetId);
@@ -866,75 +1011,32 @@ function renderPhotoStrip(targetId) {
         '<h2>Photo Highlights</h2>' +
         '<p><a href="' + instagramUrl + '">Follow @drkenreid on Instagram</a></p>' +
         '</div></div></div></div>' +
-        '<div class="instragram-feed-area owl-carousel"></div></section>';
+        '<div class="kr-photo-strip" aria-live="off"></div></section>';
 
-    function shuffleCopy(items) {
-        var copy = items.slice();
-        for (var i = copy.length - 1; i > 0; i--) {
-            var j = Math.floor(Math.random() * (i + 1));
-            var temp = copy[i];
-            copy[i] = copy[j];
-            copy[j] = temp;
-        }
-        return copy;
-    }
-
-    krPhotoPool().then(function(files) {
-        var sample = shuffleCopy(Array.isArray(files) ? files : []).slice(0, 10);
-        var feed = el.querySelector('.instragram-feed-area');
-        if (!feed) return;
-
-        // The link carries the name, so the image is decorative (alt=""):
-        // the frames have numbers, not captions, and "Photograph 212" read
-        // twice, once for the image and once for the link, says nothing.
-        feed.innerHTML = sample.map(function(filename) {
-            var stem = krEscapeHtml(String(filename).replace(/\.[^.]+$/, ''));
-            return '<a class="single-instagram-item" href="' + root + 'gallery.html?photo=' + stem + '"' +
-                ' aria-label="Photograph ' + stem + ', open it in the gallery">' +
-                '<img src="' + root + 'img/photography/thumb/' + stem + '.webp" alt="" loading="lazy">' +
-                '<span class="instagram-hover-content d-flex flex-column align-items-center justify-content-center" aria-hidden="true">' +
-                '<i class="ti-camera"></i><span>View in the gallery</span></span></a>';
-        }).join('');
-
-        if (typeof jQuery !== 'undefined' && jQuery.fn.owlCarousel) {
-            var instagramSlider = jQuery(feed);
-            instagramSlider.owlCarousel({
-                items: 10,
-                loop: true,
-                autoplay: true,
-                autoplayHoverPause: true,
-                smartSpeed: 1000,
-                autoplayTimeout: 3000,
-                responsive: {
-                    0: { items: 2 },
-                    576: { items: 3 },
-                    768: { items: 4 },
-                    992: { items: 5 },
-                    1200: { items: 10 }
-                }
-            });
-            if (typeof window.addCarouselPauseControl === 'function') {
-                window.addCarouselPauseControl(instagramSlider, jQuery(el).find('.follow-area'), 'photo carousel', 3000);
+    krWhenWanted(function() {
+        krLoadLazy('photo-strip').then(function(ok) {
+            if (ok && typeof krFillPhotoStrip === 'function') {
+                krFillPhotoStrip(el);
+            } else {
+                // No file, no frames: the heading and its Instagram line remain.
+                var feed = el.querySelector('.kr-photo-strip');
+                if (feed) feed.remove();
             }
-        }
-    }).catch(function() {
-        // No frames, no strip: the heading and its Instagram line remain.
-        var feed = el.querySelector('.instragram-feed-area');
-        if (feed) feed.remove();
-    });
+        });
+    }, { target: el, margin: 1200, idle: true });
 }
 
 /* ---- Sharing ----
-   One set of share buttons, drawn in three places: the rail beside the
-   article (992-1359px), the sheet that slides up at the end of a post on
-   a phone, and the row in the end band's sign-off. The icons take their
-   colour from --kr-share-ink (style.css), so they follow the theme. */
+   The share buttons are drawn in three places: the rail beside the
+   article (992-1359px), the sheet that slides up at the end of a post on a
+   phone and the row in the end band's sign-off. Those three are in
+   js/post-end.js, which a post asks for as its end nears. What stays here is
+   what a page shows from its first frame: the share tab on a phone
+   (renderShareButton) and the footer's Share this page, which go through
+   krSharePage; the copy buttons on code blocks use the icons too.
+   KR_SHARE_ICONS holds the copy icon and its tick; js/post-end.js adds
+   the networks' icons to it. */
 var KR_SHARE_ICONS = {
-    bluesky: BLUESKY_SVG,
-    facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7.5h2.55l.38-2.97H13.5V8.66c0-.86.24-1.45 1.48-1.45h1.58V4.55c-.27-.04-1.21-.12-2.31-.12-2.29 0-3.86 1.4-3.86 3.96v2.21H7.84v2.97h2.55V21h3.11z"/></svg>',
-    linkedin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.95v5.66H9.37V9h3.41v1.56h.05c.47-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.45v6.29zM5.34 7.44a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/></svg>',
-    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2H21l-6.52 7.45L22 22h-6.77l-4.74-6.2L4.86 22H2l7.02-8.01L2 2h6.91l4.27 5.66L18.244 2zm-1.18 18h1.85L7.04 4H5.07l11.99 16z"/></svg>',
-    threads: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.18 22h-.05C8.43 21.98 5.58 20.77 3.66 18.4 1.95 16.29 1.07 13.34 1.05 9.62v-.04c.02-3.72.9-6.67 2.61-8.78C5.58.23 8.43-.98 12.13-1h.05c2.83.02 5.21.76 7.06 2.2 1.75 1.36 2.98 3.3 3.66 5.78l-2.27.6c-1.16-4.31-4.21-6.5-9.07-6.55C8.42 1.06 6.5 2 5.21 3.58 4 5.07 3.36 7.23 3.34 10c.02 2.78.66 4.94 1.87 6.43 1.29 1.58 3.21 2.52 6.35 2.55 2.83-.02 4.7-.69 6.26-2.24.92-.91 1.49-2.02 1.71-3.31-.18-.99-.73-1.79-1.66-2.41-.74-.49-1.7-.88-2.85-1.15-.08 1.32-.42 2.39-1.02 3.18-.69.9-1.7 1.34-3 1.34h-.05c-1.07-.01-2.05-.32-2.77-.86-.83-.63-1.27-1.51-1.27-2.55 0-2.05 1.65-3.47 4.11-3.55.94-.03 1.84.07 2.66.3-.18-1.16-.55-2.07-1.11-2.71-.79-.91-2.02-1.39-3.66-1.39-1.55 0-2.83.62-3.81 1.84l-1.66-1.32c1.41-1.78 3.25-2.69 5.47-2.69 2.32 0 4.18.81 5.37 2.34.79 1.02 1.25 2.37 1.36 4.04 1.95.55 3.36 1.32 4.27 2.35.91 1.04 1.36 2.34 1.36 3.91 0 .14 0 .29-.02.43-.32 1.99-1.21 3.7-2.66 5.07-1.93 1.84-4.39 2.73-7.51 2.75zm.49-9.27c-.27 0-.55.01-.83.03-1.92.06-2.6.79-2.6 1.49 0 .55.45 1.43 2.04 1.45h.03c.96 0 1.55-.27 1.92-.86.34-.55.51-1.31.49-2.04-.34-.04-.69-.07-1.05-.07z"/></svg>',
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>',
     copyDone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'
 };
@@ -972,44 +1074,6 @@ function krShareTargets() {
     };
 }
 
-/**
- * Appends one .kr-share-btn per share target to `parent` and returns it.
- * Network buttons are plain links to the network's own share page; Copy
- * link goes through krCopyText and shows a tick for a moment.
- */
-function krShareRow(parent) {
-    var targets = krShareTargets();
-    targets.networks.forEach(function(network) {
-        var el = document.createElement('a');
-        el.className = 'kr-share-btn';
-        el.setAttribute('data-net', network.id);
-        el.setAttribute('aria-label', network.label);
-        el.setAttribute('title', network.label);
-        el.innerHTML = KR_SHARE_ICONS[network.id];
-        if (network.id === 'copy') {
-            el.href = '#';
-            el.addEventListener('click', function(evt) {
-                evt.preventDefault();
-                krCopyText(targets.url, function(ok) {
-                    if (!ok) return;
-                    el.classList.add('is-copied');
-                    el.innerHTML = KR_SHARE_ICONS.copyDone;
-                    setTimeout(function() {
-                        el.classList.remove('is-copied');
-                        el.innerHTML = KR_SHARE_ICONS.copy;
-                    }, 1800);
-                });
-            });
-        } else {
-            el.href = network.href;
-            el.target = '_blank';
-            el.rel = 'noopener noreferrer';
-        }
-        parent.appendChild(el);
-    });
-    return parent;
-}
-
 /* The width from which a post has its wide layout: the sidenotes in the
    right gutter (initPostSidenotes), the share buttons in the sign-off
    instead of the floating rail (renderFloatingBlogShare), and no citation
@@ -1024,224 +1088,98 @@ function krWidePost() {
     return window.matchMedia ? window.matchMedia(KR_WIDE_POST) : { matches: false };
 }
 
-/* The sessionStorage key that holds the phone share sheet down once it is
-   dismissed. One key for the site, not one per page: kept per page, the
-   sheet came back at the end of every part of a series. */
-var KR_SHARE_DISMISSED = 'kr-share-dismissed';
-
-/**
- * The floating share UI, which depends on the width:
- *   below 992px   a sheet slides up from the bottom once the reader
- *                 reaches the end band, over the sign-off, and goes back
- *                 down when "Up next" (or whatever follows the sign-off)
- *                 comes on screen, so it never sits over the pager or the
- *                 footer's links; dismissed, it stays down on every page
- *                 for the rest of the session (the close button or Escape)
- *   992-1359px    a rail beside the article while it is being read,
- *                 retiring when the end band arrives
- *   1360px and up nothing floats: the right gutter holds the sidenotes,
- *                 and the end band's sign-off carries the same buttons
- * Both pieces are .kr-offstage (style.css), so while they are hidden their
- * buttons are out of the Tab order, not merely transparent. The sheet is
- * a labelled region rather than a dialog: it does not take focus or trap
- * it, it only offers the buttons.
- *
- * The rail sits in the document just before the end band, where the text
- * ends, so Tab reaches it after the last link in the post; it is fixed, so
- * that changes nothing on screen. It was appended after the footer, and by
- * the time Tab got there it had retired and was skipped. While keyboard
- * focus is in the post's text or in the rail itself, the rail stays out
- * whatever the scroll position, so it is there when Tab arrives.
- */
-function renderFloatingBlogShare() {
-    var blogPost = document.querySelector('.blog-post, .story-post');
-    if (!blogPost || document.querySelector('.kr-share-rail')) return;
-
-    var rail = document.createElement('div');
-    rail.className = 'kr-share-rail kr-offstage';
-    rail.setAttribute('role', 'complementary');
-    rail.setAttribute('aria-label', 'Share this post');
-    rail.innerHTML = '<div class="kr-share-label" aria-hidden="true">Share</div>';
-    krShareRow(rail);
-    var endBand = blogPost.querySelector(':scope > .kr-post-end');
-    if (endBand) {
-        blogPost.insertBefore(rail, endBand);
-    } else {
-        blogPost.appendChild(rail);
-    }
-
-    var phone = window.matchMedia('(max-width: 991px)');
-    var wide = krWidePost();
-    var keyboardInText = false;
-    blogPost.addEventListener('focusin', function(evt) {
-        var t = evt.target;
-        var byKeyboard = false;
-        try { byKeyboard = t.matches(':focus-visible'); } catch (e) {}
-        keyboardInText = byKeyboard && !t.closest('.kr-post-end, .blog-thanks-cta');
-        // Out at once, not on the next frame: a Tab pressed before that
-        // frame would find the rail still hidden and pass over it.
-        if (keyboardInText && !phone.matches && !wide.matches) rail.classList.add('is-visible');
-        krQueueScrollJobs();
-    });
-    blogPost.addEventListener('focusout', function(evt) {
-        if (!evt.relatedTarget || !blogPost.contains(evt.relatedTarget)) {
-            keyboardInText = false;
-            krQueueScrollJobs();
-        }
-    });
-
-    var modal = document.createElement('div');
-    modal.className = 'kr-share-modal kr-offstage';
-    modal.setAttribute('role', 'region');
-    modal.setAttribute('aria-label', 'Share this post');
-    modal.innerHTML =
-        '<div class="kr-share-modal-header">' +
-            '<div class="kr-share-modal-title">Enjoyed this? Share it.</div>' +
-            '<button type="button" class="kr-share-modal-close" aria-label="Dismiss share prompt">&times;</button>' +
-        '</div>' +
-        '<div class="kr-share-modal-row"></div>';
-    krShareRow(modal.querySelector('.kr-share-modal-row'));
-    document.body.appendChild(modal);
-
-    var dismissed = false;
-    try {
-        dismissed = sessionStorage.getItem(KR_SHARE_DISMISSED) === '1';
-    } catch (e) {}
-
-    function setModalVisible(visible) {
-        modal.classList.toggle('is-visible', !!visible);
-        document.body.classList.toggle('kr-share-modal-open', !!visible);
-    }
-
-    function dismissModal() {
-        setModalVisible(false);
-        dismissed = true;
-        try {
-            sessionStorage.setItem(KR_SHARE_DISMISSED, '1');
-        } catch (e) {}
-    }
-
-    modal.querySelector('.kr-share-modal-close').addEventListener('click', dismissModal);
-    // Escape answers only while the sheet is up: pressed anywhere else
-    // (closing the palette, say) it must not dismiss a sheet the reader
-    // has not seen yet.
-    document.addEventListener('keydown', function(evt) {
-        if ((evt.key === 'Escape' || evt.key === 'Esc') && modal.classList.contains('is-visible')) {
-            dismissModal();
-        }
-    });
-
-    // Blocks that break out of the column (a side-by-side figure pair, a
-    // wide chart) reach under the rail between 992 and 1359px; the rail
-    // steps aside while one is level with it. Listed again on resize,
-    // since the breakouts are set in media queries.
-    var breakouts = null;
-    function listBreakouts() {
-        var width = blogPost.getBoundingClientRect().width;
-        breakouts = Array.prototype.filter.call(blogPost.querySelectorAll(':scope > *'), function(el) {
-            return el !== rail && el.getBoundingClientRect().width > width + 1;
-        });
-    }
-    window.addEventListener('resize', function() { breakouts = null; }, { passive: true });
-
-    krOnScroll(function() {
-        var rect = blogPost.getBoundingClientRect();
-        var viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-        var viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-        var railWidth = rail.offsetWidth || 40;
-        if (!breakouts) listBreakouts();
-        var railBox = rail.getBoundingClientRect();
-        var underRail = breakouts.some(function(el) {
-            var r = el.getBoundingClientRect();
-            return r.right > railBox.left && r.left < railBox.right
-                && r.bottom > railBox.top && r.top < railBox.bottom;
-        });
-        var passed = postMainEndPassed(blogPost);
-        // What follows the sign-off, looked up each time because the pager
-        // and the related cards arrive late (or remove themselves); the
-        // footer is the last resort, so the sheet never covers its links.
-        var after = document.querySelector('.kr-upnext, .kr-post-end__related, .more-stories, .giscus-comments, #footer-section');
-        var afterOnScreen = !!after && after.getBoundingClientRect().top < viewportHeight;
-        var inviteUp = krInviteUp;
-        return function() {
-            if (phone.matches) {
-                rail.classList.remove('is-visible');
-                setModalVisible(!dismissed && !inviteUp && passed && !afterOnScreen);
-                return;
-            }
-            setModalVisible(false);
-            if (wide.matches) {
-                rail.classList.remove('is-visible');
-                return;
-            }
-            // Beside the article's right edge, wherever the column sits.
-            var gap = 24;
-            var left = rect.right + gap;
-            if (left + railWidth > viewportWidth - 8) {
-                left = Math.max(8, rect.left - gap - railWidth);
-            }
-            rail.style.left = left + 'px';
-            rail.classList.toggle('is-visible', keyboardInText || (rect.top < viewportHeight * 0.7 && !passed && !underRail));
-        };
-    });
-}
-
 /* The share button's mark: three linked nodes, drawn in currentColor. */
 var KR_SHARE_GLYPH = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">' +
     '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/>' +
     '<path d="M8.3 10.8l7.4-4.3M8.3 13.2l7.4 4.3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 
 /**
- * The share button on a phone or tablet (below 992px, where no share rail
- * floats beside the text): a small tab on the right edge of the window,
- * on every page. A tap opens the device's own share sheet (the Web Share
- * API) with the page's title and canonical address (krShareTargets); a
- * browser without one copies the link instead, shows a tick, and says
- * "Link copied" through a polite status inside the button.
- *
- * It is always there, whatever the scroll position, so it is slim: it
- * reaches past the page's 16px gutter only a little way into the ends
- * of lines. The stylesheet hides it (visibility, so it also leaves the
- * Tab order) while a sheet holds the foot of the screen, which it would
- * otherwise sit on (the end-of-post share sheet, the newsletter pop-up,
- * a docked jargon card), and from 992px.
+ * Shares the page: the device's own share sheet (the Web Share API) with
+ * the page's title and canonical address (krShareTargets). A browser
+ * without one copies the link instead, says "Link copied" (krAnnounce)
+ * and calls copied(), so the control that asked can show it. The share
+ * tab on a post and the footer's "Share this page" both go through here.
  */
+function krSharePage(copied) {
+    var targets = krShareTargets();
+    if (navigator.share) {
+        // A cancelled sheet rejects with AbortError; nothing to do.
+        navigator.share({ title: targets.title, url: targets.url }).catch(function() {});
+        return;
+    }
+    krCopyText(targets.url, function(ok) {
+        if (!ok) return;
+        krAnnounce('Link copied');
+        copied();
+    });
+}
 
+/* Pixels of travel before a scroll counts as a direction, as for the
+   back-to-top button (SCROLL_INTENT in js/site.js): the jitter of a
+   momentum scroll or an image loading above must not flicker the tab. */
+var KR_SCROLL_INTENT = 24;
+
+/**
+ * The share tab on a post or story, on a phone or tablet (below 992px,
+ * where no share rail floats beside the text): a small tab on the right
+ * edge of the window that shares the page (krSharePage), with a tick for
+ * a moment where that meant copying the link. Every other page has
+ * "Share this page" in its footer instead (renderFooter): on a list or a
+ * wall of covers the tab sat over titles and thumbnails.
+ *
+ * It reaches past the page's 16px gutter a little way into the ends of
+ * lines, so it steps aside while the reader scrolls down and comes back
+ * when they scroll up, at the top of the page, and once the end of the
+ * text is reached (postMainEndPassed). Shown and hidden with .kr-offstage
+ * and .is-visible (style.css §10), so a hidden tab is out of the Tab
+ * order, and it is not hidden while it has keyboard focus. The
+ * stylesheet also hides it (visibility again) while a sheet holds the
+ * foot of the screen, which it would otherwise sit on (the end-of-post
+ * share sheet, the newsletter pop-up, a docked jargon card), and from
+ * 992px.
+ */
 function renderShareButton() {
+    var post = document.querySelector('.blog-post, .story-post');
     // Every page that loads this file has the footer's slot; a page
     // without one is not a site page (or is a test's stand-in document).
-    if (document.querySelector('.kr-share-tab') || !document.getElementById('footer-section')) return;
-    var post = !!document.querySelector('.blog-post, .story-post');
-    var label = post ? 'Share this post' : 'Share this page';
+    if (!post || document.querySelector('.kr-share-tab') || !document.getElementById('footer-section')) return;
 
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'kr-share-tab';
-    btn.setAttribute('aria-label', label);
-    btn.innerHTML = '<span class="kr-share-tab__mark">' + KR_SHARE_GLYPH + '</span>' +
-        '<span class="kr-sr-only" role="status"></span>';
+    btn.className = 'kr-share-tab kr-offstage is-visible';
+    btn.setAttribute('aria-label', 'Share this post');
+    btn.innerHTML = '<span class="kr-share-tab__mark">' + KR_SHARE_GLYPH + '</span>';
     document.body.appendChild(btn);
-    var mark = btn.querySelector('.kr-share-tab__mark');
-    var status = btn.querySelector('[role="status"]');
+    var mark = btn.firstChild;
 
     btn.addEventListener('click', function() {
-        var targets = krShareTargets();
-        if (navigator.share) {
-            // A cancelled sheet rejects with AbortError; nothing to do.
-            navigator.share({ title: targets.title, url: targets.url }).catch(function() {});
-            return;
-        }
-        krCopyText(targets.url, function(ok) {
-            if (!ok) return;
+        krSharePage(function() {
             mark.innerHTML = KR_SHARE_ICONS.copyDone;
             btn.classList.add('is-copied');
-            status.textContent = 'Link copied';
             setTimeout(function() {
                 mark.innerHTML = KR_SHARE_GLYPH;
                 btn.classList.remove('is-copied');
-                status.textContent = '';
             }, 1800);
         });
+    });
+
+    var phone = window.matchMedia('(max-width: 991px)');
+    var lastY = window.pageYOffset;
+    // Pixels moved in the current direction: negative is up.
+    var travel = 0;
+    krOnScroll(function() {
+        var y = window.pageYOffset;
+        var dy = y - lastY;
+        lastY = y;
+        if (dy) travel = (dy < 0) === (travel < 0) ? travel + dy : dy;
+        // A keyboard reader on the tab keeps it (hiding it would drop
+        // their focus); the focus a tap leaves behind does not.
+        var held = document.activeElement === btn;
+        try { held = held && btn.matches(':focus-visible'); } catch (e) {}
+        var show = !phone.matches || held || y <= 0 || travel <= -KR_SCROLL_INTENT || postMainEndPassed(post);
+        if (!show && travel < KR_SCROLL_INTENT) return;
+        if (show === btn.classList.contains('is-visible')) return;
+        return function() { btn.classList.toggle('is-visible', show); };
     });
 }
 
@@ -1386,6 +1324,7 @@ function createBlogCardElement(post, options) {
 
     krGlowHost(col, imageSrc);
     krArmPostPrerender();
+    krLoadReader();
     krMarkReadCards(col);
 
     // A listener rather than an inline onerror, so no path is ever spliced
@@ -1424,6 +1363,245 @@ function krLoadLiveCovers() {
         .then(function() { return Promise.all([load('covers'), load('covers-site')]); });
     return krCoversLoading;
 }
+
+/* ---- Lazy parts ----
+   What a page does not need for its first screen is in a file of its own,
+   fetched when it is wanted: js/reader.js (the reader's place in a post,
+   what is new since the last visit, the text size), js/post-end.js (the end
+   of a post: the end band, the newsletter pop-up, the share rail and
+   sheet, a story's end), and the replies and the shelf strip the end band
+   starts. Each version string is the ?v= on that file's address; change it
+   when the file changes, since the address, not the file name, is what the
+   browser's cache is keyed on. */
+var KR_LAZY = {
+    'reader': '20261130a',
+    'post-end': '20261201a',
+    'photo-strip': '20261201a',
+    'post-extras': '20261201a',
+    'home-widgets': '20261201a',
+    'bluesky-replies': '20261110a',
+    'post-shelf': '20261110a'
+};
+var krLazyLoads = {};
+
+/**
+ * Loads js/<name>.js once and resolves, with whether it ran, when it has
+ * run or failed. Never rejects: a lazy file that cannot be fetched (an
+ * offline page, a blocked request) leaves the page as it is without it, and
+ * does not break what called. The address follows siteRootPrefix, so it is
+ * right from the root, from blog/ and from a draft's folder.
+ */
+function krLoadLazy(name) {
+    if (krLazyLoads[name]) return krLazyLoads[name];
+    krLazyLoads[name] = new Promise(function(done) {
+        var sc = document.createElement('script');
+        sc.src = siteRootPrefix() + 'js/' + name + '.js' + (KR_LAZY[name] ? '?v=' + KR_LAZY[name] : '');
+        sc.onload = function() { done(true); };
+        sc.onerror = function() { done(false); };
+        document.head.appendChild(sc);
+    });
+    return krLazyLoads[name];
+}
+
+/**
+ * The body of a stub: a function the core keeps under the name of one a
+ * lazy file defines, so a call made before the file has loaded is not
+ * lost. It loads the file, then calls the real function, which the file's
+ * own declaration put in the stub's place. `stub` is the stub itself and
+ * `current` returns whatever the name is now, so a file that failed to load
+ * (the name still being the stub) ends the call instead of looping.
+ */
+function krLazyCall(name, stub, args, current) {
+    return krLoadLazy(name).then(function() {
+        var real = current();
+        if (real !== stub) return real.apply(null, args);
+    });
+}
+
+/** Calls fn once the page has loaded and the browser is idle (a short wait where there is no idle callback). */
+function krWhenIdle(fn) {
+    function idle() {
+        if (window.requestIdleCallback) {
+            window.requestIdleCallback(fn, { timeout: 2000 });
+        } else {
+            setTimeout(fn, 200);
+        }
+    }
+    if (document.readyState === 'complete') {
+        idle();
+    } else {
+        window.addEventListener('load', idle);
+    }
+}
+
+/**
+ * Calls fn once, when it is wanted. `o` says when:
+ *   target, margin  the element and how far (px) it may still be below the
+ *                   window: what the reader is about to come to
+ *   idle            also when the page is idle (krWhenIdle)
+ *   now             at once
+ * What it starts is something the reader will want before they reach it,
+ * so it is asked for early enough that its slot is not seen empty, and not
+ * before, so a reader who leaves first never fetches it.
+ */
+function krWhenWanted(fn, o) {
+    var done = false;
+    var watch = null;
+    function go() {
+        if (done) return;
+        done = true;
+        if (watch) watch.disconnect();
+        fn();
+    }
+    if (o.now) {
+        go();
+        return;
+    }
+    if (o.target && 'IntersectionObserver' in window) {
+        watch = new IntersectionObserver(function(entries) {
+            if (entries.some(function(e) { return e.isIntersecting; })) go();
+        }, { rootMargin: o.margin + 'px 0px' });
+        watch.observe(o.target);
+    } else {
+        // Nothing to watch with: ask once the page is idle.
+        o.idle = true;
+    }
+    if (o.idle) krWhenIdle(go);
+}
+
+var krReaderAsked = false;
+
+/** Loads js/reader.js once, after the page has painted. */
+function krLoadReader() {
+    if (krReaderAsked) return;
+    krReaderAsked = true;
+    krWhenIdle(function() { krLoadLazy('reader'); });
+}
+
+var krPostEndAsked = false;
+// The id a link into the end band names, for js/post-end.js to scroll to.
+var krPostEndHeadedFor = '';
+
+/**
+ * The frame of the end band, built at parse and filled by js/post-end.js:
+ * a <footer class="kr-post-end"> at the end of .blog-post holding the end
+ * mark (the reading progress bar, the read mark and the contents rail all
+ * measure to it) and the post's baked related-posts block, in the slot
+ * that block belongs in. The sign-off, Up next and the comments go in
+ * around them when the file arrives, so the frame is where the band was
+ * and what the page measures does not change when it does. Returns the
+ * footer; a second call returns the same one.
+ */
+function krPostEndFrame() {
+    var blogPost = document.querySelector('.blog-post');
+    if (!blogPost) return null;
+    var end = blogPost.querySelector('.kr-post-end');
+    if (end) return end;
+
+    end = document.createElement('footer');
+    end.className = 'kr-post-end';
+    var mark = document.createElement('div');
+    mark.className = 'kr-post-end__slot kr-post-end__mark';
+    mark.innerHTML = '<div class="kr-fin" aria-hidden="true">\u2042</div>';
+    end.appendChild(mark);
+    blogPost.appendChild(end);
+
+    // The baked related cards (every published post has them; a draft's
+    // are rendered by js/post-end.js). Looked for page-wide, not only in
+    // .blog-post: a block baked just outside the article once got a second
+    // one rendered beside it.
+    var baked = blogPost.querySelector('.related-posts') ||
+        document.querySelector('main .related-posts:not(.more-stories)');
+    if (baked) {
+        var related = document.createElement('div');
+        related.className = 'kr-post-end__slot kr-post-end__related';
+        related.appendChild(baked);
+        end.appendChild(related);
+    }
+    return end;
+}
+
+/**
+ * On a post or a story: asks for js/post-end.js (the end band's sign-off,
+ * Up next and comments, the newsletter pop-up, the share rail and sheet, a
+ * story's end) when the end of the text comes within 2500px of the window,
+ * so a reader who scrolls straight down finds it drawn and one who leaves
+ * halfway never fetches it. At once when the address names a place the band
+ * will hold (#giscus-comments) or says the reader is back from signing in
+ * to comment (?giscus=), and, with the page idle, where the share rail
+ * floats beside the text from the first screen (992 to 1359px, which a
+ * window can be resized into).
+ */
+function krPostEndLater() {
+    var post = document.querySelector('.blog-post, .story-post');
+    if (!post || krPostEndAsked) return;
+    krPostEndAsked = true;
+    var id = '';
+    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch (e) {}
+    if (id && !document.getElementById(id)) krPostEndHeadedFor = id;
+    function load() { krLoadLazy('post-end'); }
+    var rail = window.matchMedia ? window.matchMedia('(min-width: 992px) and (max-width: 1359px)') : null;
+    krWhenWanted(load, {
+        target: post.lastElementChild, margin: 2500, idle: !!(rail && rail.matches),
+        now: !!krPostEndHeadedFor || /[?&]giscus=/.test(window.location.search)
+    });
+    if (rail && rail.addEventListener) {
+        rail.addEventListener('change', function(e) { if (e.matches) load(); });
+    }
+}
+
+/**
+ * Calls fn once, the first time the reader does anything (scrolls, moves a
+ * pointer, touches the screen, presses a key) or the page is idle,
+ * whichever is first: for what only an interaction needs, fetched before
+ * the interaction that wants it, not at load.
+ */
+function krWhenEngaged(fn) {
+    var done = false;
+    var events = ['scroll', 'pointermove', 'pointerdown', 'touchstart', 'keydown'];
+    function go() {
+        if (done) return;
+        done = true;
+        events.forEach(function(name) { window.removeEventListener(name, go); });
+        fn();
+    }
+    events.forEach(function(name) { window.addEventListener(name, go, { passive: true }); });
+    krWhenIdle(go);
+}
+
+var krPostExtrasAsked = false;
+
+/**
+ * On a post with a citation or a dot plot: asks for js/post-extras.js (the
+ * citation cards and the dot plots' cards) when the reader is about
+ * (krWhenEngaged). A post with neither fetches nothing.
+ */
+function krPostExtrasLater() {
+    if (krPostExtrasAsked || !document.querySelector('.blog-post a.cite-ref, .blog-post .kr-dotplot')) return;
+    krPostExtrasAsked = true;
+    krWhenEngaged(function() { krLoadLazy('post-extras'); });
+}
+
+/* Stubs for what js/post-end.js defines. Nothing on a page calls them
+   today (krPostEndLater draws the lot), but they are the names that file's
+   header lists, so a call made before it arrives waits for it and runs the
+   real function, which replaces the stub. */
+function renderPostEnd() { return krLazyCall('post-end', renderPostEnd, arguments, function() { return renderPostEnd; }); }
+function renderNewsletterPopup() { return krLazyCall('post-end', renderNewsletterPopup, arguments, function() { return renderNewsletterPopup; }); }
+function renderFloatingBlogShare() { return krLazyCall('post-end', renderFloatingBlogShare, arguments, function() { return renderFloatingBlogShare; }); }
+function renderRelatedPosts() { return krLazyCall('post-end', renderRelatedPosts, arguments, function() { return renderRelatedPosts; }); }
+function renderGiscusComments() { return krLazyCall('post-end', renderGiscusComments, arguments, function() { return renderGiscusComments; }); }
+function renderBlogThanksCta() { return krLazyCall('post-end', renderBlogThanksCta, arguments, function() { return renderBlogThanksCta; }); }
+function renderMoreStories() { return krLazyCall('post-end', renderMoreStories, arguments, function() { return renderMoreStories; }); }
+
+/* The same for js/post-extras.js. */
+function initCitePreviews() { return krLazyCall('post-extras', initCitePreviews, arguments, function() { return initCitePreviews; }); }
+function initDotplots() { return krLazyCall('post-extras', initDotplots, arguments, function() { return initDotplots; }); }
+
+/* The same for js/home-widgets.js: the page calls these when its data has
+   arrived, and they run once the file has. */
+function krQuoteRotator() { return krLazyCall('home-widgets', krQuoteRotator, arguments, function() { return krQuoteRotator; }); }
+function renderBlueskyFeed() { return krLazyCall('home-widgets', renderBlueskyFeed, arguments, function() { return renderBlueskyFeed; }); }
 
 /** Arms krLoadLiveCovers() for the first pointer move or focus, where hover and motion allow. */
 function initLiveCovers() {
@@ -1773,11 +1951,37 @@ function krListMatches(query, texts) {
     });
 }
 
-/** What the listings search in a post: its title, summary, topics and the names of its series. */
+/* The distinctive words of each post's text (data/search-words.json,
+   generate_search_words.py): { slug: 'word word ...' }. null until
+   krLoadSearchWords has the file, so a listing that never asks for it
+   never downloads it. */
+var krSearchWords = null;
+
+/**
+ * Fetches the words of the posts' text once (krFetchJson shares the
+ * request with the palette) and keeps them for krPostSearchTexts. Resolves
+ * to the map, or to null when the file did not load, so a search carries on
+ * with titles, summaries, topics and series alone.
+ */
+function krLoadSearchWords() {
+    return krFetchJson('data/search-words.json').then(function(data) {
+        krSearchWords = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+        return krSearchWords;
+    }).catch(function() { return null; });
+}
+
+/**
+ * What the listings search in a post: its title, summary, topics and the
+ * names of its series, and, once krLoadSearchWords has the file, the
+ * distinctive words of its text.
+ */
 function krPostSearchTexts(post) {
+    var slug = /([^\/]+)\.html$/.exec(String(post.url || ''));
+    var words = krSearchWords && slug && krSearchWords[slug[1]];
     return [post.title, post.excerpt]
         .concat(post.tags || [])
-        .concat(postSeriesList(post).map(function(s) { return s && s.name; }));
+        .concat(postSeriesList(post).map(function(s) { return s && s.name; }))
+        .concat(words ? [words] : []);
 }
 
 /**
@@ -2145,111 +2349,6 @@ function loadBlogPosts() {
 }
 
 /**
- * "Related posts" cards into #targetId at runtime: the posts sharing the
- * most tags with this one, newest first, topped up with the newest posts.
- *
- * Only drafts get here. Every published post has its block baked in by
- * .github/scripts/generate_related_posts.py (ranked by the text of the
- * posts, not just their tags) and ensureRelatedPostsSection finds that
- * block first. The cards are the same stacked card either way.
- *
- * The tags compared are the post's own in posts.json, the ones the
- * listing filters on; only a post posts.json does not list (a draft)
- * falls back to the tags written in its meta line.
- */
-function renderRelatedPosts(targetId) {
-    var el = document.getElementById(targetId);
-    if (!el) return Promise.resolve();
-
-    var currentFileName = resolveCurrentPostFileName();
-    var tagNodes = document.querySelectorAll('.blog-post .blog-meta .blog-tag');
-    var currentTags = Array.prototype.map.call(tagNodes, function(node) {
-        return (node.textContent || '').trim().toLowerCase();
-    }).filter(Boolean);
-
-    function newestFirst(a, b) {
-        return krParsePostDate(b.date) - krParsePostDate(a.date);
-    }
-    function sharedTags(post) {
-        return (post.tags || []).filter(function(tag) {
-            return currentTags.indexOf(String(tag).toLowerCase()) !== -1;
-        }).length;
-    }
-
-    return loadBlogPosts()
-        .then(function(posts) {
-            var self = postByFile(posts, currentFileName);
-            if (self && self.tags && self.tags.length) {
-                currentTags = self.tags.map(function(tag) { return String(tag).toLowerCase(); });
-            }
-            var others = posts.filter(function(post) {
-                return (post.url || '').split('/').pop() !== currentFileName;
-            });
-            var related = others
-                .filter(function(post) { return sharedTags(post) > 0; })
-                .sort(function(a, b) { return (sharedTags(b) - sharedTags(a)) || newestFirst(a, b); })
-                .slice(0, 3);
-            if (related.length < 3) {
-                others
-                    .filter(function(post) { return related.indexOf(post) === -1; })
-                    .sort(newestFirst)
-                    .slice(0, 3 - related.length)
-                    .forEach(function(post) { related.push(post); });
-            }
-
-            if (!related.length) {
-                el.innerHTML = '';
-                return;
-            }
-            el.innerHTML = '<div class="related-posts"><h2>Related posts</h2>' +
-                '<div class="row related-posts-grid"></div></div>';
-            var grid = el.querySelector('.related-posts-grid');
-            related.forEach(function(post) {
-                grid.appendChild(createBlogCardElement(post));
-            });
-        })
-        .catch(function(error) {
-            console.error('Failed to load related posts:', error);
-            el.innerHTML = '';
-            return null;
-        });
-}
-
-/**
- * Puts the post's related-posts block into `slot` and resolves to it: the
- * baked block when the post has one (every published post; the generator
- * writes it inside .blog-post and CI fails when it is stale or missing),
- * moved here from where the generator left it; otherwise cards rendered
- * at runtime into a #related-posts-section mount (drafts), reusing a
- * mount the draft already carries.
- */
-function ensureRelatedPostsSection(slot) {
-    var blogPost = document.querySelector('.blog-post');
-    if (!blogPost || !slot) return Promise.resolve(null);
-
-    // Looked for page-wide, not only in .blog-post: a block baked just
-    // outside the article once got a second one rendered beside it.
-    var existingRelated = blogPost.querySelector('.related-posts') ||
-        document.querySelector('main .related-posts:not(.more-stories)');
-    if (existingRelated) {
-        slot.appendChild(existingRelated);
-        return Promise.resolve(existingRelated);
-    }
-
-    var mount = blogPost.querySelector('#related-posts-section');
-    if (!mount) {
-        mount = document.createElement('div');
-        mount.id = 'related-posts-section';
-        mount.setAttribute('data-auto-generated', 'related-posts');
-    }
-    slot.appendChild(mount);
-
-    return renderRelatedPosts('related-posts-section').then(function() {
-        return slot.querySelector('.related-posts') || mount;
-    });
-}
-
-/**
  * Which posts a topic row shows, and how many the "all posts" link leads
  * to. Pure, so tests/js/site-chrome.test.js can hold it to the listing.
  *
@@ -2403,782 +2502,6 @@ function initTopicPosts() {
 
 /* The one line about Ken, shared by the footer and a post's sign-off. */
 var KR_TAGLINE = 'Data scientist, photographer, writer and avid reader. Scottish-built, Michigan-based.';
-
-/**
- * KR_ROUTES: the three onward links in a post's sign-off, keyed by the
- * post's `category` in data/posts.json (the category its opener kicker
- * names). A reader who finished a post about books is offered the
- * reading pages, one who finished an algorithm demo the other demos, and
- * so on: the site's own sections, not more cards (the related posts
- * below already do that).
- *
- * Every category in posts.json needs an entry; one that has none, and a
- * draft whose kicker names none, get KR_ROUTES_DEFAULT. hrefs are
- * site-relative and get siteRootPrefix() when drawn. A new category
- * means a new key here, and in KR_INVITES.
- *
- * @type {Object<string, Array<{label: string, href: string}>>}
- */
-var KR_ROUTES = {
-    'Books & Media': [
-        { label: 'Literature', href: 'literature.html' },
-        { label: 'Every Book', href: 'books.html' },
-        { label: 'Quote Wall', href: 'quotes.html' }
-    ],
-    'Data & AI': [
-        { label: 'Data Science', href: 'data_science.html' },
-        { label: 'Algorithms, Live', href: 'series-algorithms-live.html' },
-        { label: 'Research, Live', href: 'series-research-live.html' }
-    ],
-    'Photography': [
-        { label: 'Photography', href: 'gallery.html' },
-        { label: 'Photo Map', href: 'map.html' },
-        { label: 'Photography posts', href: 'blog.html?tag=photography' }
-    ],
-    'Technology': [
-        { label: 'Colophon', href: 'colophon.html' },
-        { label: 'How This Site Is Built', href: 'series-how-this-site-is-built.html' },
-        { label: 'Technology posts', href: 'blog.html?tag=technology' }
-    ],
-    'Ideas': [
-        { label: 'Everyday Ethics', href: 'series-everyday-ethics.html' },
-        { label: 'Cognitive Biases', href: 'series-cognitive-biases.html' },
-        { label: 'Quote Wall', href: 'quotes.html' }
-    ],
-    'Personal': [
-        { label: 'About', href: 'about.html' },
-        { label: 'Photography', href: 'gallery.html' },
-        { label: 'Music', href: 'music.html' }
-    ],
-    'Money': [
-        { label: 'Optimizing Your Schedule', href: 'series-optimizing-your-schedule.html' },
-        { label: 'Advice posts', href: 'blog.html?tag=advice' },
-        { label: 'Every series', href: 'series.html' }
-    ]
-};
-// Two names for one subject: the demos file under both.
-KR_ROUTES['Data Science'] = KR_ROUTES['Data & AI'];
-
-var KR_ROUTES_DEFAULT = [
-    { label: 'About', href: 'about.html' },
-    { label: 'Every series', href: 'series.html' },
-    { label: 'All posts', href: 'blog.html' }
-];
-
-/**
- * The sign-off's three routes for a posts.json record: its category's
- * (KR_ROUTES), led by the page of the first series it is in, which is
- * the nearest way on for a reader who finished one part. A route that
- * is already that page is not repeated.
- */
-function postRoutes(post) {
-    var routes = KR_ROUTES[postCategory(post)] || KR_ROUTES_DEFAULT;
-    var entry = postSeriesList(post)[0];
-    if (!entry || !entry.name) return routes;
-    var href = seriesPageHref(entry.name).replace(/^\//, '');
-    return [{ label: entry.name, href: href }].concat(routes.filter(function(r) {
-        return r.href !== href;
-    })).slice(0, 3);
-}
-
-/**
- * A post's category: from its posts.json record when it has one, else
- * from the first part of its opener kicker ("Books & Media · 1 June
- * 2026 · 14 min read"), which is how a draft names it.
- */
-function postCategory(post) {
-    if (post && post.category) return post.category;
-    var kicker = document.querySelector('.kr-opener__kicker');
-    if (!kicker) return '';
-    return (kicker.textContent || '').split('·')[0].trim();
-}
-
-/**
- * The sign-off at the end of a post: who wrote it (portrait, name, the
- * site's one-line description of Ken, three routes onward), then the
- * Subscribe and Coffee buttons, the share row (shown from 1360px, where
- * no rail floats beside the text), and the disclaimer as fine print.
- * Routes start from the opener's kicker and are confirmed from posts.json
- * once it answers (el.setRoutes).
- *
- * It is built from divs and spans, not <p>s: the post's prose rules
- * (.blog-post p, and the underline sweep on .blog-post p a) would
- * otherwise restyle it.
- */
-function buildSignOff() {
-    var root = siteRootPrefix();
-    var el = document.createElement('div');
-    el.className = 'kr-post-end__slot kr-signoff';
-    el.innerHTML =
-        '<div class="kr-author">' +
-            // The name beside it says who this is, so the portrait is decorative.
-            '<img class="kr-author__photo" src="' + root + 'img/core-img/ken-avatar.webp" alt="" width="64" height="64" loading="lazy" decoding="async">' +
-            '<div class="kr-author__text">' +
-                '<span class="kr-author__eyebrow">Written by</span>' +
-                '<a class="kr-author__name" href="' + root + 'about.html">Ken Reid</a>' +
-                '<span class="kr-author__line">' + krEscapeHtml(KR_TAGLINE) + '</span>' +
-                '<div class="kr-author__routes"><span class="kr-author__routes-label">Explore</span></div>' +
-            '</div>' +
-        '</div>' +
-        '<div class="kr-signoff__row">' +
-            '<div class="blog-thanks-cta kr-signoff__cta">' + thanksActionsHtml() + '</div>' +
-            '<div class="kr-signoff__share" role="group" aria-label="Share this post">' +
-                '<span class="kr-signoff__share-label" aria-hidden="true">Share</span>' +
-            '</div>' +
-        '</div>' +
-        '<div class="post-disclaimer">The views expressed in this post are my own and do not represent any organisation, employer, or institution.</div>';
-    krShareRow(el.querySelector('.kr-signoff__share'));
-
-    var routes = el.querySelector('.kr-author__routes');
-    el.setRoutes = function(list) {
-        Array.prototype.forEach.call(routes.querySelectorAll('a'), function(a) { routes.removeChild(a); });
-        (list || KR_ROUTES_DEFAULT).forEach(function(route) {
-            var a = document.createElement('a');
-            a.href = root + route.href;
-            a.textContent = route.label;
-            routes.appendChild(a);
-        });
-    };
-    el.setRoutes(KR_ROUTES[postCategory(null)]);
-    return el;
-}
-
-/**
- * The Subscribe and Coffee buttons, as markup: the sign-off at the end
- * of a post and the thanks card at the end of a story both draw them.
- * The coffee button is a native replica of the Buy Me a Coffee widget
- * (their colours and cup, the site's font, no third-party script): the
- * official script renders via document.write, which browsers ignore
- * outside initial page parse, so it cannot work in injected markup.
- * A season may word it its own way (KR_SEASONS `coffee`), and the
- * birthday its own over the season's (KR_BIRTHDAY_COFFEE); the words
- * are the link's whole name, so a screen reader hears the same.
- */
-function thanksActionsHtml() {
-    var season = typeof krSeason === 'function' ? krSeason() : null;
-    var coffee = krBirthday() ? KR_BIRTHDAY_COFFEE : (season && season.coffee) || 'Buy me a coffee';
-    return '' +
-        '<div class="blog-thanks-cta__actions">' +
-        '<a class="kr-btn kr-btn--ghost kr-cta-btn" href="https://drkenreid.substack.com/subscribe" target="_blank" rel="noopener noreferrer">' + SUBSTACK_SVG + '<span>Subscribe by email</span></a>' +
-        // A long label ("Buy me a coffee, naturally selected") is set a size
-        // smaller on a phone, so it keeps to one line at 390px (css/season.css).
-        '<a class="kr-btn kr-btn--ghost kr-cta-btn' + (coffee.length >= 30 ? ' kr-cta-btn--long' : '') +
-        '" href="https://buymeacoffee.com/drkenreid" target="_blank" rel="noopener noreferrer">' +
-        '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false">' +
-        '<path d="M6.1 7.9h11.8l-1.45 11.6a2.2 2.2 0 0 1-2.18 1.9H9.73a2.2 2.2 0 0 1-2.18-1.9Z" fill="#ffffff" stroke="#0D0C22" stroke-width="1.3" stroke-linejoin="round"/>' +
-        '<path d="M6.55 11.5h10.9l-.42 3.4c-1.55.85-2.6-.55-4.13-.1-1.4.4-2.3 1.15-3.55.7-.7-.25-1.55-.75-2.4-.6Z" fill="#FFDD00"/>' +
-        '<rect x="4.9" y="4.4" width="14.2" height="2.7" rx="1.35" fill="#FFDD00" stroke="#0D0C22" stroke-width="1.3"/>' +
-        '</svg>' +
-        '<span>' + krEscapeHtml(coffee) + '</span></a>' +
-        '</div>';
-}
-
-/**
- * The newsletter pop-up (renderNewsletterPopup), worded for what the
- * reader just finished. Most readers arrive on one post from a search or
- * a share and never come back, and the end of that post is where they
- * decide, so the ask names what else they would get rather than saying
- * "Subscribe" the same way on every page.
- *
- * Every published post has its own words in data/invites.json, keyed by
- * slug ({ title, line }; tests/test_invites.py holds every post to one).
- * KR_INVITES, keyed by the posts.json `category` like KR_ROUTES, is the
- * fallback: a draft, or a post whose entry has not loaded. A part of a
- * KR_INVITE_RSS_SERIES series gets the RSS feed first and that series'
- * small print, because the series is not sent out by email; its words
- * there are the fallback for that series.
- */
-var KR_INVITES = {
-    'Books & Media': {
-        title: 'More books, by email',
-        line: "I write about the books and shows I can't stop thinking about, from LitRPG to the Culture, alongside data science and photography."
-    },
-    'Data & AI': {
-        title: 'Get the next one by email',
-        line: 'I write about data science and AI from inside the job, with live demos you can break, alongside books and photography.'
-    },
-    'Technology': {
-        title: 'Get the next one by email',
-        line: 'I write about the tech I build and use, alongside books, data science and photography.'
-    },
-    'Ideas': {
-        title: 'Get the next one by email',
-        line: 'I write about ideas like this one, from everyday ethics to the Fermi paradox, alongside books and data science.'
-    },
-    'Personal': {
-        title: 'Get the next one by email',
-        line: 'I write about life as a Scot in Michigan, alongside books, data science and photography.'
-    },
-    'Photography': {
-        title: 'Get the next one by email',
-        line: 'I write about photography and the stories behind the pictures, alongside books and data science.'
-    },
-    'Money': {
-        title: 'Get the next one by email',
-        line: 'I write about money, time and everyday decisions, alongside books and data science.'
-    }
-};
-KR_INVITES['Data Science'] = KR_INVITES['Data & AI'];
-
-var KR_INVITE_DEFAULT = {
-    title: 'Get the next post by email',
-    line: "I write about data science, books, photography and whatever else I'm thinking through."
-};
-
-var KR_INVITE_RSS_SERIES = {
-    'How This Site Is Built': {
-        title: 'Follow the build',
-        line: "This series doesn't go out in the newsletter, so the RSS feed is the way to keep up with it.",
-        note: "This series isn't sent by email. The newsletter carries everything else, and the feed has every post."
-    }
-};
-
-var KR_INVITE_NOTE = 'New posts go out in full, free. Unsubscribe whenever you like.';
-
-/* localStorage keys, each holding a YYYY-MM-DD: the day the reader
-   followed the pop-up (it never comes back) and the day they closed it
-   (it rests for KR_INVITE_REST_DAYS, then asks again). */
-var KR_INVITE_FOLLOWED = 'kr-invite-followed';
-var KR_INVITE_CLOSED = 'kr-invite-closed';
-var KR_INVITE_REST_DAYS = 30;
-
-/* True while the pop-up is up or about to be, set in the measuring half
-   of its scroll job. The phone share sheet, which rises at the same
-   moment, reads it in its own measuring half and waits its turn; the
-   pop-up's job is registered first, so the flag is current by then. */
-var krInviteUp = false;
-
-/** True when the pop-up should not be offered on this visit. */
-function krInviteResting() {
-    try {
-        if (localStorage.getItem(KR_INVITE_FOLLOWED)) return true;
-        var closed = Date.parse(localStorage.getItem(KR_INVITE_CLOSED) || '');
-        return !isNaN(closed) && Date.now() - closed < KR_INVITE_REST_DAYS * 864e5;
-    } catch (e) {
-        return false;
-    }
-}
-
-function krInviteRemember(key) {
-    try { localStorage.setItem(key, new Date().toISOString().slice(0, 10)); } catch (e) {}
-}
-
-/**
- * The newsletter pop-up: a card that slides up when the reader reaches
- * the end of a post, the moment the end mark (the ⁂) is wholly on screen
- * and the progress bar reads 100% (a jargon box or FAQ above it has been
- * read too), centred at the foot of the window from 768px and as a
- * sheet along the foot of a phone. It stays while the end mark and the
- * sign-off are passing and steps down when "Up next" (the first thing
- * after the sign-off) reaches it, so it never covers the next post, the
- * related cards, the comments or the footer's links; it also steps down
- * when the reader scrolls back up into the text.
- *
- * It is a labelled region, not a dialog, like the share sheet: it never
- * takes focus or traps it, and the post can be read and scrolled around
- * it. It sits in the document just before the end band, so Tab reaches
- * it straight after the last link in the text, and it is .kr-offstage,
- * so while it is down its buttons are out of the Tab order. The close
- * button or Escape puts it away for KR_INVITE_REST_DAYS; following
- * either link puts it away for good. If focus was inside it, focus moves
- * on to the sign-off, where Tab would have gone next. The sign-off's own
- * Subscribe button stays, so the newsletter is never reachable only
- * through something that moves.
- *
- * Its words start from the opener's kicker's category and are settled
- * once posts.json and data/invites.json answer (the post's own words).
- * Only a post page fetches the invites file. Built from divs, not <p>s or a heading:
- * inside .blog-post the prose rules would restyle them, and a heading
- * would join the contents. The Substack link carries utm_ parameters
- * naming the post, so the newsletter's subscriber sources show which
- * posts bring readers in; analytics gets `newsletter_invite_shown` the
- * first time it rises on a page and `newsletter_invite` on a follow.
- */
-function renderNewsletterPopup() {
-    var blogPost = document.querySelector('.blog-post');
-    if (!blogPost || document.querySelector('.kr-invite') || krInviteResting()) return;
-    var root = siteRootPrefix();
-    var slug = resolveCurrentPostFileName().replace(/\.html$/, '');
-
-    var el = document.createElement('div');
-    el.className = 'kr-invite kr-offstage';
-    el.setAttribute('role', 'region');
-    el.setAttribute('aria-labelledby', 'kr-invite-title');
-    el.innerHTML = '<div class="kr-invite__body"></div>' +
-        '<button type="button" class="kr-invite__close" aria-label="Close the newsletter invitation">' +
-        '<span aria-hidden="true">&times;</span></button>';
-    var body = el.querySelector('.kr-invite__body');
-    var endBand = blogPost.querySelector(':scope > .kr-post-end');
-    blogPost.insertBefore(el, endBand || null);
-
-    function track(name, params) {
-        if (typeof window.gtag === 'function') window.gtag('event', name, params);
-    }
-
-    function draw(copy, rss) {
-        var email = '<a class="kr-btn' + (rss ? ' kr-btn--ghost' : '') + ' kr-invite__email" href="' +
-            'https://drkenreid.substack.com/subscribe?utm_source=kenreid.co.uk&amp;utm_medium=post-popup&amp;utm_campaign=' +
-            encodeURIComponent(slug) + '" target="_blank" rel="noopener noreferrer">' + SUBSTACK_SVG +
-            '<span>Subscribe by email</span></a>';
-        var feed = '<a class="kr-btn' + (rss ? '' : ' kr-btn--ghost') + ' kr-invite__rss" href="' + root + 'feed.xml">' +
-            '<i class="ti-rss" aria-hidden="true"></i><span>Follow by RSS</span></a>';
-        body.innerHTML =
-            '<div class="kr-invite__title" id="kr-invite-title">' + krEscapeHtml(copy.title) + '</div>' +
-            '<div class="kr-invite__line">' + krEscapeHtml(copy.line) + '</div>' +
-            '<div class="kr-invite__actions">' + (rss ? feed + email : email + feed) + '</div>' +
-            '<div class="kr-invite__note">' + krEscapeHtml(copy.note || KR_INVITE_NOTE) + '</div>';
-    }
-
-    function setPost(post, own) {
-        var rssSeries = postSeriesList(post).map(function(s) { return s.name; })
-            .filter(function(name) { return KR_INVITE_RSS_SERIES[name]; })[0];
-        var series = rssSeries ? KR_INVITE_RSS_SERIES[rssSeries] : null;
-        var copy = own || series || KR_INVITES[postCategory(post)] || KR_INVITE_DEFAULT;
-        draw({ title: copy.title, line: copy.line, note: series ? series.note : null }, !!series);
-    }
-    setPost(null, null);
-    var record = loadBlogPosts().then(function(posts) {
-        return postByFile(posts, resolveCurrentPostFileName());
-    }).catch(function() { return null; });
-    var words = krFetchJson('data/invites.json').then(function(data) {
-        var own = data && data.invites && data.invites[slug];
-        return own && own.title && own.line ? own : null;
-    }).catch(function() { return null; });
-    Promise.all([record, words]).then(function(got) { setPost(got[0], got[1]); });
-
-    var done = false;
-    var shown = false;
-
-    function setVisible(visible) {
-        el.classList.toggle('is-visible', visible);
-        document.body.classList.toggle('kr-invite-open', visible);
-        if (visible && !shown) {
-            shown = true;
-            track('newsletter_invite_shown', { post: slug });
-        }
-    }
-
-    function putAway(key) {
-        var hadFocus = el.contains(document.activeElement);
-        done = true;
-        krInviteUp = false;
-        setVisible(false);
-        krInviteRemember(key);
-        if (hadFocus) {
-            var next = document.querySelector('.kr-signoff a');
-            if (next) next.focus();
-        }
-        // The share sheet may rise now that the pop-up has gone.
-        krQueueScrollJobs();
-    }
-
-    el.querySelector('.kr-invite__close').addEventListener('click', function() {
-        putAway(KR_INVITE_CLOSED);
-    });
-    // Escape answers only while the pop-up is up, as the share sheet's does.
-    document.addEventListener('keydown', function(evt) {
-        if ((evt.key === 'Escape' || evt.key === 'Esc') && el.classList.contains('is-visible')) {
-            putAway(KR_INVITE_CLOSED);
-        }
-    });
-    el.addEventListener('click', function(evt) {
-        var a = evt.target.closest && evt.target.closest('.kr-invite__email, .kr-invite__rss');
-        if (!a) return;
-        track('newsletter_invite', { post: slug, via: a.classList.contains('kr-invite__rss') ? 'rss' : 'email' });
-        putAway(KR_INVITE_FOLLOWED);
-    });
-
-    krOnScroll(function() {
-        if (done) return;
-        var viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-        var fin = blogPost.querySelector('.kr-post-end .kr-fin');
-        var read = fin ? fin.getBoundingClientRect().bottom <= viewportHeight : postMainEndPassed(blogPost);
-        var footer = document.getElementById('footer-section');
-        var footerOnScreen = !!footer && footer.getBoundingClientRect().top < viewportHeight;
-        // The card never sits on what the reader came down here for.
-        // "Up next" (or, on a post with none, the related cards or the
-        // comments) is the first thing after the sign-off: once its top
-        // edge comes up to the card's place, the card steps down and
-        // stays down for everything below. Measured against the card's
-        // box, whose left and right are the same up or down, so the
-        // answer does not depend on where its slide has got to.
-        var after = blogPost.querySelector('.kr-post-end .kr-post-shelf, .kr-post-end .kr-upnext, .kr-post-end .kr-post-end__related, .kr-post-end .giscus-comments');
-        var covering = false;
-        if (after) {
-            var box = el.getBoundingClientRect();
-            var next = after.getBoundingClientRect();
-            var foot = parseFloat(getComputedStyle(el).bottom) || 0;
-            covering = next.top < viewportHeight - foot && next.right > box.left && next.left < box.right;
-        }
-        var up = read && !footerOnScreen && !covering;
-        krInviteUp = up;
-        return function() {
-            setVisible(up);
-        };
-    });
-}
-
-/**
- * The thanks card at the end of a short story, above its More Stories
- * cards. Blog posts carry the same buttons in their sign-off instead
- * (renderPostEnd).
- */
-function renderBlogThanksCta() {
-    var storyPost = document.querySelector('.story-post');
-    if (!storyPost || storyPost.querySelector('.blog-thanks-cta')) return;
-
-    var cta = document.createElement('section');
-    cta.className = 'blog-thanks-cta';
-    cta.setAttribute('aria-label', 'Stay connected with Ken Reid');
-    cta.innerHTML = thanksActionsHtml();
-
-    var moreStories = storyPost.querySelector('.more-stories');
-    if (moreStories) {
-        storyPost.insertBefore(cta, moreStories);
-    } else {
-        storyPost.appendChild(cta);
-    }
-}
-
-/* Categories that are one subject under two names, for Up next. */
-var KR_SAME_CATEGORY = { 'Data Science': 'Data & AI' };
-
-function categoryKey(post) {
-    var c = post && post.category;
-    return c ? (KR_SAME_CATEGORY[c] || c) : '';
-}
-
-/** The nearest post to posts[idx] in `step`'s direction (1 older, -1
-    newer, posts.json being newest first) in the same category, or null. */
-function nearestInCategory(posts, current, idx, step) {
-    var key = categoryKey(current);
-    if (!key || idx < 0) return null;
-    for (var i = idx + step; i >= 0 && i < posts.length; i += step) {
-        if (categoryKey(posts[i]) === key) return posts[i];
-    }
-    return null;
-}
-
-/**
- * The two "Up next" links for `current`, a posts.json record:
- * { prev: {post, label} | null, next: {post, label} | null }.
- *
- * A series part points at its neighbouring parts, which is where a
- * reader of part 3 wants to go, rather than at whatever happened to be
- * published the week before. The first series the post belongs to that
- * has a neighbour decides. A side the series cannot fill (part 1 has no
- * previous part, the latest part no next), and both sides of a post in
- * no series, fall back to the nearest older or newer post in the same
- * category (KR_SAME_CATEGORY joins the two names for data science), so a
- * reader who came for a book post is offered another book post rather
- * than whatever was published that week; with none that way, to the
- * chronological neighbour in posts.json (newest first). Either way not
- * the post already on the other side. A fallback that leaves the post's
- * series says so ("Newer, outside the series"): after the latest part a
- * bare "Newer" read as if the series went on. It does not say the series
- * has ended, which the data cannot know: most series are still running.
- *
- * up_next in .github/scripts/generate_related_posts.py applies the same
- * rules, so the baked related cards can leave these two posts out rather
- * than repeat the pager directly above them. Change one, change the other.
- */
-function postNeighbours(posts, current) {
-    var idx = posts.indexOf(current);
-    var older = nearestInCategory(posts, current, idx, 1) ||
-        (idx >= 0 && idx < posts.length - 1 ? posts[idx + 1] : null);
-    var newer = nearestInCategory(posts, current, idx, -1) || (idx > 0 ? posts[idx - 1] : null);
-    var prev = null, next = null;
-
-    postSeriesList(current).some(function(entry) {
-        if (!entry || !entry.name) return false;
-        var parts = seriesParts(posts, entry.name);
-        var at = parts.indexOf(current);
-        var before = at > 0 ? parts[at - 1] : null;
-        var after = at >= 0 && at < parts.length - 1 ? parts[at + 1] : null;
-        if (!before && !after) return false;
-        if (before) prev = { post: before, label: 'Part ' + postSeriesEntry(before, entry.name).part };
-        if (after) next = { post: after, label: 'Part ' + postSeriesEntry(after, entry.name).part };
-        return true;
-    });
-
-    var names = postSeriesList(current).map(function(e) { return e && e.name; }).filter(Boolean);
-    function fallback(post, label) {
-        var leaves = names.length && !names.some(function(name) { return postSeriesEntry(post, name); });
-        return { post: post, label: leaves ? label + ', outside the series' : label };
-    }
-    if (!prev && older && !(next && next.post === older)) prev = fallback(older, 'Older');
-    if (!next && newer && !(prev && prev.post === newer)) next = fallback(newer, 'Newer');
-    return { prev: prev, next: next };
-}
-
-/**
- * Fills the end band's "Up next" slot from postNeighbours, or removes the
- * slot when the post has no neighbours to offer (a draft, or a failed
- * posts.json). Each link is a data-live-under host: js/live-covers.js
- * runs the linked post's own sketch beneath its text on hover, finding
- * the post from data-live-href, so keep both attributes. The arrow sits
- * on the side it points to: before "Older", after "Newer".
- */
-function fillUpNext(slot, posts, current) {
-    var pair = current ? postNeighbours(posts, current) : { prev: null, next: null };
-    if (!pair.prev && !pair.next) {
-        slot.parentNode.removeChild(slot);
-        return;
-    }
-    var root = siteRootPrefix();
-    function link(side, cls) {
-        if (!side) return '<span class="post-pagination-spacer"></span>';
-        var arrow = '<span class="post-pagination-arrow" aria-hidden="true">' + (cls === 'prev' ? '&larr;' : '&rarr;') + '</span>';
-        return '<a href="' + krEscapeHtml(root + (side.post.url || '')) + '" class="post-pagination-link post-pagination-' + cls + '"' +
-            ' data-live="" data-live-under data-live-href="' + krEscapeHtml(side.post.url || '') + '">' +
-            '<span class="post-pagination-label">' +
-                (cls === 'prev' ? arrow + ' ' + side.label : side.label + ' ' + arrow) +
-            '</span>' +
-            '<span class="post-pagination-title">' + krEscapeHtml(side.post.title) + '</span>' +
-            '</a>';
-    }
-    slot.querySelector('.post-pagination').innerHTML = link(pair.prev, 'prev') + link(pair.next, 'next');
-}
-
-/* Custom giscus themes matching the site palette (css/giscus-*.css).
-   giscus only accepts absolute https URLs here, so the production
-   domain is hardcoded; local previews get the stock themes. */
-function giscusTheme() {
-    var mode = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    if (krIsLocalhost()) return mode;
-    return 'https://www.kenreid.co.uk/css/giscus-' + mode + '.css';
-}
-
-/**
- * The comments section (giscus, backed by GitHub Discussions), built and
- * returned for the caller to place: the last slot of a post's end band,
- * or after a story's More Stories cards (renderGiscusComments). The
- * widget script runs once the section is in the document.
- *
- * Requires the giscus app on the repo (https://github.com/apps/giscus);
- * without it the widget shows an error banner inside this section and
- * nothing else on the page is affected.
- *
- * The theme follows the site's: a MutationObserver on <html data-theme>
- * tells the widget whenever the theme changes, however it changed (the
- * toggle, another tab, a script). The old sync listened for clicks on the
- * toggle and waited 50ms for the attribute to flip, which missed every
- * other route and raced the toggle's own view transition.
- */
-function buildGiscusSection() {
-    var section = document.createElement('section');
-    section.id = 'giscus-comments';
-    section.className = 'giscus-comments';
-    section.setAttribute('aria-label', 'Comments');
-    section.innerHTML =
-        '<div class="kr-comments-head">' +
-            '<h2>Comments</h2>' +
-            '<button type="button" class="kr-comments-refresh" title="Reload to show new comments and reactions">' +
-                '<span class="kr-refresh-icon" aria-hidden="true">&#x21bb;</span>Refresh' +
-            '</button>' +
-        '</div>' +
-        '<div class="kr-comments-body"></div>';
-
-    // giscus is a static embed of GitHub Discussions — nothing pushes
-    // new comments/reactions to an open page. mountGiscus() is reused
-    // by the Refresh button to re-fetch the whole widget on demand.
-    function mountGiscus() {
-        var body = section.querySelector('.kr-comments-body');
-        body.innerHTML = '';
-        var script = document.createElement('script');
-        script.src = 'https://giscus.app/client.js';
-        script.async = true;
-        script.crossOrigin = 'anonymous';
-        var config = {
-            'data-repo': 'DrKenReid/DrKenReid.github.io',
-            'data-repo-id': 'MDEwOlJlcG9zaXRvcnkyMjg0MTkzNDU=',
-            'data-category': 'Announcements',
-            'data-category-id': 'DIC_kwDODZ1nEc4DAtHj',
-            'data-mapping': 'pathname',
-            'data-strict': '0',
-            'data-reactions-enabled': '1',
-            'data-emit-metadata': '0',
-            'data-input-position': 'bottom',
-            'data-theme': giscusTheme(),
-            'data-lang': 'en',
-            'data-loading': 'lazy'
-        };
-        for (var key in config) {
-            script.setAttribute(key, config[key]);
-        }
-        body.appendChild(script);
-    }
-    mountGiscus();
-
-    section.querySelector('.kr-comments-refresh').addEventListener('click', function() {
-        var btn = this;
-        btn.classList.add('is-spinning');
-        setTimeout(function() { btn.classList.remove('is-spinning'); }, 850);
-        mountGiscus();
-    });
-
-    if ('MutationObserver' in window) {
-        new MutationObserver(function() {
-            var frame = section.querySelector('iframe.giscus-frame');
-            if (!frame || !frame.contentWindow) return;
-            frame.contentWindow.postMessage(
-                { giscus: { setConfig: { theme: giscusTheme() } } },
-                'https://giscus.app'
-            );
-        }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    }
-    return section;
-}
-
-/** Comments at the end of a short story, after its More Stories cards. */
-function renderGiscusComments() {
-    var storyPost = document.querySelector('.story-post');
-    if (!storyPost || document.getElementById('giscus-comments')) return;
-    storyPost.appendChild(buildGiscusSection());
-}
-
-/**
- * The end band: everything after a post's last word, in one
- * <footer class="kr-post-end"> at the end of .blog-post, in this order:
- *
- *   a. end mark     .kr-post-end__mark > .kr-fin (the ⁂). The reading
- *                   progress bar measures to it, so reaching it reads 100%.
- *   b. sign-off     .kr-signoff (buildSignOff): who wrote it and three
- *                   routes onward (KR_ROUTES), Subscribe and Coffee, the
- *                   share row (from 1360px), the disclaimer as fine print.
- *   b+. my shelf    section.kr-post-shelf, only on a post with `shelf` in
- *                   posts.json: my ratings and saved passages for the
- *                   authors it names, filled by js/post-shelf.js.
- *   c. up next      nav.kr-upnext: the pager, series-aware (postNeighbours,
- *                   fillUpNext). Each link is a data-live-under sketch host.
- *   d. related      .kr-post-end__related: the post's related-posts block,
- *                   moved in from where the generator bakes it (a draft's
- *                   is rendered here at runtime).
- *   e. comments     #giscus-comments (buildGiscusSection).
- *
- * Why this order: it runs from this post outward. The mark closes the
- * piece; the sign-off belongs to the piece (who wrote it, how to follow,
- * how to pass it on); then the one obvious next read, then a wider choice,
- * and last the conversation, which is open-ended and can be long, so
- * nothing useful sits below it. The disclaimer is fine print inside the
- * sign-off rather than a line of its own between sections.
- *
- * Why one band built here: these pieces used to be inserted one at a time
- * by five functions, each placing itself relative to whichever of the
- * others happened to exist yet, so their order depended on which promise
- * settled first. Now the slots are created together, in order, before any
- * data arrives, and each is filled in place: the pager and the sign-off's
- * routes when posts.json answers, the related cards when they are ready.
- * A slot with nothing to show (no neighbours) removes itself.
- *
- * Returns a promise that settles once the data-driven slots are filled,
- * for tests; nothing on the page waits for it.
- */
-function renderPostEnd() {
-    var blogPost = document.querySelector('.blog-post');
-    if (!blogPost) return Promise.resolve();
-    if (blogPost.querySelector('.kr-post-end')) return Promise.resolve();
-
-    var end = document.createElement('footer');
-    end.className = 'kr-post-end';
-
-    // a. End mark
-    var mark = document.createElement('div');
-    mark.className = 'kr-post-end__slot kr-post-end__mark';
-    mark.innerHTML = '<div class="kr-fin" aria-hidden="true">⁂</div>';
-    end.appendChild(mark);
-
-    // b. Sign-off
-    var signOff = buildSignOff();
-    end.appendChild(signOff);
-
-    // c. Up next
-    var upNext = document.createElement('nav');
-    upNext.className = 'kr-post-end__slot kr-upnext';
-    upNext.setAttribute('aria-labelledby', 'kr-upnext-title');
-    upNext.innerHTML = '<h2 class="kr-post-end__title" id="kr-upnext-title">Up next</h2>' +
-        '<div class="post-pagination"></div>';
-    end.appendChild(upNext);
-
-    // d. Related posts
-    var related = document.createElement('div');
-    related.className = 'kr-post-end__slot kr-post-end__related';
-    end.appendChild(related);
-
-    // e. Comments
-    var comments = buildGiscusSection();
-    comments.classList.add('kr-post-end__slot');
-    end.appendChild(comments);
-
-    // The comments' second door: replies to my Bluesky post about this
-    // post (js/bluesky-replies.js), in the comments section over giscus.
-    // data/bluesky.json says which Bluesky post that is, and it is read
-    // only once the comments are within 1250px of the window, the
-    // distance at which Chrome starts giscus's lazy frame. The script,
-    // and its one request to Bluesky, follow only when this post has an
-    // entry, so a post that was never shared asks Bluesky nothing.
-    var bskyNear = function() {
-        var slug = resolveCurrentPostFileName().replace(/\.html$/, '');
-        krFetchJson('data/bluesky.json').then(function(data) {
-            var share = ((data && data.posts) || []).filter(function(p) { return p.slug === slug; })[0];
-            if (!share || comments.querySelector('.kr-bsky-replies')) return;
-            var slot = document.createElement('div');
-            slot.className = 'kr-bsky-replies';
-            slot.setAttribute('data-bsky-uri', share.uri);
-            slot.setAttribute('data-bsky-url', share.url);
-            comments.insertBefore(slot, comments.querySelector('.kr-comments-body'));
-            var sc = document.createElement('script');
-            sc.src = siteRootPrefix() + 'js/bluesky-replies.js?v=20261110a';
-            document.head.appendChild(sc);
-        }).catch(function() {});
-    };
-    if ('IntersectionObserver' in window) {
-        var bskyWatch = new IntersectionObserver(function(entries) {
-            if (!entries.some(function(e) { return e.isIntersecting; })) return;
-            bskyWatch.disconnect();
-            bskyNear();
-        }, { rootMargin: '1250px 0px' });
-        bskyWatch.observe(comments);
-    } else {
-        bskyNear();
-    }
-
-    blogPost.appendChild(end);
-
-    var neighbours = loadBlogPosts().then(function(posts) {
-        var current = postByFile(posts, resolveCurrentPostFileName());
-        signOff.setRoutes(postRoutes(current));
-        fillUpNext(upNext, posts, current);
-        // From my shelf, between the sign-off and Up next: only a post
-        // whose posts.json record names authors in `shelf` gets the slot
-        // and the script that fills it (js/post-shelf.js, which shows the
-        // slot once it has something in it and removes it otherwise). The
-        // newsletter pop-up steps down for the slot by its class.
-        if (current && current.shelf && current.shelf.length) {
-            var shelf = document.createElement('section');
-            shelf.className = 'kr-post-end__slot kr-post-shelf';
-            shelf.hidden = true;
-            end.insertBefore(shelf, signOff.nextSibling);
-            var shelfScript = document.createElement('script');
-            shelfScript.src = siteRootPrefix() + 'js/post-shelf.js?v=20261110a';
-            shelfScript.onerror = function() { if (shelf.parentNode) shelf.parentNode.removeChild(shelf); };
-            document.head.appendChild(shelfScript);
-        }
-    }).catch(function() {
-        if (upNext.parentNode) upNext.parentNode.removeChild(upNext);
-    });
-
-    function dropEmptyRelated() {
-        if (related.parentNode && !related.querySelector('.related-posts')) related.parentNode.removeChild(related);
-    }
-    var cards = ensureRelatedPostsSection(related).then(function() {
-        dropEmptyRelated();
-        renderRelatedSeriesChips();
-    }).catch(dropEmptyRelated);
-
-    return Promise.all([neighbours, cards]);
-}
-
 /**
  * The reading-progress bar along the top of a post or story. It runs
  * from the article's top reaching the top of the window to the end mark
@@ -3406,312 +2729,6 @@ function renderPostToc() {
             // Retire in step with the share rail on the other side of the page.
             toc.classList.toggle('is-visible', rect.top < viewportHeight * 0.5 && !passed);
         };
-    });
-}
-
-/**
- * Citation previews: hovering or focusing a [n] reference shows the full
- * citation in a floating card instead of forcing a jump. Escape hides it.
- *
- * On a touch screen (hover: none) there is no hover, and a tap on [n]
- * used to drop the reader thousands of pixels down into the reference
- * list. There the first tap shows the card instead, with a "Go to
- * reference" link; a second tap on the same citation, or the link,
- * makes the jump, and a tap anywhere else, a scroll or Escape closes
- * it. The card copies the reference's own markup, minus its jargon
- * <abbr>s and its back link (initReferenceBackLinks).
- */
-function initCitePreviews() {
-    var refs = document.querySelectorAll('.blog-post a.cite-ref');
-    if (!refs.length) return;
-
-    var tip = document.createElement('div');
-    tip.className = 'cite-preview';
-    tip.setAttribute('role', 'tooltip');
-    document.body.appendChild(tip);
-    var hideTimer = null, anchored = null;
-    var wide = krWidePost();
-    var touch = window.matchMedia ? window.matchMedia('(hover: none)') : { matches: false };
-    var tapped = null;     // the citation whose card a tap opened
-
-    function show(anchor, withLink) {
-        var href = anchor.getAttribute('href') || '';
-        if (href.charAt(0) !== '#') return false;
-        // A citation whose sidenote is showing beside it lights the note
-        // up instead (initPostSidenotes marks it data-kr-note="beside"); a
-        // second copy would float over the text. Every other citation, a
-        // repeat of a reference or one whose note was too far down to
-        // show, gets the card.
-        if (wide.matches && anchor.getAttribute('data-kr-note') === 'beside') return false;
-        var target = document.getElementById(href.slice(1));
-        if (!target) return false;
-        tip.innerHTML = target.innerHTML;
-        // A jargon tooltip copied in with the reference would be a
-        // tooltip inside a tooltip; keep its words, drop the <abbr>.
-        Array.prototype.forEach.call(tip.querySelectorAll('abbr'), function(abbr) {
-            abbr.replaceWith(document.createTextNode(abbr.textContent));
-        });
-        Array.prototype.forEach.call(tip.querySelectorAll('.kr-ref-back'), function(back) {
-            back.parentNode.removeChild(back);
-        });
-        if (withLink) {
-            var go = document.createElement('a');
-            go.className = 'cite-preview__go';
-            go.href = href;
-            go.textContent = 'Go to reference';
-            go.addEventListener('click', hide);
-            tip.appendChild(go);
-        }
-        var rect = anchor.getBoundingClientRect();
-        tip.classList.add('is-visible');
-        // A tapped card docks at the foot of the screen (style.css), as a
-        // jargon card does on a phone: hung off a citation near the edge
-        // of a narrow screen it ran into that edge.
-        tip.classList.toggle('cite-preview--docked', !!withLink);
-        document.body.classList.toggle('kr-cite-docked', !!withLink);
-        if (withLink) {
-            if (anchored) anchored.style.anchorName = '';
-            anchored = null;
-            tip.style.left = tip.style.top = tip.style.maxWidth = '';
-            return true;
-        }
-        // Where the browser can anchor one element to another, the card
-        // hangs off the citation itself and flips below it when there is
-        // no room above; the arithmetic that follows is the fallback.
-        if (window.CSS && CSS.supports && CSS.supports('position-area', 'top')) {
-            if (anchored && anchored !== anchor) anchored.style.anchorName = '';
-            anchor.style.anchorName = '--kr-cite';
-            anchored = anchor;
-            tip.style.left = tip.style.top = '';
-            return true;
-        }
-        var width = Math.min(420, (window.innerWidth || 1000) - 24);
-        tip.style.maxWidth = width + 'px';
-        var tipRect = tip.getBoundingClientRect();
-        var left = Math.max(12, Math.min(rect.left - tipRect.width / 2, (window.innerWidth || 1000) - tipRect.width - 12));
-        var top = rect.top - tipRect.height - 10;
-        if (top < 12) top = rect.bottom + 10;
-        tip.style.left = left + 'px';
-        tip.style.top = top + 'px';
-        return true;
-    }
-
-    function hide() {
-        clearTimeout(hideTimer);
-        tapped = null;
-        tip.classList.remove('is-visible');
-        document.body.classList.remove('kr-cite-docked');
-    }
-
-    function scheduleHide() {
-        if (tapped) return;
-        hideTimer = setTimeout(hide, 150);
-    }
-
-    function byKeyboard(a) {
-        try { return a.matches(':focus-visible'); } catch (e) { return true; }
-    }
-
-    Array.prototype.forEach.call(refs, function(a) {
-        // A tap fires mouseenter and focus before its click; on a touch
-        // screen only the click decides, or the card would already be
-        // open when the click came and the first tap would jump.
-        a.addEventListener('mouseenter', function() {
-            if (touch.matches) return;
-            clearTimeout(hideTimer);
-            show(a);
-        });
-        a.addEventListener('mouseleave', scheduleHide);
-        a.addEventListener('focus', function() {
-            if (touch.matches && !byKeyboard(a)) return;
-            clearTimeout(hideTimer);
-            show(a);
-        });
-        a.addEventListener('blur', scheduleHide);
-        a.addEventListener('click', function(e) {
-            if (!touch.matches) return;
-            if (tapped === a) { hide(); return; }       // second tap: jump
-            clearTimeout(hideTimer);
-            if (show(a, true)) {
-                e.preventDefault();
-                tapped = a;
-            }
-        });
-    });
-    tip.addEventListener('mouseenter', function() { clearTimeout(hideTimer); });
-    tip.addEventListener('mouseleave', scheduleHide);
-    document.addEventListener('click', function(e) {
-        if (!tapped) return;
-        var t = e.target;
-        if (tip.contains(t) || (t.closest && t.closest('a.cite-ref'))) return;
-        hide();
-    });
-    window.addEventListener('scroll', hide, { passive: true });
-    document.addEventListener('keydown', function(e) {
-        if ((e.key === 'Escape' || e.key === 'Esc') && tip.classList.contains('is-visible')) hide();
-    });
-}
-
-/**
- * Ratings dot plots (.kr-dotplot, style.css "Ratings dot plot"): each row
- * becomes a link to its review, and hovering or focusing a row lights it
- * up and shows a card above it with the book's year, its place in the
- * ranking, both ratings and the gap between them. The row's own text
- * (with its .sr-only sentence) already says all of that to a screen
- * reader, so the card is aria-hidden. A row finds its review by
- * data-href, or by data-rank: the post heading that starts "<rank>.".
- *
- * As with citation previews: Escape or leaving the row puts the card
- * away, the pointer can move onto the card without losing it, and on a
- * touch screen the first tap shows the card with a "Read the review"
- * link and a second tap on the same row makes the jump.
- */
-/** 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st. */
-function krOrdinal(n) {
-    var s = ['th', 'st', 'nd', 'rd'], v = n % 100;
-    return n + (s[(v - 20) % 10] || s[v] || s[0]);
-}
-
-/** A dot plot row's gap in words, and the kr-delta class that colours it:
- * the sign is in the words too, so the colour is never the only cue. */
-function krDotplotGap(me, crowd) {
-    var gap = Math.round((me - crowd) * 100) / 100;
-    if (gap === 0) return { text: 'Level with Goodreads', cls: 'kr-delta--zero' };
-    return {
-        text: Math.abs(gap).toFixed(2) + (gap > 0 ? ' above' : ' below') + ' Goodreads',
-        cls: gap > 0 ? 'kr-delta--up' : 'kr-delta--down'
-    };
-}
-
-function initDotplots() {
-    var plots = document.querySelectorAll('.blog-post .kr-dotplot');
-    if (!plots.length) return;
-    var touch = window.matchMedia ? window.matchMedia('(hover: none)') : { matches: false };
-    var headings = document.querySelectorAll('.blog-post h2[id], .blog-post h3[id]');
-
-    function reviewHref(li) {
-        if (li.getAttribute('data-href')) return li.getAttribute('data-href');
-        var rank = li.getAttribute('data-rank');
-        if (!rank) return '';
-        for (var i = 0; i < headings.length; i++) {
-            if (headings[i].textContent.trim().indexOf(rank + '.') === 0) return '#' + headings[i].id;
-        }
-        return '';
-    }
-    function value(li, name) {
-        return parseFloat(getComputedStyle(li).getPropertyValue(name)) || 0;
-    }
-
-    Array.prototype.forEach.call(plots, function(plot) {
-        var list = plot.querySelector('.kr-dotplot__rows');
-        if (!list || plot.querySelector('.kr-dotplot__card')) return;
-        var rows = list.querySelectorAll('li');
-        var card = document.createElement('div');
-        card.className = 'kr-dotplot__card kr-offstage';
-        card.setAttribute('aria-hidden', 'true');
-        plot.appendChild(card);
-        var active = null, tapped = null, hideTimer = null;
-
-        function show(li, withLink) {
-            clearTimeout(hideTimer);
-            if (active && active !== li) active.classList.remove('is-active');
-            active = li;
-            li.classList.add('is-active');
-            list.classList.add('has-active');
-            var label = li.querySelector('.kr-dotplot__label em');
-            var me = value(li, '--kr-dot-me'), crowd = value(li, '--kr-dot-crowd');
-            var gap = krDotplotGap(me, crowd);
-            var rank = parseInt(li.getAttribute('data-rank'), 10);
-            var year = li.getAttribute('data-year');
-            var href = reviewHref(li);
-            card.innerHTML =
-                '<p class="kr-dotplot__card-title"><em>' + krEscapeHtml(label ? label.textContent : '') + '</em>' +
-                (year ? ' <span>(' + krEscapeHtml(year) + ')</span>' : '') + '</p>' +
-                (rank ? '<p class="kr-dotplot__card-rank">Ranked ' + krOrdinal(rank) + ' of ' + rows.length + '</p>' : '') +
-                '<p class="kr-dotplot__card-vals"><span class="kr-dotplot__card-me">Me ' + krEscapeHtml(String(me)) + '</span>' +
-                '<span class="kr-dotplot__card-crowd">Goodreads ' + krEscapeHtml(crowd.toFixed(2)) + '</span></p>' +
-                '<p class="kr-dotplot__card-gap ' + gap.cls + '">' + gap.text + '</p>' +
-                (withLink && href ? '<a class="kr-dotplot__card-go" href="' + krEscapeHtml(href) + '">Read the review</a>' : '');
-            var go = card.querySelector('.kr-dotplot__card-go');
-            if (go) {
-                card.removeAttribute('aria-hidden');
-                go.addEventListener('click', hide);
-            } else {
-                card.setAttribute('aria-hidden', 'true');
-            }
-            card.classList.add('is-visible');
-            // Above the row, centred on the middle of its two dots, kept
-            // inside the figure; below the row when there is no room above.
-            var box = plot.getBoundingClientRect(), r = li.getBoundingClientRect();
-            var dots = li.querySelectorAll('.kr-dotplot__dot');
-            var a = dots[0].getBoundingClientRect(), b = dots[dots.length - 1].getBoundingClientRect();
-            var mid = (a.left + a.right + b.left + b.right) / 4 - box.left;
-            var w = card.offsetWidth, h = card.offsetHeight;
-            var left = Math.max(0, Math.min(mid - w / 2, box.width - w));
-            var top = r.top - box.top - h - 6;
-            if (top < 0) top = r.bottom - box.top + 6;
-            card.style.left = left + 'px';
-            card.style.top = top + 'px';
-        }
-        function hide() {
-            clearTimeout(hideTimer);
-            tapped = null;
-            card.classList.remove('is-visible');
-            list.classList.remove('has-active');
-            if (active) active.classList.remove('is-active');
-            active = null;
-        }
-        function scheduleHide() {
-            if (tapped) return;
-            clearTimeout(hideTimer);
-            hideTimer = setTimeout(hide, 150);
-        }
-
-        Array.prototype.forEach.call(rows, function(li) {
-            var label = li.querySelector('.kr-dotplot__label');
-            var href = reviewHref(li);
-            if (label && href && label.tagName !== 'A') {
-                var link = document.createElement('a');
-                link.className = label.className;
-                link.href = href;
-                while (label.firstChild) link.appendChild(label.firstChild);
-                label.parentNode.replaceChild(link, label);
-                label = link;
-            }
-            li.addEventListener('mouseenter', function() { if (!touch.matches) show(li); });
-            li.addEventListener('mouseleave', scheduleHide);
-            if (label && label.tagName === 'A') {
-                label.addEventListener('focus', function() {
-                    var kb = true;
-                    try { kb = label.matches(':focus-visible'); } catch (e) {}
-                    if (!touch.matches || kb) show(li);
-                });
-                label.addEventListener('blur', scheduleHide);
-            }
-            // The whole row is the target; a click on the track follows the
-            // row's link as one on the title does.
-            li.addEventListener('click', function(e) {
-                var link = li.querySelector('a.kr-dotplot__label');
-                if (!link) return;
-                var onLink = !!(e.target.closest && e.target.closest('a.kr-dotplot__label'));
-                if (touch.matches && tapped !== li) {
-                    e.preventDefault();
-                    show(li, true);
-                    tapped = li;
-                    return;
-                }
-                hide();
-                if (!onLink) window.location.href = link.href;
-            });
-        });
-        card.addEventListener('mouseenter', function() { clearTimeout(hideTimer); });
-        card.addEventListener('mouseleave', scheduleHide);
-        document.addEventListener('click', function(e) {
-            if (tapped && !plot.contains(e.target)) hide();
-        });
-        document.addEventListener('keydown', function(e) {
-            if ((e.key === 'Escape' || e.key === 'Esc') && card.classList.contains('is-visible')) hide();
-        });
     });
 }
 
@@ -3990,6 +3007,11 @@ function renderTitleRssLink() {
  * published post and every draft has an opener (apply_post_opener.py
  * --check fails CI on a post without one); a page with none keeps its
  * written date as it is.
+ *
+ * A post changed in substance since it was published says so ahead of
+ * its tags, "Updated 12 Nov 2026" (span.kr-post-updated around a <time>),
+ * from the `updated` field of its posts.json record: the date the
+ * JSON-LD and the sitemap already give, which no reader could see.
  */
 function renderPostMeta() {
     var meta = document.querySelector('.blog-post .blog-meta');
@@ -4029,6 +3051,16 @@ function renderPostMeta() {
     loadBlogPosts().then(function(posts) {
         var post = postByFile(posts, resolveCurrentPostFileName());
         if (post && post.tags && post.tags.length && post.tags.join('\n') !== written.join('\n')) draw(post.tags);
+        // Both are YYYY-MM-DD, which compares as text.
+        if (!post || !post.updated || !(post.updated > post.date)) return;
+        var updated = document.createElement('span');
+        updated.className = 'kr-post-updated';
+        updated.innerHTML = 'Updated <time datetime="' + krEscapeHtml(post.updated) + '">' +
+            krEscapeHtml(krParsePostDate(post.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) +
+            '</time>';
+        var before = meta.querySelector('.blog-tag, .kr-title-rss');
+        meta.insertBefore(updated, before);
+        meta.insertBefore(document.createTextNode(' '), before);
     }).catch(function() {});
 }
 
@@ -4053,33 +3085,6 @@ function relatedSeriesChipText(post, current) {
 }
 
 /**
- * Series chips on related-post cards (both baked and runtime-rendered),
- * worded by relatedSeriesChipText.
- */
-function renderRelatedSeriesChips() {
-    var cards = document.querySelectorAll('.related-posts .blog-card');
-    if (!cards.length) return;
-    loadBlogPosts().then(function(posts) {
-        var byFile = {};
-        posts.forEach(function(p) {
-            byFile[(p.url || '').split('/').pop()] = p;
-        });
-        var current = postByFile(posts, resolveCurrentPostFileName());
-        Array.prototype.forEach.call(cards, function(card) {
-            var imgWrap = card.querySelector('.blog-card-img');
-            if (!imgWrap || imgWrap.querySelector('.kr-series-chip')) return;
-            var file = (card.getAttribute('href') || '').split('/').pop().split('#')[0];
-            var text = relatedSeriesChipText(byFile[file], current);
-            if (!text) return;
-            var chip = document.createElement('span');
-            chip.className = 'kr-series-chip';
-            chip.textContent = text;
-            imgWrap.appendChild(chip);
-        });
-    }).catch(function() {});
-}
-
-/**
  * Everything a blog post gets around its text: the meta line (tags and
  * RSS), the end band (renderPostEnd, built before the progress bar so the
  * bar has its end mark to measure to), the newsletter pop-up (before
@@ -4093,8 +3098,8 @@ function renderBlogPostEssentials() {
 
     renderTitleRssLink();
     renderPostMeta();
-    renderPostEnd();
-    renderNewsletterPopup();
+    krPostEndFrame();
+    krPostEndLater();
     krWatchPostRead();
     krMarkReadCards(document);
     renderReadingProgress();
@@ -4102,36 +3107,8 @@ function renderBlogPostEssentials() {
     renderHeadingAnchors();
     renderSeriesNav();
     initReferenceBackLinks();
-    initCitePreviews();
-    initDotplots();
+    krPostExtrasLater();
     initDiagrams();
-}
-
-/**
- * "More stories" cards at the end of a short story, drawn from
- * data/stories.json (never from blog posts.json — fiction stays with
- * fiction). Resolves once the section is in the DOM (or skipped).
- */
-function renderMoreStories() {
-    var storyPost = document.querySelector('.story-post');
-    if (!storyPost || storyPost.querySelector('.more-stories')) return Promise.resolve();
-
-    var currentFileName = resolveCurrentPostFileName();
-    return krFetchJson('data/stories.json')
-        .then(function(stories) {
-            var others = (Array.isArray(stories) ? stories : []).filter(function(s) {
-                return (s.url || '').split('/').pop() !== currentFileName;
-            }).slice(0, 3);
-            if (!others.length) return;
-
-            var section = document.createElement('div');
-            section.className = 'related-posts more-stories';
-            section.innerHTML = '<h2>More stories</h2><div class="row related-posts-grid"></div>';
-            var grid = section.querySelector('.related-posts-grid');
-            others.forEach(function(s) { grid.appendChild(createBlogCardElement(s)); });
-            storyPost.appendChild(section);
-        })
-        .catch(function() {});
 }
 
 /**
@@ -4145,14 +3122,7 @@ function renderStoryPostEssentials() {
     if (!storyPost) return;
 
     renderReadingProgress();
-
-    renderMoreStories().then(function() {
-        renderBlogThanksCta();
-        renderGiscusComments();
-    }).catch(function() {
-        renderBlogThanksCta();
-        renderGiscusComments();
-    });
+    krPostEndLater();
 }
 
 /** Folds a post's first jargon/glossary box into a closed <details>. */
@@ -4577,7 +3547,7 @@ function initCopyQuotes() {
  *              its label and blurb do not hold, as the palette's tags.
  *              Only what the page has: a CV to download, an RSS link.
  *
- * Who reads what: renderFooter reads label, href, inFooter and parent; palette.js
+ * Who reads what: krFooterHtml reads label, href, inFooter and parent; palette.js
  * reads label, href, blurb, also and inPalette (it swaps a few blurbs for
  * live counts once its data loads); renderHeader reads nothing, see its
  * note. tests/js/site-chrome.test.js checks every href exists.
@@ -4607,22 +3577,34 @@ var KR_PAGES = [
         also: 'interactive demos simulations algorithms live canvas' },
     { key: 'contact', label: 'Contact', href: 'contact.html', blurb: 'Get in touch', inFooter: 'explore', inPalette: true,
         also: 'email message linkedin instagram bluesky' },
+    { key: 'subscribe', label: 'Subscribe', href: 'subscribe.html', blurb: 'New posts by email, and the RSS feeds', inFooter: 'fine', inPalette: true,
+        also: 'newsletter substack rss feed follow' },
     { key: 'colophon', label: 'Colophon', href: 'colophon.html', blurb: 'How this site is built, measured', inFooter: 'fine', inPalette: true },
     { key: 'privacy', label: 'Privacy', href: 'privacy.html', blurb: 'What this site collects and the services it uses', inFooter: 'fine', inPalette: true,
         also: 'cookies analytics tracking' }
 ];
 
 /**
- * Site footer into #targetId: tagline, socials, the Explore column and the
- * fine print (both from KR_PAGES), the three latest posts (from
- * posts.json) and the command palette hint.
+ * The footer as a string: tagline, socials, the Explore column and the
+ * fine print (both from KR_PAGES), the "Latest writing" column with a
+ * link to every post standing in until posts.json arrives (krBindFooter),
+ * and the command palette hint. Pure, like krHeaderHtml, and run by the
+ * page generator to bake the footer into tracked pages (between the
+ * "site-footer" markers). opts:
+ *   prefix   path from the page to the site root ('../' in a post, './' at
+ *            the top level, '/' where data-kr-root says so)
+ *   share    whether the fine print ends with "Share this page" (every page
+ *            but a post or story, which has the share tab, rail and sheet)
+ *   year     the copyright year
+ * The fine print ends with the RSS link.
  */
-function renderFooter(targetId) {
-    var el = document.getElementById(targetId);
-    if (!el) return;
-
-    var year = new Date().getFullYear();
-    var prefix = siteRootPrefix() || './';
+function krFooterHtml(opts) {
+    var o = opts || {};
+    var prefix = o.prefix || './';
+    var fine = ['<a href="/feed.xml">RSS</a>'];
+    if (o.share) {
+        fine.push('<button type="button" class="kr-footer-share">Share this page</button>');
+    }
 
     function pageLink(p) {
         return '<a href="' + prefix + p.href + '">' + krEscapeHtml(p.label) + '</a>';
@@ -4658,7 +3640,7 @@ function renderFooter(targetId) {
         '<a href="https://www.last.fm/user/GoheX" aria-label="Last.fm"><i class="fa fa-lastfm" aria-hidden="true"></i></a>' +
         '<a href="/feed.xml" aria-label="RSS Feed"><i class="ti-rss" aria-hidden="true"></i></a>';
 
-    el.innerHTML = '<footer class="footer-area kr-footer"><div class="container">' +
+    return '<footer class="footer-area kr-footer"><div class="container">' +
         '<div class="kr-footer-grid">' +
         '<div class="kr-footer-col">' +
         '<div class="kr-footer-brand">Ken<span>.</span></div>' +
@@ -4668,22 +3650,46 @@ function renderFooter(targetId) {
         '<div class="kr-footer-col"><div class="kr-footer-heading">Explore</div><ul class="kr-footer-nav">' +
         exploreItems() + '</ul></div>' +
         '<div class="kr-footer-col"><div class="kr-footer-heading">Latest writing</div>' +
-        '<ul class="kr-footer-posts" id="kr-footer-posts"><li>&hellip;</li></ul>' +
+        '<ul class="kr-footer-posts" id="kr-footer-posts"><li><a href="' + prefix + 'blog.html">All posts</a></li></ul>' +
         '<p class="kr-footer-hint">Press <kbd class="kr-palette-kbd"><kbd class="kr-kbd-mod">Ctrl</kbd> <kbd>K</kbd></kbd> to search everything.</p>' +
         '</div>' +
         '</div>' +
         '<div class="kr-footer-bottom">' +
-        '<p>Copyright &copy; ' + year + ' Ken Reid. Photographs &copy; Ken Reid, all rights reserved.</p>' +
+        '<p>Copyright &copy; ' + (o.year || '') + ' Ken Reid. Photographs &copy; Ken Reid, all rights reserved.</p>' +
         // Only pages the Explore column does not list: a page is in one
         // footer slot (inFooter), never two.
-        '<p>' + pageLinks('fine').concat('<a href="/feed.xml">RSS</a>').join(' &middot; ') + '</p>' +
+        '<p>' + pageLinks('fine').concat(fine).join(' &middot; ') + '</p>' +
         '</div>' +
         '</div></footer>';
+}
+
+/**
+ * Binds the footer in `el` (baked into the page or just built): the
+ * copyright year (a baked page keeps the year it was written in until
+ * then), the Command key on a Mac, "Share this page", and the three latest
+ * posts, which replace the standing link once posts.json arrives.
+ */
+function krBindFooter(el, prefix, year) {
+    var line = el.querySelector('.kr-footer-bottom p');
+    var stamp = line && line.firstChild;
+    if (stamp && stamp.nodeType === 3 && stamp.nodeValue.indexOf('Copyright © ' + year + ' ') !== 0) {
+        stamp.nodeValue = stamp.nodeValue.replace(/\b(19|20)\d\d\b/, String(year));
+    }
 
     krLabelModKeys(el);
 
+    var share = el.querySelector('.kr-footer-share');
+    if (share) {
+        share.addEventListener('click', function() {
+            krSharePage(function() {
+                share.textContent = 'Link copied';
+                setTimeout(function() { share.textContent = 'Share this page'; }, 1800);
+            });
+        });
+    }
+
     loadBlogPosts().then(function(posts) {
-        var ul = document.getElementById('kr-footer-posts');
+        var ul = el.querySelector('#kr-footer-posts');
         if (!ul || !posts || !posts.length) return;
         ul.innerHTML = posts.slice(0, 3).map(function(p) {
             var href = krEscapeHtml(prefix + (p.url || ''));
@@ -4694,8 +3700,32 @@ function renderFooter(targetId) {
         // Said, rather than an empty column under "Latest writing". The
         // note takes the date line's style and the link the titles'
         // (.kr-footer-posts span and a, style.css §18).
-        krLoadFailed(document.getElementById('kr-footer-posts'), 'Could not load this just now.');
+        krLoadFailed(el.querySelector('#kr-footer-posts'), 'Could not load this just now.');
     });
+}
+
+/**
+ * Site footer into #targetId. A page whose slot already holds the footer
+ * (baked in, between the "site-footer" markers) is bound as it stands; an
+ * empty slot gets it built here, the same markup either way. On every page
+ * but a post or story the fine print ends with a "Share this page" button
+ * (krSharePage) that reads "Link copied" for a moment where sharing meant
+ * copying.
+ */
+function renderFooter(targetId) {
+    var el = document.getElementById(targetId);
+    if (!el) return;
+
+    var year = new Date().getFullYear();
+    var prefix = siteRootPrefix() || './';
+    if (!el.querySelector('.kr-footer')) {
+        el.innerHTML = krFooterHtml({
+            prefix: prefix,
+            share: !document.querySelector('.blog-post, .story-post'),
+            year: year
+        });
+    }
+    krBindFooter(el, prefix, year);
 }
 
 /* Paragraphs that are not the opening of the piece, whatever their
@@ -5125,250 +4155,6 @@ function krBlueskyPermalink(post) {
 }
 
 /**
- * Recent Bluesky posts as .bsky-post-card cards in `el`: skeleton cards
- * straight away, then up to opts.limit (default 5) of Ken's own posts,
- * with their text, date, avatar and attached images. Reposts are skipped
- * (see krBlueskyPosts). Every field from the API is escaped before it
- * touches the page. An empty feed or a failed request leaves a line with
- * a link to the profile instead. Returns the promise, for tests.
- */
-function renderBlueskyFeed(el, opts) {
-    if (!el) return Promise.resolve();
-    var limit = (opts && opts.limit) || 5;
-    var profileLink = '<a class="bsky-post-view-link" href="' + KR_BSKY_PROFILE + '" target="_blank" rel="noopener noreferrer">View on Bluesky</a>';
-
-    el.innerHTML = ('<div class="bsky-post-card"><span class="kr-skel-bar" style="width:35%;"></span>' +
-        '<span class="kr-skel-bar" style="width:92%;"></span>' +
-        '<span class="kr-skel-bar" style="width:78%;"></span></div>').repeat(Math.min(limit, 3));
-
-    function card(item) {
-        var post = item.post, record = post.record, author = post.author || {};
-        var handle = krEscapeHtml(author.handle || 'kenreid.co.uk');
-        var created = new Date(record.createdAt);
-        var date = isNaN(created) ? '' : created.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-        var profile = krEscapeHtml('https://bsky.app/profile/' + encodeURIComponent(author.handle || 'kenreid.co.uk'));
-
-        // Images ride either on the post itself or, on a quote post, as
-        // the media half of a record-with-media embed.
-        var embed = post.embed || {};
-        var media = embed.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.media : embed;
-        var images = media && media.$type === 'app.bsky.embed.images#view' ? (media.images || []).slice(0, 4) : [];
-        var imagesHtml = images.length
-            ? '<div class="bsky-post-images count-' + images.length + '">' + images.map(function(img) {
-                return '<img class="bsky-post-img" src="' + krEscapeHtml(img.thumb) + '" alt="' +
-                    krEscapeHtml(img.alt || 'Image attached to the post') + '" loading="lazy">';
-            }).join('') + '</div>'
-            : '';
-
-        return '<div class="bsky-post-card">' +
-            '<div class="bsky-post-header">' +
-            (author.avatar
-                ? '<a href="' + profile + '" target="_blank" rel="noopener noreferrer" aria-label="@' + handle + ' on Bluesky">' +
-                  '<img class="bsky-post-avatar" src="' + krEscapeHtml(author.avatar) + '" alt="" loading="lazy"></a>'
-                : '') +
-            '<div><div class="bsky-post-handle">@' + handle + '</div>' +
-            '<div class="bsky-post-date">' + krEscapeHtml(date) + '</div></div>' +
-            '</div>' +
-            '<p class="bsky-post-text">' + krEscapeHtml(record.text || '').replace(/\n/g, '<br>') + '</p>' +
-            imagesHtml +
-            '<div class="bsky-post-meta"><a class="bsky-post-view-link" href="' + krEscapeHtml(krBlueskyPermalink(post)) +
-            '" target="_blank" rel="noopener noreferrer">View on Bluesky &rarr;</a></div>' +
-            '</div>';
-    }
-
-    return krBlueskyPosts().then(function(items) {
-        el.innerHTML = items.length
-            ? items.slice(0, limit).map(card).join('')
-            : '<p class="bsky-post-meta text-center">No recent posts. ' + profileLink + '</p>';
-    }).catch(function() {
-        el.innerHTML = '<p class="bsky-post-meta text-center">Could not load posts. ' + profileLink + '</p>';
-    });
-}
-
-/* Timing for krQuoteRotator. FADE_MS is the body's opacity transition in
-   style.css (.kr-home-quote__body); the dwell is per word within bounds;
-   a passage longer than LONG_WORDS is set a size down
-   (.kr-home-quote__text--long), since the band holds the height of its
-   tallest quotation and a few paragraph-long passages would otherwise
-   size it for the two-line majority. */
-var KR_QUOTE = { FADE_MS: 340, DWELL_PER_WORD: 260, DWELL_MIN: 7000, DWELL_MAX: 16000, LONG_WORDS: 45, SWIPE_MIN: 50 };
-
-/**
- * A rotating quotation in the .kr-home-quote component: the homepage's
- * (index.html) and the literature page's band (js/literature.js), one
- * implementation for both. `section` is the component's root; its parts
- * are found by their component classes, so a page names only the root.
- * `quotes` is [{quote, author, book}]; opts.start is the first index.
- *
- * The contract, which WCAG 2.2.2 (Pause, Stop, Hide) is the reason for:
- *   - The countdown bar is the clock. The next quotation is drawn when the
- *     bar's animation ends, so the bar can never disagree with a timer,
- *     and anything that pauses the animation (the pause button, or the
- *     --hold modifier's hover and keyboard focus) pauses the rotation.
- *   - The pause button names the action it will take ("Pause the
- *     quotations", then "Resume the quotations"), with no aria-pressed: a
- *     pressed state on a button whose label also flips reads backwards.
- *   - Under prefers-reduced-motion nothing rotates and nothing fades; the
- *     arrows (and a swipe) still step through by hand. Turning the
- *     setting on mid-visit stops it too.
- *   - While it rotates by itself the quotation is aria-live="off", so a
- *     screen reader is not interrupted every few seconds; a change a
- *     reader asked for (an arrow, a swipe) is announced.
- *   - The band holds the height of its tallest quotation, measured, so a
- *     change never moves the page or the arrows under the pointer.
- * The attribution is the author and the book's title without its
- * Goodreads series bracket (krBookTitle), the title a link to the book on
- * Goodreads (krGoodreadsHref). While that link has the pointer or the
- * keyboard focus the band holds, so the link is never swapped out from
- * under the reader; the countdown starts again when they leave.
- */
-function krQuoteRotator(section, quotes, opts) {
-    if (!section || !quotes || !quotes.length) return;
-    var body = section.querySelector('.kr-home-quote__body');
-    var text = section.querySelector('.kr-home-quote__text');
-    var attr = section.querySelector('.kr-home-quote__attr');
-    if (!body || !text || !attr) return;
-    var controls = section.querySelector('.kr-home-quote__controls');
-    var toggle = section.querySelector('.kr-home-quote__toggle');
-    var bar = section.querySelector('.kr-home-quote__bar');
-    var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    var still = !!(reduceMotion && reduceMotion.matches);
-    var paused = false;
-    var held = false;
-    var count = quotes.length;
-    var start = ((((opts && opts.start) || 0) % count) + count) % count;
-    var pending = start, fading = null;
-
-    function line(q) {
-        // Middot, not a comma: in letterspaced caps, "Kahneman, Thinking,
-        // Fast and Slow" has two commas doing two different jobs.
-        if (!q.book) return krEscapeHtml(q.author);
-        return krEscapeHtml(q.author) + ' · <a class="kr-home-quote__book" href="' +
-            krEscapeHtml(krGoodreadsHref(q.book, q.author, q.g)) +
-            '" target="_blank" rel="noopener noreferrer">' + krEscapeHtml(krBookTitle(q.book).title) + '</a>';
-    }
-    function words(q) { return String(q.quote).split(/\s+/).length; }
-    function set(textEl, attrEl, q) {
-        textEl.textContent = '“' + q.quote + '”';
-        textEl.classList.toggle('kr-home-quote__text--long', words(q) > KR_QUOTE.LONG_WORDS);
-        attrEl.innerHTML = line(q);
-    }
-
-    // A hidden twin of the block takes every quotation in turn at the
-    // real width. Again on resize, since the line count changes with the
-    // width, and once the web fonts are in, since they decide it too.
-    function reserve() {
-        var ghost = body.cloneNode(true);
-        ghost.removeAttribute('id');
-        ghost.setAttribute('aria-hidden', 'true');
-        ghost.style.cssText = 'position:absolute;left:0;right:0;top:0;min-height:0;visibility:hidden;pointer-events:none;';
-        body.parentNode.appendChild(ghost);
-        var gt = ghost.querySelector('.kr-home-quote__text');
-        var ga = ghost.querySelector('.kr-home-quote__attr');
-        // Under reduced motion every transition lasts 0.01ms rather than
-        // none (style.css §21), so a class change starts a transition and
-        // a measurement taken at once reads the old size: a long passage
-        // was measured at full size, and the band held 134px too much.
-        // Inline and important, to outrank that rule.
-        [gt, ga].forEach(function(el) { el.style.setProperty('transition', 'none', 'important'); });
-        var tall = 0;
-        quotes.forEach(function(q) {
-            set(gt, ga, q);
-            tall = Math.max(tall, ghost.offsetHeight);
-        });
-        ghost.parentNode.removeChild(ghost);
-        body.style.minHeight = tall + 'px';
-    }
-
-    function show(n) {
-        var q = quotes[n];
-        set(text, attr, q);
-        if (still || !bar) return;
-        section.style.setProperty('--kr-quote-dwell',
-            Math.min(Math.max(words(q) * KR_QUOTE.DWELL_PER_WORD, KR_QUOTE.DWELL_MIN), KR_QUOTE.DWELL_MAX) + 'ms');
-        // Restart the countdown: drop the animation, reflow, restore it.
-        bar.style.animation = 'none';
-        void bar.offsetWidth;
-        bar.style.animation = '';
-    }
-
-    // One step, behind a fade: the words change at the bottom of it, where
-    // nobody sees them go. Steps count from where the fade is heading, not
-    // from what is on screen, so two quick presses move two quotations.
-    // `asked` is true for a reader's own step.
-    function step(d, asked) {
-        pending = ((pending + d) % count + count) % count;
-        body.setAttribute('aria-live', asked || paused || still ? 'polite' : 'off');
-        if (still) { show(pending); return; }
-        clearTimeout(fading);
-        body.style.opacity = '0';
-        fading = setTimeout(function() {
-            show(pending);
-            body.style.opacity = '1';
-        }, KR_QUOTE.FADE_MS);
-    }
-
-    function stop() {
-        still = true;
-        clearTimeout(fading);
-        body.style.opacity = '1';
-        section.classList.remove('kr-home-quote--running');
-        body.setAttribute('aria-live', 'polite');
-    }
-
-    show(start);
-    body.setAttribute('aria-live', still ? 'polite' : 'off');
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(reserve); else reserve();
-    var resized = null;
-    window.addEventListener('resize', function() {
-        clearTimeout(resized);
-        resized = setTimeout(reserve, 200);
-    });
-
-    if (controls) controls.hidden = false;
-    var prev = section.querySelector('.kr-home-quote__nav:not(.kr-home-quote__nav--next)');
-    var next = section.querySelector('.kr-home-quote__nav--next');
-    if (prev) prev.addEventListener('click', function() { step(-1, true); });
-    if (next) next.addEventListener('click', function() { step(1, true); });
-
-    var startX = 0;
-    section.addEventListener('touchstart', function(e) { startX = e.changedTouches[0].screenX; }, { passive: true });
-    section.addEventListener('touchend', function(e) {
-        var dx = startX - e.changedTouches[0].screenX;
-        if (Math.abs(dx) > KR_QUOTE.SWIPE_MIN) step(dx > 0 ? 1 : -1, true);
-    }, { passive: true });
-
-    if (still) return;
-    section.classList.add('kr-home-quote--running');
-    if (bar) bar.addEventListener('animationend', function() {
-        if (paused || still) return;
-        if (!held) { step(1, false); return; }
-        bar.style.animation = 'none';
-        void bar.offsetWidth;
-        bar.style.animation = '';
-    });
-    // Hold while the book link has the pointer or the focus.
-    var hold = function(on) { return function(e) {
-        if (e.target.closest && e.target.closest('.kr-home-quote__book')) held = on;
-    }; };
-    attr.addEventListener('mouseover', hold(true));
-    attr.addEventListener('mouseout', hold(false));
-    attr.addEventListener('focusin', hold(true));
-    attr.addEventListener('focusout', hold(false));
-    if (toggle) {
-        toggle.addEventListener('click', function() {
-            paused = !paused;
-            section.classList.toggle('kr-home-quote--paused', paused);
-            toggle.setAttribute('aria-label', paused ? 'Resume the quotations' : 'Pause the quotations');
-            body.setAttribute('aria-live', paused ? 'polite' : 'off');
-        });
-    }
-    if (reduceMotion && reduceMotion.addEventListener) {
-        reduceMotion.addEventListener('change', function(e) { if (e.matches) stop(); });
-    }
-}
-
-/**
  * The homepage "Now" strip (#now-strip): what Ken is reading, listening
  * to and posting. Reading and listening come from data/now.json (the
  * weekly live-data refresh), the Bluesky post from the shared feed
@@ -5484,69 +4270,6 @@ function updateLastfmStats() {
         var text = n >= 1000 ? (Math.floor(n / 100) / 10) + 'K+' : String(n);
         els.forEach(function(el) { el.textContent = text; });
     }).catch(function() {});
-}
-
-/**
- * Click-to-zoom inside any Magnific lightbox: click toggles ~2.4x zoom
- * anchored at the cursor, moving the pointer pans (via transform-origin),
- * clicking again or navigating resets. Touch: tap toggles, drag pans.
- *
- * The pan listeners exist only while a photograph is zoomed. Left on the
- * document permanently they ran a selector query on every mouse move on
- * every page, lightbox or not.
- */
-function initLightboxZoom() {
-    var ZOOM_CLASS = 'kr-zoomed';
-    var zoomed = null;
-
-    function setOrigin(img, clientX, clientY) {
-        var rect = img.getBoundingClientRect();
-        var x = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-        var y = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-        img.style.transformOrigin = x + '% ' + y + '%';
-    }
-
-    function onMouseMove(e) {
-        // Magnific swaps the <img> when the reader moves to the next
-        // photograph, which is also what ends the zoom.
-        if (!stillZoomed()) { stopPanning(); return; }
-        setOrigin(zoomed, e.clientX, e.clientY);
-    }
-    function onTouchMove(e) {
-        if (!stillZoomed()) { stopPanning(); return; }
-        if (e.touches && e.touches.length) setOrigin(zoomed, e.touches[0].clientX, e.touches[0].clientY);
-    }
-    function stillZoomed() {
-        return !!zoomed && zoomed.isConnected && zoomed.classList.contains(ZOOM_CLASS);
-    }
-    function startPanning(img) {
-        zoomed = img;
-        document.addEventListener('mousemove', onMouseMove, { passive: true });
-        document.addEventListener('touchmove', onTouchMove, { passive: true });
-    }
-    function stopPanning() {
-        zoomed = null;
-        document.removeEventListener('mousemove', onMouseMove, { passive: true });
-        document.removeEventListener('touchmove', onTouchMove, { passive: true });
-    }
-
-    document.addEventListener('click', function(e) {
-        var img = e.target.closest && e.target.closest('img.mfp-img');
-        if (!img) return;
-        e.preventDefault();
-        e.stopPropagation();
-        var wrap = document.querySelector('.mfp-wrap');
-        if (img.classList.contains(ZOOM_CLASS)) {
-            img.classList.remove(ZOOM_CLASS);
-            if (wrap) wrap.classList.remove('kr-zoom-wrap');
-            stopPanning();
-        } else {
-            setOrigin(img, e.clientX, e.clientY);
-            img.classList.add(ZOOM_CLASS);
-            if (wrap) wrap.classList.add('kr-zoom-wrap');
-            startPanning(img);
-        }
-    }, true);
 }
 
 /* ---- Utilities ---- */
@@ -5709,6 +4432,66 @@ function krCopyText(text, done) {
     }
 }
 
+var krAnnouncer = null;
+var krAnnounceTimer = null;
+
+/**
+ * Says `text` to a screen reader through the page's one polite status
+ * region: what a control did when its own label, changing under focus,
+ * is not reliably read out ("Copied", "Link copied"). Called with no
+ * text it only makes the region, which the DOMContentLoaded block does
+ * on every page: a region added at the moment it speaks is often not
+ * heard. Emptied first, so the same words said twice are read twice,
+ * and again a few seconds on, so they are not left at the foot of the
+ * page for a reader who gets there later.
+ */
+function krAnnounce(text) {
+    if (!krAnnouncer) {
+        krAnnouncer = document.createElement('div');
+        krAnnouncer.className = 'kr-sr-only';
+        krAnnouncer.setAttribute('role', 'status');
+        document.body.appendChild(krAnnouncer);
+    }
+    if (!text) return;
+    clearTimeout(krAnnounceTimer);
+    krAnnouncer.textContent = '';
+    krAnnounceTimer = setTimeout(function() {
+        krAnnouncer.textContent = text;
+        krAnnounceTimer = setTimeout(function() { krAnnouncer.textContent = ''; }, 5000);
+    }, 50);
+}
+
+/**
+ * Any <button data-kr-copy="text"> copies that text when pressed, with
+ * no script of its own: its label reads "Copied" for two seconds (with
+ * .is-copied on the button, for the stylesheet) and krAnnounce says so.
+ * One delegated listener, so a button drawn later (a publication row)
+ * works as one in the markup does. The label is the button's whole
+ * content, put back as it was.
+ */
+function initCopyButtons() {
+    document.addEventListener('click', function(e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button[data-kr-copy]') : null;
+        if (!btn) return;
+        krCopyText(btn.getAttribute('data-kr-copy'), function(ok) {
+            if (!ok) return;
+            krAnnounce('Copied');
+            if (btn.krCopied) {
+                clearTimeout(btn.krCopied.timer);
+            } else {
+                btn.krCopied = { label: btn.innerHTML };
+                btn.textContent = 'Copied';
+                btn.classList.add('is-copied');
+            }
+            btn.krCopied.timer = setTimeout(function() {
+                btn.innerHTML = btn.krCopied.label;
+                btn.classList.remove('is-copied');
+                btn.krCopied = null;
+            }, 2000);
+        });
+    });
+}
+
 var krScrollJobs = [];
 var krScrollQueued = false;
 
@@ -5787,32 +4570,19 @@ function krOnScroll(fn) {
 }
 
 /**
- * Shared Magnific lightbox opener for sets built from data rather than
- * links (the photo map's regions). items: [{src, title}], index: starting
- * slide; a title is caption markup, which krLightboxCaption builds. The
- * callbacks hand the popup to js/lightbox.js, as every other popup on the
- * site does: krLightboxA11y makes it a named dialog that announces its
- * position and hides the theme toggle, which would otherwise sit on the
- * close button, and krLightboxPreview shows each frame's thumbnail until
- * the full frame arrives. A page that opens it loads lightbox.js; without
- * it the popup still works, just unnamed and without the stand-in.
+ * Shared lightbox opener for sets built from data rather than links (the
+ * photo map's regions). items: [{src, title}], index: starting slide; a
+ * title is caption markup, which krLightboxCaption builds. The dialog is
+ * js/lightbox.js's (krLightbox.open), which names it, announces its
+ * position and shows each frame's thumbnail until the full frame arrives.
+ * A page that opens it loads lightbox.js; false means it has not, or the
+ * browser has no <dialog>, and the caller falls back to a plain link.
  */
 function openKrLightbox(items, index) {
-    if (typeof jQuery === 'undefined' || !jQuery.magnificPopup) return false;
-    function a11y() { if (window.krLightboxA11y) window.krLightboxA11y(this, { noun: 'Photograph' }); }
-    function change() {
-        a11y.call(this);
-        if (window.krLightboxPreview) window.krLightboxPreview(this);
-    }
-    jQuery.magnificPopup.open({
-        items: items,
-        type: 'image',
-        mainClass: 'kr-lightbox mfp-fade',
-        image: { verticalFit: true },
-        gallery: { enabled: true, preload: [0, 2], navigateByImgClick: true },
-        callbacks: { open: a11y, change: change }
-    }, index || 0);
-    return true;
+    if (!window.krLightbox || !krLightbox.supported) return false;
+    return !!krLightbox.open(items.map(function(it) {
+        return { src: it.src, caption: it.title };
+    }), index || 0, { noun: 'Photograph', preload: [0, 2] });
 }
 
 /**
@@ -6449,23 +5219,14 @@ function initCodeHighlighting() {
  * The citation box's BibTeX (.kr-cite-this) has a button of its own.
  *
  * The button reads "Copy" and says "Copied" with a tick for a moment,
- * as the share row's Copy link does (krCopyText, KR_SHARE_ICONS); a
- * hidden polite status says it for a screen reader, since a label that
- * changes under focus is not reliably read out.
+ * as the share row's Copy link does (krCopyText, KR_SHARE_ICONS);
+ * krAnnounce says it for a screen reader, since a label that changes
+ * under focus is not reliably read out.
  */
 function initCodeCopy() {
     var pres = document.querySelectorAll('.blog-post pre');
-    var status = null;
     Array.prototype.forEach.call(pres, function(pre) {
         if (pre.closest('.kr-cite-this, .kr-code')) return;
-        // One polite region for every block, in the page before the first
-        // copy: a region added at the moment it speaks is often not heard.
-        if (!status) {
-            status = document.createElement('div');
-            status.className = 'sr-only';
-            status.setAttribute('role', 'status');
-            document.body.appendChild(status);
-        }
         var wrap = document.createElement('div');
         wrap.className = 'kr-code';
         var btn = document.createElement('button');
@@ -6486,8 +5247,7 @@ function initCodeCopy() {
             krCopyText(code.textContent.replace(/\n$/, ''), function(ok) {
                 if (!ok) return;
                 label(true);
-                status.textContent = '';
-                setTimeout(function() { status.textContent = 'Code copied'; }, 50);
+                krAnnounce('Code copied');
                 clearTimeout(timer);
                 timer = setTimeout(function() { label(false); }, 1800);
             });
@@ -6826,7 +5586,6 @@ function initPostSidenotes() {
 document.addEventListener('DOMContentLoaded', function() {
     initCardLight();
     initPostSidenotes();
-    initLightboxZoom();
     annotateNewTabLinks();
     updateLastfmStats();
     renderNowStrip();
@@ -6841,6 +5600,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // Cards already in the markup (a post's baked related block); a page
     // whose cards are drawn later arms this from createBlogCardElement.
     if (document.querySelector('.blog-card, .single-post-area[data-href]')) krArmPostPrerender();
+    // A post, or a listing whose rows are not cards (the archive layout);
+    // a page whose cards are drawn later asks from createBlogCardElement.
+    if (document.querySelector('.blog-post, .blog-card, #blog-grid')) krLoadReader();
+    krAnnounce();
     krLabelModKeys();
     if ('MutationObserver' in window) {
         new MutationObserver(annotateNewTabLinks).observe(document.body, { childList: true, subtree: true });
@@ -6849,7 +5612,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
 renderBlogPostEssentials();
 renderStoryPostEssentials();
-renderFloatingBlogShare();
 renderShareButton();
 // The lead-in reads the opening paragraph's first run of text, so it goes
 // before the jargon tooltips split that text around an <abbr>.
@@ -6861,4 +5623,5 @@ initLightboxFix();
 initFullResMode();
 initCodeHighlighting();
 initCodeCopy();
+initCopyButtons();
 initPrintExpand();

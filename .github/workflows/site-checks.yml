@@ -169,12 +169,21 @@ jobs:
         if: ${{ !cancelled() }}
         run: python .github/scripts/generate_publications.py --check
 
-      # blog.html and series.html carry a <noscript> list of every post
-      # from posts.json, the only way into the writing without JavaScript.
-      # A post published without rebuilding it would be missing there.
+      # blog.html carries its first cards as markup and, with series.html,
+      # a <noscript> list of every other post from posts.json, the only way
+      # into the writing without JavaScript. A post published without
+      # rebuilding them would be missing there, or shown stale.
       - name: No-script post listing is current
         if: ${{ !cancelled() }}
         run: python .github/scripts/generate_listing_fallback.py --check
+
+      # data/search-words.json holds each post's distinctive words, which
+      # the palette and the blog's search box read to find a word only the
+      # text uses. An edited or new post makes it stale: the search would
+      # miss its words or still find ones it no longer has.
+      - name: Search words are current
+        if: ${{ !cancelled() }}
+        run: python .github/scripts/generate_search_words.py --check
 
       # The "Read in order" band under the blog grid names three series
       # and their totals from posts.json. A part published without
@@ -199,6 +208,16 @@ jobs:
       - name: Post heads are canonical
         if: ${{ !cancelled() }}
         run: python .github/scripts/generate_post_head.py --check
+
+      # Every page's skip link, header and footer are baked into its HTML
+      # from the same builders the browser uses (js/shared-components.js,
+      # run under Node), so the first paint has the navigation and a visit
+      # without script still has a menu. A page edited or added without
+      # rebuilding it would show a stale menu until the script ran. Ahead
+      # of the CSS build, because the pruner reads the classes it uses.
+      - name: Site header and footer are baked in
+        if: ${{ !cancelled() }}
+        run: python .github/scripts/generate_site_chrome.py --check
 
       # The pruner's own fixtures, ahead of the build that trusts it: a
       # pruner that loses one pattern (mixed quotes on a line, a 'stem-' +

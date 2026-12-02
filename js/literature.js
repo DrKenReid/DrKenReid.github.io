@@ -9,7 +9,7 @@
  *
  * The quotations rotate through data/quotes.json, shuffled, in the
  * homepage quotation's component, driven by the same code
- * (krQuoteRotator in shared-components.js, which sets out the WCAG 2.2.2
+ * (krQuoteRotator in home-widgets.js, which sets out the WCAG 2.2.2
  * contract). The band here adds .kr-home-quote--hold: a pointer resting
  * on it (on devices that hover), or keyboard focus on the quotation
  * itself, holds the countdown where it is (style.css, "Reading pages").
