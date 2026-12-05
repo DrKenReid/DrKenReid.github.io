@@ -2,7 +2,7 @@
   "pages": 119,
   "posts": 86,
   "postPages": 87,
-  "words": 208061,
+  "words": 208094,
   "readMinutes": 918,
   "interactivePosts": 15,
   "codePosts": 26,
@@ -20,7 +20,7 @@
   "ciChecks": 35,
   "dependencies": 0,
   "buildStep": false,
-  "htmlBytes": 4870354,
+  "htmlBytes": 4871108,
   "imageCount": 2628,
   "imageBytes": 192683761,
   "webFontCount": 9,
@@ -39,8 +39,8 @@
   "shortestPostWords": 800,
   "shortestPostTitle": "Every Card Has a Sketch",
   "shortestPostUrl": "blog/every-card-has-a-sketch.html",
-  "averagePostWords": 2419,
-  "commits": 770,
+  "averagePostWords": 2420,
+  "commits": 771,
   "commitsByMonth": [
     [
       "2019-12",
@@ -380,7 +380,7 @@
     ],
     [
       "2026-12",
-      3
+      4
     ]
   ],
   "repoStart": "2019-12"
