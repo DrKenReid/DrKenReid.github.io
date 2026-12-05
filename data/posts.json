@@ -1,5 +1,19 @@
 [
   {
+    "title": "AI in Photography",
+    "date": "2026-12-05",
+    "tags": [
+      "photography",
+      "ai"
+    ],
+    "category": "Photography",
+    "excerpt": "An image generator redraws every pixel of the photo you give it, and most of the AI buttons in a photo editor don't.",
+    "url": "blog/ai-in-photography.html",
+    "image": "img/photography/thumb/186.webp",
+    "readMinutes": 11,
+    "words": 2319
+  },
+  {
     "title": "Voyager Is Still Talking",
     "date": "2026-11-20",
     "tags": [

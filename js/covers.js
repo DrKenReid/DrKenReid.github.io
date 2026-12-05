@@ -758,6 +758,40 @@
         };
     });
 
+    // A pixel landscape: a mask brightens a few sky pixels, then a sweep redraws every pixel.
+    def('ai-in-photography', function (w, h, rnd) {
+        var cols = 20, rows = 12, t = 0, cells = [], alt = [C.a, C.b, C.blue, C.green, C.red];
+        var gx = w * 0.06, gy = h * 0.08, cw = w * 0.88 / cols, ch = h * 0.72 / rows;
+        var mx = w * 0.3, my = h * 0.28, mr = Math.min(w, h) * 0.2;
+        for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+            var x = gx + (c + 0.5) * cw, y = gy + (r + 0.5) * ch;
+            var hill = h * (0.5 + 0.1 * Math.sin(c / cols * TAU * 0.8 + 1));
+            cells.push({ x: x, y: y, land: y > hill, a: 0.25 + rnd() * 0.3, alt: alt[(rnd() * alt.length) | 0], m: Math.hypot(x - mx, y - my) < mr });
+        }
+        return {
+            step: function () { t = (t + 1) % 480; },
+            draw: function (ctx) {
+                var lift = ease(clamp01((t - 40) / 60)) * (t < 230 ? 1 : 0);
+                var sweep = t < 240 ? -1 : gx + (cols + 2) * cw * ease(clamp01((t - 250) / 160));
+                cells.forEach(function (p) {
+                    var fill = p.land ? alpha(C.green, p.a) : alpha(C.blue, p.a);
+                    if (p.m && !p.land && lift > 0) fill = alpha(C.b, p.a + 0.45 * lift);
+                    if (p.x < sweep) fill = alpha(p.alt, 0.35 + p.a);
+                    rect(ctx, p.x - cw * 0.45, p.y - ch * 0.45, cw * 0.9, ch * 0.9, fill);
+                });
+                if (t > 20 && t < 230) {
+                    ctx.setLineDash([4, 4]);
+                    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.arc(mx, my, mr * ease(clamp01((t - 20) / 30)), 0, TAU); ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                if (sweep > 0 && sweep < gx + cols * cw) line(ctx, sweep, gy, sweep, gy + rows * ch, C.ink, 2);
+                var label = t < 240 ? 'mask: a few pixels' : 'generator: every pixel';
+                text(ctx, label, w * 0.5, h * 0.92, 10, t < 240 ? C.b : C.a, 700, 'center');
+            }
+        };
+    });
+
     /* ----------------------------------------------------- site building */
 
     // A focus ring tabs through controls; the skip link is the first stop.
