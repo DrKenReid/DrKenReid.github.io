@@ -232,5 +232,9 @@
 {"n": 782, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 105, "aperture": 7.1, "shutter": "1/250", "iso": 6400},
 {"n": 783, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 105, "aperture": 8, "shutter": "1/250", "iso": 5000},
 {"n": 784, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 105, "aperture": 7.1, "shutter": "1/250", "iso": 6400},
-{"n": 785, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 105, "aperture": 8, "shutter": "1/250", "iso": 6400}
+{"n": 785, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 105, "aperture": 8, "shutter": "1/250", "iso": 6400},
+{"n": 786, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 97, "aperture": 7.1, "shutter": "1/200", "iso": 12800},
+{"n": 787, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 105, "aperture": 7.1, "shutter": "1/800", "iso": 4000},
+{"n": 788, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 60, "aperture": 5.6, "shutter": "1/400", "iso": 4000},
+{"n": 789, "camera": "Canon EOS R", "lens": "RF 24-105mm F4-7.1 IS STM", "focal": 37, "aperture": 5, "shutter": "1/250", "iso": 4000}
 ]}
