@@ -70,7 +70,10 @@ real example.
   <main id="main-content">
   <!-- The opener. Write this banner; apply_post_opener.py replaces it with
        the full opener (photograph, crumbs, kicker, title, standfirst),
-       built from posts.json. The photograph path is site-absolute. -->
+       built from posts.json. The photograph path is site-absolute. A
+       gallery hero is credited to Ken; credit any other hero by hand with
+       <p class="kr-opener__credit">...</p> after the standfirst, and
+       rebuilds keep that line. -->
   <section class="breadcrumb-area" style="background-image: url(/img/photography/hero/<n>.webp);">
     <h1 class="page-title">The Post Title</h1>
   </section>

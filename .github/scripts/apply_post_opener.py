@@ -5,8 +5,10 @@ Replaces a post's breadcrumb banner (a 300px strip with a centred title)
 with a full-bleed opener: the hero photograph, breadcrumbs, a kicker of
 category / date / read time, the title set large in Lora, the excerpt as
 a standfirst, and a photo credit when the hero is one of Ken's frames.
-Everything but the photograph comes from data/posts.json, so the opener
-cannot disagree with the listing.
+Any other hero (an agency's picture, a game's key art) has its credit
+written by hand into the opener, and a rebuild keeps that line as it
+stands (kept_credit). Everything else but the photograph comes from
+data/posts.json, so the opener cannot disagree with the listing.
 
 Idempotent: a post whose opener already says what posts.json says is
 left alone; one that has drifted (a date or read time changed) is
@@ -159,14 +161,29 @@ def small_missing(img):
                 and tuple(image_size(dst)) == small_size(*image_size(disk_path(img))))
 
 
-def build_opener(post, img, title, prefix="../", small=None):
+def kept_credit(opener):
+    """The credit line an opener carries, as written (its inner HTML), or None.
+
+    Only a hero from the gallery has a credit the script can write. Any
+    other credit (an agency, a game's key art, a TODO slot for one) exists
+    only in the opener, so a rebuild passes it back to build_opener.
+    """
+    m = CREDIT_RE.search(opener)
+    return m.group(1).strip() if m and m.group(1).strip() else None
+
+
+def build_opener(post, img, title, prefix="../", small=None, credit=None):
+    """The opener's markup. `credit` is a hand-written credit line (inner
+    HTML) for a hero that is not one of Ken's gallery frames; a gallery
+    hero always gets his own."""
     kicker = " &middot; ".join(x for x in [
         esc(post.get("category", "")),
         '<time datetime="%s">%s</time>' % (post["date"], sitelib.long_date(post["date"])),
         "%d min read" % post["readMinutes"] if post.get("readMinutes") else "",
     ] if x)
-    credit = ('      <p class="kr-opener__credit">Photograph &copy; Ken Reid</p>\n'
-              if "img/photography/" in img else "")
+    if "img/photography/" in img:
+        credit = "Photograph &copy; Ken Reid"
+    credit = '      <p class="kr-opener__credit">%s</p>\n' % credit if credit else ""
     modifier = " kr-opener--long" if len(html.unescape(title)) > LONG_TITLE else ""
     small_prop = " --kr-opener-img-s: url(%s);" % small if small else ""
     return (
@@ -219,6 +236,7 @@ SMALL_PROP_RE = re.compile(r'--kr-opener-img-s: url\(([^)]+)\)')
 # The opener's own class list: "kr-opener" alone or with its modifiers.
 OPENER_RE = re.compile(r"[ \t]*<header class=\"kr-opener(?: [^\"]*)?\"[\s\S]*?</header>\n?")
 HAS_OPENER_RE = re.compile(r"<header class=\"kr-opener(?: [^\"]*)?\"")
+CREDIT_RE = re.compile(r'<p class="kr-opener__credit">([\s\S]*?)</p>')
 CRUMB_PREFIX_RE = re.compile(r'href="((?:\.\./)+)index\.html"')
 META_RE = {
     "description": re.compile(r'<meta name="description" content="([^"]*)"'),
@@ -281,7 +299,8 @@ def wanted_opener(path, text, by_url, categories):
         # opener already names rather than drop the phone file's property.
         kept = SMALL_PROP_RE.search(src)
         small = kept.group(1).strip() if kept else None
-    return build_opener(post, img, title_m.group(1).strip(), prefix, small), block
+    return build_opener(post, img, title_m.group(1).strip(), prefix, small,
+                        credit=kept_credit(src)), block
 
 
 def convert(path, by_url, categories, write=True):

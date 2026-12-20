@@ -1,10 +1,12 @@
-"""apply_post_opener.py: the phone-size hero the opener names.
+"""apply_post_opener.py: the phone-size hero the opener names, and its credit.
 
 A phone shows the opener as a tall box and scales the photograph by its
 height, so the small file is the picture cut to its middle 4:5 column and
 no taller than SMALL_HEIGHT, never enlarged. These cases pin the sizes, the
 file names (a gallery hero's goes where the gallery's rendition checks do
-not look) and the property the opener writes.
+not look) and the property the opener writes. The Credit cases pin that
+a hand-written credit on a hero that is not a gallery frame survives a
+rebuild.
 
 Run from the repo root:
     python -m unittest discover -s tests -v
@@ -67,6 +69,43 @@ class OpenerProperty(unittest.TestCase):
         html = apo.build_opener(self.POST, "/img/photography/hero/1.webp", "Title")
         self.assertIn('style="--kr-opener-img: url(/img/photography/hero/1.webp);"', html)
         self.assertNotIn("kr-opener-img-s", html)
+
+
+class Credit(unittest.TestCase):
+    """Only a gallery hero has a credit the script can write. Any other
+    credit is written by hand into the opener, and a rebuild keeps it."""
+    POST = {"date": "2026-01-02", "category": "Data", "excerpt": "x", "readMinutes": 3}
+    AGENCY = "NASA, ESA, CSA, and STScI"
+
+    def test_a_gallery_hero_is_credited_to_ken(self):
+        html = apo.build_opener(self.POST, "/img/photography/hero/1.webp", "Title")
+        self.assertEqual(apo.kept_credit(html), "Photograph &copy; Ken Reid")
+
+    def test_a_gallery_hero_ignores_a_hand_written_credit(self):
+        html = apo.build_opener(self.POST, "/img/photography/hero/1.webp", "Title",
+                                credit=self.AGENCY)
+        self.assertEqual(apo.kept_credit(html), "Photograph &copy; Ken Reid")
+
+    def test_another_hero_has_no_credit_unless_one_is_written(self):
+        html = apo.build_opener(self.POST, "/blog/img/jwst/cliffs.webp", "Title")
+        self.assertIsNone(apo.kept_credit(html))
+        self.assertNotIn("kr-opener__credit", html)
+
+    def test_another_hero_keeps_its_credit_through_a_rebuild(self):
+        once = apo.build_opener(self.POST, "/blog/img/jwst/cliffs.webp", "Title",
+                                credit="Key art &copy; Electronic Arts")
+        self.assertIn('<p class="kr-opener__credit">Key art &copy; Electronic Arts</p>', once)
+        twice = apo.build_opener(self.POST, "/blog/img/jwst/cliffs.webp", "Title",
+                                 credit=apo.kept_credit(once))
+        self.assertEqual(once, twice)
+
+    def test_the_credit_sits_after_the_standfirst(self):
+        html = apo.build_opener(self.POST, "/blog/img/jwst/cliffs.webp", "Title",
+                                credit=self.AGENCY)
+        self.assertLess(html.index("kr-opener__standfirst"), html.index("kr-opener__credit"))
+
+    def test_an_empty_credit_line_is_not_kept(self):
+        self.assertIsNone(apo.kept_credit('<p class="kr-opener__credit"> </p>'))
 
 
 if __name__ == "__main__":

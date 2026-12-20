@@ -178,7 +178,7 @@ real files in a `vm` (`tests/js/runtime.js` is the shared loader).
 | `test_contrast.py` | every text token and the focus ring clear AA on every surface, in both themes, and so do they and each season's brand pair under every season's token blocks |
 | `test_decisions.py` | decisions that look like mistakes (`overflow: clip` on the opener, gradient text inside `@supports`, derived tokens restated in the dark block) |
 | `test_generate_post_head.py` | the post head template, one `--fix` pass from an old post, idempotence |
-| `test_apply_post_opener.py` | the phone-size opener photograph: its size (the middle 4:5 column, no taller than `SMALL_HEIGHT`, never enlarged), its file name (a gallery hero's goes where the gallery's rendition checks do not look) and the property the opener writes |
+| `test_apply_post_opener.py` | the phone-size opener photograph: its size (the middle 4:5 column, no taller than `SMALL_HEIGHT`, never enlarged), its file name (a gallery hero's goes where the gallery's rendition checks do not look) and the property the opener writes; its credit (a gallery hero is credited to Ken, any other hero keeps its hand-written credit through a rebuild) |
 | `test_generate_listing_fallback.py` | the cards baked into `blog.html`: their hooks, escaping and loading attributes, and that the baked cards and the no-script list never overlap |
 | `test_generate_search_words.py` | what is read from a post (prose only), what is kept (no stop words, nothing the title, tags or summary already say), the order, and the size cap |
 | `test_generate_site_chrome.py` | what the generator reads from a page (options, footer prefix, share button), the marker pairs, line endings, the year left out of `--check`, and that every tracked page is current |
