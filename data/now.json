@@ -1,8 +1,8 @@
 {
   "track": {
-    "name": "SFM Animated Music Video",
-    "artist": "Thomas the Dank Engine",
-    "url": "https://www.last.fm/music/Thomas+the+Dank+Engine/_/SFM+Animated+Music+Video",
+    "name": "Gorof (Elixir)",
+    "artist": "Dur Dur Band",
+    "url": "https://listenbrainz.org/track/79badb2f-0976-4d21-bb15-66ed4649aa70/",
     "nowPlaying": false
   },
   "reading": [
@@ -25,6 +25,6 @@
       "img": "/img/covers/shelf/s/211721806.jpg"
     }
   ],
-  "updated": "2026-11-30",
+  "updated": "2026-12-26",
   "readingUpdated": "2026-11-06"
 }

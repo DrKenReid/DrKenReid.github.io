@@ -1,167 +1,174 @@
 {
   "albums": [
     {
-      "name": "you never really cared",
-      "artist": "Anna Marx",
-      "url": "https://www.last.fm/music/Anna+Marx/you+never+really+cared",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/4ae1dc741318f9fb4a3ce5dcd72ec251.jpg",
-      "plays": 5
+      "name": "A Pentatonix Christmas (Deluxe)",
+      "artist": "Pentatonix",
+      "url": "https://listenbrainz.org/album/8aba2304-8a91-47ed-891a-e4b0cda47a84/",
+      "img": "https://coverartarchive.org/release/121e608a-8a09-4574-b88d-6ccb219cabbb/15016679998-250.jpg",
+      "plays": 13
     },
     {
-      "name": "White Flag",
-      "artist": "Dido",
-      "url": "https://www.last.fm/music/Dido/White+Flag",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/eb0101b8308ecbef4b77bdc696817d8f.png",
-      "plays": 4
+      "name": "70's Mixtape Vol. 1 & 2 - Music Inspired by Guardians of the Galaxy",
+      "artist": "Jim Croce",
+      "url": "https://listenbrainz.org/album/71a23de4-b674-4cec-84b9-ac3a7de5d646/",
+      "img": "https://coverartarchive.org/release/00df46be-7d4e-408e-ae3c-d1b127ddcfb7/35481309937-250.jpg",
+      "plays": 11
     },
     {
-      "name": "Colors Collide",
-      "artist": "French 79",
-      "url": "https://www.last.fm/music/French+79/Colors+Collide",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/ace982a07042cd1260bd4d62612b09b7.jpg",
-      "plays": 4
+      "name": "WELCOME TO ECLESIA",
+      "artist": "Naïka",
+      "url": "https://listenbrainz.org/album/32db08f7-82ad-4e39-9e80-dc3c22821d01/",
+      "img": "https://coverartarchive.org/release/bd29bf5b-03ab-4554-9258-c45b74c78184/44409499199-250.jpg",
+      "plays": 11
     },
     {
-      "name": "Elephant",
-      "artist": "The White Stripes",
-      "url": "https://www.last.fm/music/The+White+Stripes/Elephant",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/8a989fd67127c39da9468604ac65056a.png",
-      "plays": 4
+      "name": "That's Christmas to Me (Deluxe Edition)",
+      "artist": "Pentatonix",
+      "url": "https://listenbrainz.org/album/f4991fce-8a7b-484d-b5c8-e0f5524444a7/",
+      "img": "https://coverartarchive.org/release/d4a03a1d-3d19-4868-acfe-5c3c890393b3/18662641488-250.jpg",
+      "plays": 8
     },
     {
       "name": "Diggy Diggy Hole",
       "artist": "Wind Rose",
-      "url": "https://www.last.fm/music/Wind+Rose/Diggy+Diggy+Hole",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/82dcad7e5d68eeb705636dea1e6fea01.png",
-      "plays": 4
+      "url": "https://listenbrainz.org/album/c1cbff9d-1cb8-467f-85d5-44be87872ad4/",
+      "img": "https://coverartarchive.org/release/0e1f3e3c-a94c-4ffe-9d8d-77af3b3ec206/24391496446-250.jpg",
+      "plays": 8
     },
     {
-      "name": "Punk Goes Pop",
-      "artist": "Yellowcard",
-      "url": "https://www.last.fm/music/Yellowcard/Punk+Goes+Pop",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/ccf9a5cffc2822d0136c167a43b56847.jpg",
-      "plays": 4
+      "name": "The Sound Of Silence (CYRIL Remix)",
+      "artist": "Disturbed",
+      "url": "https://listenbrainz.org/album/4f70d382-edef-40e5-afe7-09ae2c5d10d1/",
+      "img": "https://coverartarchive.org/release/1857873c-b426-4371-8333-a06200d96faf/16042764562-250.jpg",
+      "plays": 6
     },
     {
-      "name": "Celldweller",
-      "artist": "Celldweller",
-      "url": "https://www.last.fm/music/Celldweller/Celldweller",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/cb68297c220a46ffa676e9a265b01c62.png",
-      "plays": 3
+      "name": "White Flag",
+      "artist": "Dido",
+      "url": "https://listenbrainz.org/album/11402345-2ebb-3d1a-bb01-251b7233cbc8/",
+      "img": "https://coverartarchive.org/release/b23c3b73-9b67-4163-b8c2-686ee276105b/3017358046-250.jpg",
+      "plays": 6
     },
     {
-      "name": "Planet Her",
-      "artist": "Doja Cat",
-      "url": "https://www.last.fm/music/Doja+Cat/Planet+Her",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/2321c0b23c484ab566746c0dddfc777b.png",
-      "plays": 3
+      "name": "Bronco: Chapters 1 & 2",
+      "artist": "Orville Peck",
+      "url": "https://listenbrainz.org/album/99bea649-be72-4e3b-a892-bce7ad6f3d3f/",
+      "img": "https://coverartarchive.org/release/5f9d38d0-b0fb-45a3-a33e-22e14809e17b/32216029354-250.jpg",
+      "plays": 5
     },
     {
-      "name": "Unethical",
-      "artist": "Faouzia",
-      "url": "https://www.last.fm/music/Faouzia/Unethical",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/ca42388269f5ebcc69ad3f85474a3697.jpg",
-      "plays": 3
-    },
-    {
-      "name": "High Valley Demos",
-      "artist": "Fey Fili",
-      "url": "https://www.last.fm/music/Fey+Fili/High+Valley+Demos",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/01d34ed523f8706f4e2bb3270294dc62.jpg",
-      "plays": 3
+      "name": "you never really cared",
+      "artist": "Anna Marx",
+      "url": "https://listenbrainz.org/album/531f7c07-1985-4ffc-bc6a-7938b4e3b52c/",
+      "img": "https://coverartarchive.org/release/cea64df6-e0d5-450c-b9a7-c677525ac789/45356195497-250.jpg",
+      "plays": 5
     },
     {
       "name": "I Don't Know How But They Found Me!",
       "artist": "Jensen McRae",
-      "url": "https://www.last.fm/music/Jensen+McRae/I+Don%27t+Know+How+But+They+Found+Me!",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/ae247835a6a30a40168e1591a983db3d.jpg",
+      "url": "https://listenbrainz.org/album/eab54fa0-eda8-40a8-a3bc-9ed903e55238/",
+      "img": "https://coverartarchive.org/release/52217e0f-8a19-4567-b33b-b7ba7f2feb93/41247907966-250.jpg",
+      "plays": 5
+    },
+    {
+      "name": "First Impressions of Earth",
+      "artist": "The Strokes",
+      "url": "https://listenbrainz.org/album/5ef51a9b-55eb-3400-99a8-47b892e11df7/",
+      "img": "https://coverartarchive.org/release/3acfe812-b468-3772-bbac-5a0502db04c9/3091747242-250.jpg",
+      "plays": 4
+    },
+    {
+      "name": "Unethical",
+      "artist": "Faouzia",
+      "url": "https://listenbrainz.org/album/02a60c85-265e-4ac5-afe7-1f75539c9775/",
+      "img": "https://coverartarchive.org/release/29d2c420-270a-4ca1-95aa-0021e5c145f1/43492254249-250.jpg",
+      "plays": 4
+    },
+    {
+      "name": "1+1 (Acoustic Live)",
+      "artist": "Naïka",
+      "url": "https://listenbrainz.org/album/8f5c8fce-3bbf-4bb1-b5b8-6a884cdf67bd/",
+      "img": "https://coverartarchive.org/release/fd8b037b-f6f5-42a8-9e5f-64b20e92c3ac/37881250785-250.jpg",
+      "plays": 4
+    },
+    {
+      "name": "Dopamine (Split Brain Version)",
+      "artist": "Madelline",
+      "url": "https://listenbrainz.org/album/1cc389f1-dd23-4a4b-90e9-3fe6a78f7fb5/",
+      "img": "https://coverartarchive.org/release/82ebabdf-f4b0-48d5-ae2e-f8ad6ebfaea7/43603800096-250.jpg",
+      "plays": 4
+    },
+    {
+      "name": "Deep Cuts",
+      "artist": "Yellowcard",
+      "url": "https://listenbrainz.org/album/7a78cfc6-076b-37d9-8221-8782650e55d9/",
+      "img": "https://coverartarchive.org/release/d360bb4c-86d3-4516-86e5-63522714717f/38016537256-250.jpg",
+      "plays": 4
+    },
+    {
+      "name": "All Time Greatest Hits",
+      "artist": "Eddie Rabbitt",
+      "url": "https://listenbrainz.org/album/b1394467-5839-31b7-9d0a-91ea58f9b3b1/",
+      "img": "https://coverartarchive.org/release/ebf576d2-fd31-4252-87b8-b3f4d1bec184/34831749875-250.jpg",
       "plays": 3
     },
     {
-      "name": "Heavy Foot",
-      "artist": "Mon Rovîa",
-      "url": "https://www.last.fm/music/Mon+Rov%C3%AEa/Heavy+Foot",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/c154e8808c2cdef2319e0b096f10f144.jpg",
+      "name": "Come and Get Your Love (Single Edit)",
+      "artist": "Redbone",
+      "url": "https://listenbrainz.org/album/b70e7844-a850-3e91-b389-8dd0a15d8125/",
+      "img": "https://coverartarchive.org/release/cc01e094-e15e-4fbc-a7b7-6417fca053dd/16305015509-250.jpg",
       "plays": 3
     },
     {
-      "name": "In Time: The Best of R.E.M. 1988-2003",
-      "artist": "R.E.M.",
-      "url": "https://www.last.fm/music/R.E.M./In+Time:+The+Best+of+R.E.M.+1988-2003",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/26f65e1765bf936542e6099ab0c8784a.jpg",
+      "name": "Unheard",
+      "artist": "Hozier",
+      "url": "https://listenbrainz.org/album/7f7d47f8-a97b-420b-b2f8-c3dfd6ca505c/",
+      "img": "https://coverartarchive.org/release/971f1fcf-8bed-431f-a025-cf35e1b39428/36303961541-250.jpg",
+      "plays": 3
+    },
+    {
+      "name": "Friends for Life",
+      "artist": "The High Kings",
+      "url": "https://listenbrainz.org/album/cafd4520-9060-41c5-bfaf-3a84502f56a9/",
+      "img": "https://coverartarchive.org/release/0fb04e9e-f185-4628-8efe-9f10e3486c06/31414653508-250.jpg",
+      "plays": 3
+    },
+    {
+      "name": "How To Make An American Quilt (Original Motion Picture Soundtrack)",
+      "artist": "The Ink Spots",
+      "url": "https://listenbrainz.org/album/1da17568-7f1e-46b0-88b7-aa822251c7c8/",
+      "img": "https://coverartarchive.org/release/18827480-93bb-4a32-8cc0-cf8b17c8585d/19355790810-250.jpg",
+      "plays": 3
+    },
+    {
+      "name": "it boy",
+      "artist": "bbno$",
+      "url": "https://listenbrainz.org/album/e9c40725-3fc7-4ae1-a112-4f0ca7a64a7b/",
+      "img": "https://coverartarchive.org/release/cc89528e-56b0-4261-b1f8-0ea0c19ee8b9/42964475793-250.jpg",
+      "plays": 3
+    },
+    {
+      "name": "Jenny (I Wanna Ruin Our Friendship)",
+      "artist": "Studio Killers",
+      "url": "https://listenbrainz.org/album/bf047b28-761e-48c9-917b-73a502e27464/",
+      "img": "https://coverartarchive.org/release/c041912a-72e3-4c28-8a8a-db88b4c5ff43/18351627712-250.jpg",
       "plays": 3
     },
     {
       "name": "Poké & Sleep",
       "artist": "Super Piano 64",
-      "url": "https://www.last.fm/music/Super+Piano+64/Pok%C3%A9+&+Sleep",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/2afbf74ca6acdbc495b7428bc8203c30.jpg",
+      "url": "https://listenbrainz.org/album/fe9bfa06-43dd-42fd-9d39-1ff9a7d5d6d6/",
+      "img": "https://coverartarchive.org/release/2972a0eb-d741-48c5-bec6-8f90c6462265/41801917771-250.jpg",
       "plays": 3
     },
     {
-      "name": "Trampoline",
-      "artist": "The Mavericks",
-      "url": "https://www.last.fm/music/The+Mavericks/Trampoline",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/7ac3f2cbecd74c35cc9e8190f199cebf.jpg",
+      "name": "Celldweller",
+      "artist": "Celldweller",
+      "url": "https://listenbrainz.org/album/bd4c9c7f-c4a0-37f3-b97f-7865bd64f5a1/",
+      "img": "https://coverartarchive.org/release/39f393ac-74fa-4957-8844-e286b15eb12f/1634463196-250.jpg",
       "plays": 3
-    },
-    {
-      "name": "First Impressions of Earth",
-      "artist": "The Strokes",
-      "url": "https://www.last.fm/music/The+Strokes/First+Impressions+of+Earth",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/f41698e47228486ac81690028794f18d.png",
-      "plays": 3
-    },
-    {
-      "name": "Superheroes",
-      "artist": "The Toxic Avenger",
-      "url": "https://www.last.fm/music/The+Toxic+Avenger/Superheroes",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/7d68c49ebc9a4bde9c714b4048ab915b.jpg",
-      "plays": 3
-    },
-    {
-      "name": "Deep Cuts",
-      "artist": "Yellowcard",
-      "url": "https://www.last.fm/music/Yellowcard/Deep+Cuts",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/1c4d47f840974743c786b8e65efa79a6.png",
-      "plays": 3
-    },
-    {
-      "name": "General Error EP",
-      "artist": "047",
-      "url": "https://www.last.fm/music/047/General+Error+EP",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/5aab8fd0729adeb23e2a8f05859ad4c1.jpg",
-      "plays": 2
-    },
-    {
-      "name": "Waves Collide",
-      "artist": "Bad Rabbits",
-      "url": "https://www.last.fm/music/Bad+Rabbits/Waves+Collide",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/83beead9c97c943f053d21725aceaaf4.jpg",
-      "plays": 2
-    },
-    {
-      "name": "edamame",
-      "artist": "bbno$",
-      "url": "https://www.last.fm/music/bbno$/edamame",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/196d35977febecffa906485eb984760e.jpg",
-      "plays": 2
-    },
-    {
-      "name": "3 Words",
-      "artist": "Cheryl Cole",
-      "url": "https://www.last.fm/music/Cheryl+Cole/3+Words",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/afac2028b2ea47a6970bfc4864ead4c5.png",
-      "plays": 2
-    },
-    {
-      "name": "Thank You (Not So Bad)",
-      "artist": "Dimitri Vegas",
-      "url": "https://www.last.fm/music/Dimitri+Vegas/Thank+You+(Not+So+Bad)",
-      "img": "https://lastfm-img.freetls.fastly.net/i/u/300x300/7fff78e51ec8e1572fa08d9a1655e301.jpg",
-      "plays": 2
     }
   ],
   "period": "3month",
-  "updated": "2026-11-30"
+  "updated": "2026-12-26"
 }
