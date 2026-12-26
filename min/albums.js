@@ -77,7 +77,7 @@ crate.innerHTML = filed.map(function (a, i) {
 var name = krEscapeHtml(a.name), artist = krEscapeHtml(a.artist);
 var plays = krEscapeHtml(a.plays);
 return '<span class="kr-crate__slot" role="listitem">' +
-'<a class="kr-crate__sleeve" href="' + krEscapeHtml(a.url) + '" target="_blank" rel="noopener noreferrer" style="--i:' + i + '" aria-label="' + name + ' by ' + artist + ', ' + plays + ' plays on Last.fm">' +
+'<a class="kr-crate__sleeve" href="' + krEscapeHtml(a.url) + '" target="_blank" rel="noopener noreferrer" style="--i:' + i + '" aria-label="' + name + ' by ' + artist + ', ' + plays + ' plays">' +
 '<img src="' + krEscapeHtml(a.img) + '" alt="" loading="lazy" width="300" height="300"' +
 ' onerror="this.closest(\'.kr-crate__slot\').remove()">' +
 '<span class="kr-crate__label" aria-hidden="true"><span class="kr-crate__name">' + name + '</span>' +

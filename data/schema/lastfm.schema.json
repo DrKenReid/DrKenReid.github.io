@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.kenreid.co.uk/data/schema/lastfm.schema.json",
   "title": "data/lastfm.json",
-  "description": "The all-time Last.fm scrobble count, for the homepage's listening figure. Written weekly by .github/scripts/refresh_now.py; left as it was when the Last.fm fetch fails.",
+  "description": "The all-time scrobble count, Last.fm's up to November 2026 and ListenBrainz's since, for the homepage's listening figure. Written weekly by .github/scripts/refresh_now.py; left as it was when ListenBrainz does not answer.",
   "type": "object",
   "required": ["scrobbles", "user", "updated"],
   "additionalProperties": false,
@@ -14,7 +14,7 @@
     },
     "user": {
       "type": "string",
-      "description": "The Last.fm username the figure belongs to."
+      "description": "The ListenBrainz account the newest plays came from (the Last.fm account until December 2026)."
     },
     "updated": {
       "type": "string",

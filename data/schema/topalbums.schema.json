@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.kenreid.co.uk/data/schema/topalbums.schema.json",
   "title": "data/topalbums.json",
-  "description": "Most played albums over a recent window, for the record crate on music.html (js/albums.js). Written weekly by .github/scripts/refresh_now.py from Last.fm's user.gettopalbums; left as it was when that fetch fails.",
+  "description": "Most played albums over a recent window, for the record crate on music.html (js/albums.js). Written weekly by .github/scripts/refresh_now.py from my ListenBrainz listens; left as it was when ListenBrainz does not answer, or has fewer than twelve albums with a cover.",
   "type": "object",
   "required": ["albums", "period", "updated"],
   "additionalProperties": false,
   "properties": {
     "albums": {
       "type": "array",
-      "description": "Most played first, at most 24. Albums Last.fm has no sleeve art for are left out, since the crate is made of sleeves.",
+      "description": "Most played first, at most 24. Albums with no cover are left out, since the crate is made of sleeves.",
       "items": {
         "type": "object",
         "required": ["name", "artist", "url", "img", "plays"],
@@ -25,12 +25,12 @@
           },
           "url": {
             "type": "string",
-            "description": "The album's Last.fm page; each sleeve links to it."
+            "description": "The album's ListenBrainz page (a Last.fm page until December 2026); each sleeve links to it."
           },
           "img": {
             "type": "string",
             "pattern": "^https://",
-            "description": "Sleeve art, hotlinked from Last.fm's image host (the extralarge size, else large)."
+            "description": "Sleeve art, hotlinked: the Cover Art Archive's 250px copy (Last.fm's 300px one until December 2026)."
           },
           "plays": {
             "type": "integer",
@@ -43,7 +43,7 @@
     "period": {
       "type": "string",
       "enum": ["overall", "7day", "1month", "3month", "6month", "12month"],
-      "description": "The Last.fm period the ranking covers."
+      "description": "The period the ranking covers."
     },
     "updated": {
       "type": "string",

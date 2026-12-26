@@ -3040,6 +3040,9 @@ def check_series_without_scripts(browser, base, rep):
 
 
 # The reading and music pages' pin (check_reading_walls) runs on a phone.
+# Album sleeves on music.html: the Cover Art Archive's, and Last.fm's while
+# topalbums.json still holds a crate from before December 2026.
+SLEEVES = re.compile(r"^https://(coverartarchive\.org|lastfm[^/]*)/")
 READING_PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
 
 # The quote a shared link is opened at: near the foot of the wall, where
@@ -3127,10 +3130,10 @@ def check_reading_walls(browser, base, rep):
     # hover lift set by the tap took the sleeve from under the finger
     # before its click, which then pulled out the sleeve behind.
     context = site_context(browser, base, "dark", None, reduced_motion="reduce", **READING_PHONE)
-    # The crate's sleeves are Last.fm's images, and a sleeve whose image
+    # The crate's sleeves are another site's images, and one whose image
     # fails is taken out, so they are answered with one of ours.
     thumb = (ROOT / "img" / "photography" / "thumb" / "1.webp").read_bytes()
-    context.route("https://lastfm*/**", lambda r: r.fulfill(body=thumb, content_type="image/webp"))
+    context.route(SLEEVES, lambda r: r.fulfill(body=thumb, content_type="image/webp"))
     scope = "music.html crate"
     page, sink = open_page(context, base, "music.html", rep, scope,
                            "document.querySelectorAll('.kr-crate__sleeve').length > 1")
@@ -3171,7 +3174,7 @@ def check_reading_walls(browser, base, rep):
     # scrolls: the browser's own scroll to a focused sleeve left the
     # lifted sleeve or its label past the crate's edge for half of them.
     context = site_context(browser, base, "dark", (390, 844), reduced_motion="reduce")
-    context.route("https://lastfm*/**", lambda r: r.fulfill(body=thumb, content_type="image/webp"))
+    context.route(SLEEVES, lambda r: r.fulfill(body=thumb, content_type="image/webp"))
     scope = "music.html crate, keyboard"
     page, sink = open_page(context, base, "music.html", rep, scope,
                            "document.querySelectorAll('.kr-crate__sleeve').length > 1")

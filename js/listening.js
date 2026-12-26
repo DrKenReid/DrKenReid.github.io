@@ -3,7 +3,7 @@
  *
  * Purpose
  *   Draws the listening history, listening.json in data/ (one record per
- *   Last.fm chart week over the whole account, kept up by
+ *   week since 2011, from Last.fm and then ListenBrainz, kept up by
  *   .github/scripts/refresh_listening.py), on music.html:
  *     - the listening calendar: one row per year and one cell per week,
  *       or per month on a phone, shaded by the scrobbles in it, with the

@@ -11,7 +11,7 @@ do.
 The rule: **never hand-edit a file a script writes.** For most of them,
 the check that compares the file with its script's output fails the
 build. The weekly files are only checked against `data/schema/`, so a
-hand edit passes: the next run overwrites it (Last.fm, now, top
+hand edit passes: the next run overwrites it (the count, now, top
 albums, reading), or, for `books.json`, keeps it as the record and
 builds on it, which is why a hand edit there is dangerous.
 
@@ -29,7 +29,7 @@ builds on it, which is why a hand edit there is dangerous.
 | `lastfm.json` | `{scrobbles, user, updated}` | `refresh_now.py`, weekly | `updateLastfmStats` (the homepage figure) | weekly | `data-schemas` | no |
 | `lastfm-history.json` | `[{d, n}]`, the latest 90 refreshes | `refresh_now.py`, weekly | nothing yet; the record of how the count moves | weekly | `data-schemas` | no |
 | `topalbums.json` | `{albums: [{name, artist, url, img, plays}], period, updated}` | `refresh_now.py`, weekly | `js/albums.js` (the crate on `music.html`, dated by `updated`), `js/slideshow.js` (`show=music`) | weekly | `data-schemas` | no |
-| `listening.json` | `{user, registered, updated, weeks: [{d, n, a, p}]}`: a record per Last.fm chart week over the whole account, oldest first (`d` the day the week starts, `n` its scrobbles, `a` and `p` its most played artist and that artist's plays) | `refresh_listening.py`, weekly | `js/listening.js` (the listening calendar and its figures on `music.html`, which stay hidden while the file has no weeks) | weekly | `data-schemas`; `tests/test_refresh_listening.py`, `tests/js/listening.test.js` | no ([Listening](#listening)) |
+| `listening.json` | `{user, registered, updated, weeks: [{d, n, a, p}]}`: a record a week since 2011, from Last.fm and then ListenBrainz, oldest first (`d` the day the week starts, `n` its scrobbles, `a` and `p` its most played artist and that artist's plays) | `refresh_listening.py`, weekly | `js/listening.js` (the listening calendar and its figures on `music.html`, which stay hidden while the file has no weeks) | weekly | `data-schemas`; `tests/test_refresh_listening.py`, `tests/js/listening.test.js` | no ([Listening](#listening)) |
 | `bluesky.json` | `{posts: [{slug, uri, url, posted}]}`, the newest share first: the Bluesky post each blog post was shared in (`slug` the post's file name without its extension, `uri` the Bluesky post's at:// address, `url` its page on bsky.app, `posted` when) | `refresh_bluesky.py`, weekly | `renderPostEnd` (looks this post up once the comments come near) and `js/bluesky-replies.js` (the replies under the post) | when a post is shared | `data-schemas`; `tests/test_refresh_bluesky.py`, `tests/js/bluesky-replies.test.js` | only to add a share the script cannot find ([Bluesky shares](#bluesky-shares)) |
 | `publications.json` | `{scholar: {profile, citations}, selected: {mostCited, mostRecent}, publications: [...]}` | you | `generate_publications.py`, which writes the list and its JSON-LD into `data_science.html` | when a citation count or a paper changes | `data-schemas`, `publications` | yes, then regenerate |
 | `colophon.json` | measurements of the repository | `generate_colophon.py` | `colophon.html`; `index.html` (photographs, quotations, series); `js/literature.js` (quotations) | whenever a measured file changes | `colophon` | never |
@@ -101,22 +101,24 @@ variable: `lastfm.json`, `now.json`, `lastfm-history.json`,
 so the job no longer refreshes the reading data: that comes from my
 Goodreads export, by hand ([Reading](#reading)).
 
-- `refresh_now.py` fetches Last.fm (with the `LASTFM_API_KEY` secret):
-  the scrobbles, the latest track and the top albums. It keeps
-  `now.json`'s books in progress as the last export left them. A source
-  that fails keeps its previous values; the script exits 1 after
-  writing what did refresh. In December 2026 Last.fm put these calls
-  behind a paid account ("Pro Required"): that answer is a warning, not
-  a failure, and every file keeps its figures and its own date. The
-  homepage says "Last played" with the date once a track is over ten
-  days old.
-- `refresh_listening.py` asks Last.fm (with the same secret) for the
-  chart weeks `listening.json` does not have and for the newest two, and
-  adds them to the file ([Listening](#listening)). One week that fails
-  is skipped and asked for again the next Monday; when nothing could be
-  fetched the file is left as it was (with no file yet, one with no
-  weeks is written) and the script exits 1. "Pro Required" is a warning
-  here too, and the script exits 0.
+- `refresh_listening.py` counts the finished weeks `listening.json` does
+  not have, and the newest two again, from my ListenBrainz listens
+  ([Listening](#listening)).
+- `refresh_now.py` takes the scrobble count, the latest track and the top
+  albums from the listens of the last three months, after the step above,
+  because the count adds up the weeks it writes. It keeps `now.json`'s
+  books in progress as the last export left them, and the crate it has
+  until there are twelve albums with a cover.
+
+  Both read ListenBrainz through `listenbrainz.py`, with no key: listens
+  are public. `USER` there is the account, and while it is empty both
+  scripts warn and exit 0. When ListenBrainz does not answer they exit 1.
+  Either way every file keeps its figures and its own date, and the
+  homepage says "Last played" with the date once a track is over ten days
+  old. Last.fm supplied all of this until December 2026, when it put these
+  calls behind a paid account; `lastfm.json`, `lastfm-history.json` and
+  the workflow keep the names they had. To see what the account holds:
+  `python .github/scripts/listenbrainz.py`.
 - `refresh_book_details.py` asks Open Library (no key) again about any
   book whose year and genres a lookup failed for
   ([Years and genres](#years-and-genres)); most weeks there is none. A
@@ -137,29 +139,30 @@ colophon check tolerates commit counts a little behind (`LAG` in
 
 ## Listening
 
-`listening.json` is the account's listening history by week: a record
-for every Last.fm chart week since the account opened, oldest first.
+`listening.json` is my listening history by week, oldest first. The weeks
+up to 22 November 2026 came from Last.fm's weekly charts, which can no
+longer be asked for, so this file is the record of them and nothing
+counts them again; the weeks since are counted from ListenBrainz over the
+same Sunday-noon weeks (`listenbrainz.HANDOVER`).
 `data/schema/listening.schema.json` describes each field:
 
 | Key | Meaning |
 |---|---|
-| `d` | the day the chart week starts (UTC); Last.fm's weeks run from noon on a Sunday |
-| `n` | scrobbles that week: the plays of every artist in the week's chart, added up |
+| `d` | the day the week starts (UTC); a week runs from noon on a Sunday, as Last.fm's charts did |
+| `n` | scrobbles that week |
 | `a`, `p` | the week's most played artist and that artist's plays; left out of a week with nothing played |
 
-`refresh_listening.py` builds the file a week at a time and keeps what
-it has. A run asks only for the weeks not on file and, again, for the
-newest two, whose counts can still move, so a normal Monday is three
-requests. A week it cannot fetch has no record and is asked for again
-on the next run; a week with nothing played has one, with `n` at 0.
+`refresh_listening.py` keeps what the file has. A run counts only the
+finished weeks not on file and, again, the newest two, whose counts can
+still move, so a normal Monday is three requests. A week with nothing
+played has a record with `n` at 0; the weeks between the handover and my
+first listen on ListenBrainz have none, because they are not known.
 Nothing on file is ever dropped, and an empty answer never replaces a
 week that had plays: the script's docstring has the rules and
 `tests/test_refresh_listening.py` pins them with the network mocked.
-A file with no weeks is filled from the account's first week on, a
-request a week. Inside the workflow a run stops asking after five
-minutes and the next one carries on; with the key in the environment,
-`python .github/scripts/refresh_listening.py --backfill` walks the
-whole history in one go.
+After importing a history into ListenBrainz,
+`python .github/scripts/refresh_listening.py --from 2026-11-29` counts
+every week since the handover again.
 
 Before that first run there may be no file, or one with no weeks.
 `validate_data.py` passes over a missing one (`MAY_BE_ABSENT`), a run

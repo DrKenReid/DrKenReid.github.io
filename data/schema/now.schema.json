@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.kenreid.co.uk/data/schema/now.schema.json",
   "title": "data/now.json",
-  "description": "What I am listening to and reading, for the homepage's Now strip and literature.html's Reading Now. The track is written weekly by .github/scripts/refresh_now.py from Last.fm (recent tracks), keeping its previous value when the fetch fails; the books in progress come from my Goodreads library export, written by .github/scripts/refresh_books.py --export through refresh_now.write_reading(), and a weekly run keeps them as they are.",
+  "description": "What I am listening to and reading, for the homepage's Now strip and literature.html's Reading Now. The track is written weekly by .github/scripts/refresh_now.py from my newest ListenBrainz listen, keeping its previous value when ListenBrainz does not answer; the books in progress come from my Goodreads library export, written by .github/scripts/refresh_books.py --export through refresh_now.write_reading(), and a weekly run keeps them as they are.",
   "type": "object",
   "required": ["track", "reading", "updated"],
   "additionalProperties": false,
   "properties": {
     "track": {
       "type": ["object", "null"],
-      "description": "The most recent Last.fm scrobble, or null when Last.fm has none and there was no previous one to keep.",
+      "description": "The most recent scrobble, or null when there has been none.",
       "required": ["name", "artist", "url", "nowPlaying"],
       "additionalProperties": false,
       "properties": {
@@ -23,11 +23,11 @@
         },
         "url": {
           "type": "string",
-          "description": "The track's Last.fm page; the Now strip links to it, falling back to music.html when empty."
+          "description": "The track's ListenBrainz page, empty for a track it could not match (a Last.fm page until December 2026); the Now strip links to it, falling back to music.html when empty."
         },
         "nowPlaying": {
           "type": "boolean",
-          "description": "True when Last.fm reported it as playing at fetch time. Only this makes the strip's equaliser bounce (.is-playing); with a weekly refresh it is almost always false."
+          "description": "True for a track that was playing when it was fetched, which only Last.fm reported; refresh_now.py writes false. Only this makes the strip's equaliser bounce (.is-playing)."
         }
       }
     },

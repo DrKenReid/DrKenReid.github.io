@@ -1,259 +1,116 @@
 #!/usr/bin/env python3
-"""Refresh listening.json, in data/: scrobbles per week, over the whole account.
+"""Refresh listening.json, in data/: scrobbles per week, since 2011.
 
 The music page draws a listening calendar from it (js/listening.js): one
 cell per week, shaded by that week's scrobbles, with the week's most
-played artist in the cell's card. Last.fm keeps a chart for every week
-since an account opened, so the whole history is there to be asked for,
-one week at a time. It runs weekly from the live-data workflow.
+played artist in the cell's card. The weeks before listenbrainz.HANDOVER
+came from Last.fm's weekly charts, whose API closed to free accounts in
+December 2026, and are never asked for again: this file is the record of
+them. Every week since is counted from my ListenBrainz listens, over the
+same Sunday-noon weeks, so the two halves read as one. It runs weekly
+from the live-data workflow.
 
-    python .github/scripts/refresh_listening.py              # the weeks not on file, and the newest two
-    python .github/scripts/refresh_listening.py --backfill   # the same, with no time limit
-    python .github/scripts/refresh_listening.py --dry-run    # fetch and merge, write nothing
+    python .github/scripts/refresh_listening.py                    # the weeks not on file, and the newest two
+    python .github/scripts/refresh_listening.py --from 2026-11-29  # every week from that day on, again
+    python .github/scripts/refresh_listening.py --dry-run          # fetch and merge, write nothing
 
-Requires LASTFM_API_KEY in the environment (the workflow passes the
-repository secret).
+--from is for listens that reach ListenBrainz long after they were played,
+such as an imported history.
 
 The file (data/schema/listening.schema.json has the full descriptions):
 
-    user        the Last.fm account
-    registered  the day the account opened; no week before it is asked for
+    user        the Last.fm account the first weeks came from
+    registered  the day that account opened
     updated     the date of the run that last wrote the file
-    weeks       one record per chart week, oldest first:
-        d  the day the chart week starts (UTC; Last.fm's weeks start on
-           a Sunday at noon)
-        n  scrobbles that week: the plays of every artist in the week's
-           chart, added up
+    weeks       one record per week, oldest first:
+        d  the day the week starts (UTC; a week runs from noon on a
+           Sunday, as Last.fm's did)
+        n  scrobbles that week
         a  the week's most played artist     (left out of a week
         p  that artist's plays                with nothing played)
 
-Incremental. A week on file is kept, so a run asks only for the chart
-weeks the file does not have and, again, for the newest RECENT (2):
-scrobbles made offline reach Last.fm late, and its newest chart can still
-be filling. A normal weekly run is three requests. The first run finds a
-file with no weeks and walks the whole history, about 52 requests for
-every year of the account, DELAY apart. Without --backfill a run stops
-asking after TIME_BUDGET seconds, so the weekly job can never spend its
-whole allowance here; what it fetched is written and the next run carries
-on from there. A long run also writes every SAVE_EVERY weeks, so one that
-is interrupted keeps what it had fetched.
+Incremental. A week on file is kept, so a run counts only the finished
+weeks the file does not have and, again, the newest RECENT (2): plays
+made offline arrive late. A week still under way is left for the next
+run. A normal weekly run is three requests.
 
-Three stages, so the rules can be tested without a network:
-
-    ask()                       the network: one API call, with retries
-    registered_from(), charts_from(), week_from()
-                                pure: responses to the file's shapes
-    wanted(), merge(), lost_history()
-                                pure: what to ask for, and the new list
+The network is in listenbrainz.py; the rules here are pure, so they can
+be tested without one: finished_weeks(), week_from(), wanted(), merge(),
+lost_history().
 
 What can go wrong, and what happens:
 
-  - One week fails (after TRIES attempts): it is left out, the rest
-    carry on, and the next run asks for it again, since it is still not
-    on file. The exit status stays 0.
-  - GIVE_UP weeks fail in a row: Last.fm is down or refusing, so the run
-    stops asking and writes what it has.
-  - The chart list or the registration date cannot be fetched, the key is
-    refused, or every week asked for failed: the file is left as it was
-    and the exit status is 1, which the workflow reports.
-  - Last.fm gives the data to Pro subscribers only (error 33, its answer
-    since December 2026): the file is left as it was, with a warning and
-    exit status 0, since no rerun can cure it. The next run asks again.
+  - There is no ListenBrainz account yet, or it has no listen since
+    HANDOVER: a warning, exit status 0, and the file as it was.
+  - ListenBrainz does not answer: the file is left as it was and the exit
+    status is 1, which the workflow reports. The next run asks for the
+    same weeks, since they are still not on file.
+  - The weeks before the first listen since HANDOVER get no record. They
+    were not silent, they are not known, and the calendar draws the two
+    differently.
   - There is no file yet, and the run fetched nothing: it writes one with
     no weeks before it ends, whatever went wrong (main). The page asks
     for the file and the workflow commits it by name, so a run never ends
     without one; from a file with no weeks the page draws nothing.
   - A week comes back with nothing played where the file has plays: the
     file's record is kept (merge). Nothing on file is ever dropped, and
-    main() checks that with lost_history() before every write.
+    refresh() checks that with lost_history() before it writes.
   - The file is there but cannot be read: nothing is written, exit 1. A
     person should look before a run starts the history again from empty.
 """
 from __future__ import annotations
 
-import http.client
 import json
 import os
 import sys
 import time
-import urllib.error
-from datetime import date, datetime, timezone
+from collections import Counter
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import refresh_now  # noqa: E402  (the account, and the one Last.fm call the site makes)
+import listenbrainz  # noqa: E402
 import sitelib  # noqa: E402
 
 ROOT = sitelib.ROOT
 LISTENING = ROOT / "data" / "listening.json"
-LASTFM_USER = refresh_now.LASTFM_USER
 
-RECENT = 2          # the newest chart weeks, asked for again on every run
-DELAY = 0.25        # seconds between requests: four a second at most
-TRIES = 3           # attempts at one request
-BACKOFF = 2.0       # seconds before the second attempt, twice that before the third
-GIVE_UP = 4         # failed weeks in a row before the run stops asking
-TIME_BUDGET = 300   # seconds a run without --backfill may spend asking
-SAVE_EVERY = 50     # weeks fetched between writes on a long run
-
-# Last.fm error codes that asking again cannot cure: authentication
-# failed, invalid API key, suspended API key.
-FATAL_CODES = {4, 10, 26}
-
-
-class LastfmError(RuntimeError):
-    """Last.fm answered with an error payload: {"error": code, "message": ...}."""
-
-    def __init__(self, code, message=""):
-        super().__init__("Last.fm error %s: %s" % (code, message or "no message"))
-        self.code = code
-        self.message = message
-
-
-class Refused(RuntimeError):
-    """The key is refused (FATAL_CODES): no request will work until it is fixed."""
-
-
-# --- the network -----------------------------------------------------------
-
-def _error_in(payload) -> LastfmError | None:
-    if isinstance(payload, dict) and "error" in payload:
-        try:
-            code = int(payload["error"])
-        except (TypeError, ValueError):
-            code = payload["error"]
-        return LastfmError(code, payload.get("message", ""))
-    return None
-
-
-def ask(method: str, key: str, *, lastfm=None, sleep=time.sleep, **params) -> dict:
-    """One Last.fm API call as parsed JSON, asked up to TRIES times.
-
-    Raises Refused at once for a key Last.fm will not take, ProRequired
-    at once when it wants a subscription for the call, and the last error
-    (LastfmError, an HTTP or network error, or ValueError for an answer
-    that is not JSON) when every attempt failed. Last.fm reports most
-    faults twice over, as an HTTP status and as an error payload in the
-    body, so a failed status is read for its payload too.
-    """
-    lastfm = lastfm or refresh_now.lastfm
-    err: Exception = RuntimeError("not asked")
-    for attempt in range(TRIES):
-        if attempt:
-            sleep(BACKOFF * attempt)
-        try:
-            data = lastfm(method, key, **params)
-            err = _error_in(data)
-            if err is None:
-                return data
-        except urllib.error.HTTPError as e:
-            err = e
-            try:
-                err = _error_in(json.loads(e.read())) or e
-            except (OSError, ValueError):
-                pass
-        except (OSError, ValueError, http.client.HTTPException) as e:
-            err = e  # URLError and timeouts are OSErrors; a cut-off body is an HTTPException
-        if isinstance(err, LastfmError):
-            if err.code == refresh_now.PRO_REQUIRED:
-                raise refresh_now.ProRequired(err.message)
-            if err.code in FATAL_CODES:
-                raise Refused(str(err))
-    raise err
-
-
-# --- responses to the file's shapes (pure) -------------------------------------
-
-def day(ts: int) -> str:
-    """A unix time as its UTC date, 'YYYY-MM-DD'."""
-    return datetime.fromtimestamp(int(ts), timezone.utc).date().isoformat()
-
-
-def midnight(d: str) -> int:
-    """'YYYY-MM-DD' as the unix time of that day's start, UTC."""
-    return int(datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
-
-
-def registered_from(info: dict) -> str:
-    """user.getinfo -> the day the account opened, 'YYYY-MM-DD'.
-
-    ValueError when the answer does not say: without the date a first run
-    would ask for every week since Last.fm's own first chart, in 2005.
-    """
-    reg = (info.get("user") or {}).get("registered")
-    if isinstance(reg, dict):
-        reg = reg.get("unixtime") or reg.get("#text")
-    try:
-        ts = int(reg)
-    except (TypeError, ValueError):
-        raise ValueError("user.getinfo gave no registration date") from None
-    if ts <= 0:
-        raise ValueError("user.getinfo gave no registration date")
-    return day(ts)
-
-
-def charts_from(chartlist: dict, since: str, now: int) -> list[tuple[int, int]]:
-    """user.getweeklychartlist -> [(from, to)] oldest first: the chart
-    weeks that end after the day `since` began and have started by `now`.
-
-    Last.fm lists every week since its own first chart, whoever asks, so
-    the weeks before the account opened are left out here. ValueError for
-    an answer with no chart list in it.
-    """
-    body = chartlist.get("weeklychartlist")
-    if not isinstance(body, dict):
-        raise ValueError("no weeklychartlist in the answer")
-    charts = body.get("chart") or []
-    if isinstance(charts, dict):  # a list of one arrives as the one
-        charts = [charts]
-    floor = midnight(since)
-    out = set()
-    for c in charts:
-        try:
-            start, end = int(c["from"]), int(c["to"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if end > floor and start <= now and end > start:
-            out.add((start, end))
-    return sorted(out)
-
-
-def week_from(chart: dict, start: int) -> dict:
-    """user.getweeklyartistchart -> the week's record.
-
-    {"d", "n"}, and "a" and "p" when anything was played. The top artist
-    is the one with the most plays, the first of them in Last.fm's own
-    order when two tie. ValueError for an answer with no chart in it, so
-    a malformed answer is a failed week and not a week of silence.
-    """
-    body = chart.get("weeklyartistchart")
-    if not isinstance(body, dict):
-        raise ValueError("no weeklyartistchart in the answer")
-    artists = body.get("artist") or []
-    if isinstance(artists, dict):  # one artist arrives as an object, not a list
-        artists = [artists]
-    total, top, top_plays = 0, "", 0
-    for a in artists:
-        plays = int(a.get("playcount") or 0)
-        total += plays
-        if plays > top_plays:
-            top, top_plays = str(a.get("name") or ""), plays
-    week = {"d": day(start), "n": total}
-    if total > 0 and top:
-        week["a"] = top
-        week["p"] = top_plays
-    return week
+WEEK = 7 * 24 * 3600
+RECENT = 2          # the newest finished weeks, counted again on every run
 
 
 # --- the rules (pure) --------------------------------------------------------
 
-def wanted(stored: list[dict], charts: list[tuple[int, int]], recent: int = RECENT) -> list[tuple[int, int]]:
-    """The chart weeks to ask for: every one not on file, oldest first,
-    then those of the `recent` newest that are on file, to be asked again."""
+def finished_weeks(first: int, now: int) -> list[int]:
+    """When each week starts, oldest first: from the week `first` was
+    played in to the last one over by `now`."""
+    start = listenbrainz.HANDOVER + (first - listenbrainz.HANDOVER) // WEEK * WEEK
+    return list(range(start, now - WEEK + 1, WEEK))
+
+
+def week_from(plays: list[dict], start: int) -> dict:
+    """The record of the week that starts at `start`, from the listens
+    `plays` (newest first, any of them outside the week passed over).
+
+    {"d", "n"}, and "a" and "p" when anything was played. When two artists
+    tie, the top one is the one played first that week.
+    """
+    counts = Counter(listenbrainz.artist(x) for x in reversed(plays)
+                     if start <= listenbrainz.played(x) < start + WEEK)
+    week = {"d": listenbrainz.day(start), "n": sum(counts.values())}
+    counts.pop("", None)
+    if counts:
+        week["a"], week["p"] = counts.most_common(1)[0]
+    return week
+
+
+def wanted(stored: list[dict], weeks: list[int], recent: int = RECENT, again_from: str | None = None) -> list[int]:
+    """The weeks to count, oldest first: every one not on file, the
+    `recent` newest, and with `again_from` all from that day on."""
     have = {w["d"] for w in stored}
-    missing = [c for c in charts if day(c[0]) not in have]
-    again = [c for c in charts[-recent:] if day(c[0]) in have] if recent > 0 else []
-    return missing + again
+    newest = set(weeks[-recent:]) if recent > 0 else set()
+    return [w for w in weeks if listenbrainz.day(w) not in have or w in newest
+            or (again_from and listenbrainz.day(w) >= again_from)]
 
 
 def merge(stored: list[dict], fetched: list[dict]) -> list[dict]:
@@ -264,8 +121,8 @@ def merge(stored: list[dict], fetched: list[dict]) -> list[dict]:
     with nothing played where the file has plays keeps the file's record.
     An empty answer for a week that had music is a fault upstream far more
     often than a week of scrobbles deleted, and the record cannot be had
-    again once Last.fm stops serving it. A week on file is never dropped,
-    whether or not this run's chart list still names it.
+    again once ListenBrainz loses it. A week on file is never dropped,
+    whether or not this run asked for it.
     """
     weeks = {w["d"]: w for w in stored}
     for w in fetched:
@@ -302,7 +159,7 @@ def load(path: Path) -> dict:
     is none yet. Unreadable when it exists and cannot be used: starting
     again from empty would write over whatever history it held."""
     if not path.exists():
-        return {"user": LASTFM_USER, "weeks": []}
+        return {"user": listenbrainz.USER, "weeks": []}
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -331,113 +188,65 @@ def write(path: Path, doc: dict) -> None:
     os.replace(tmp, path)
 
 
-def main(argv=None, **network) -> int:
+def main(argv=None, **stand_ins) -> int:
     ap = sitelib.arg_parser(__doc__)
-    ap.add_argument("--backfill", action="store_true",
-                    help="no time limit: walk the whole history in one run")
+    ap.add_argument("--from", dest="again_from", metavar="YYYY-MM-DD", type=_a_day,
+                    help="count every week from this day on again, not only the newest two")
     ap.add_argument("--dry-run", action="store_true", help="fetch and merge, write nothing")
     args = ap.parse_args(argv)
-    code = refresh(args, **network)
+    code = refresh(args, **stand_ins)
     # A run never ends without a file (see "What can go wrong").
     if not args.dry_run and not LISTENING.exists():
-        write(LISTENING, {"user": LASTFM_USER, "weeks": []})
+        write(LISTENING, {"user": listenbrainz.USER, "weeks": []})
         print("listening: no file yet and nothing fetched; wrote one with no weeks.")
     return code
 
 
-def refresh(args, *, lastfm=None, sleep=time.sleep, clock=time.monotonic, today=None) -> int:
-    """The run itself: the exit status. `lastfm`, `sleep`, `clock` and
-    `today` stand in for the network, the waiting and the date in a test."""
-    key = os.environ.get("LASTFM_API_KEY")
-    if not key:
-        print("::error::LASTFM_API_KEY not set; nothing fetched.")
-        return 1
+def _a_day(text: str) -> str:
+    return date.fromisoformat(text).isoformat()
+
+
+def refresh(args, *, now=None) -> int:
+    """The run itself: the exit status. `now` (a unix time) stands in for
+    the clock in a test."""
     try:
         doc = load(LISTENING)
     except Unreadable as e:
         print("::error::%s; leaving it alone." % e)
         return 1
+    if not listenbrainz.USER:
+        print("::warning::no ListenBrainz account is set; leaving listening.json as it was.")
+        return 0
+    now = now or int(time.time())
     on_file = list(doc["weeks"])
-    today = today or date.today().isoformat()
-
-    def call(method, **params):
-        return ask(method, key, lastfm=lastfm, sleep=sleep, **params)
-
     try:
-        registered = doc.get("registered") or registered_from(call("user.getinfo"))
-        sleep(DELAY)
-        charts = charts_from(call("user.getweeklychartlist"), registered, int(time.time()))
-        if not charts:
-            raise ValueError("the chart list names no week since %s" % registered)
-    except refresh_now.ProRequired as e:
-        print("::warning::%s; leaving listening.json as it was." % e)
-        return 0
-    except Exception as e:  # nothing can be asked for without these two
-        print("::error::Last.fm chart list failed (%s); leaving listening.json alone." % e)
+        first = listenbrainz.first_listen(listenbrainz.HANDOVER)
+        if first is None:
+            print("::warning::ListenBrainz has no listen since %s; leaving listening.json as it was."
+                  % listenbrainz.day(listenbrainz.HANDOVER))
+            return 0
+        todo = wanted(on_file, finished_weeks(listenbrainz.played(first), now), again_from=args.again_from)
+        if not todo:
+            print("listening: the first week on ListenBrainz is still under way; nothing to add yet.")
+            return 0
+        plays = listenbrainz.listens(todo[0], todo[-1] + WEEK)
+    except Exception as e:  # whatever it was, the file is still good
+        print("::error::ListenBrainz did not answer (%s); leaving listening.json alone." % e)
         return 1
 
-    def save(fetched) -> bool:
-        """Write the merge of the file and `fetched`; False if the guard refused."""
-        weeks = merge(on_file, fetched)
-        lost = lost_history(on_file, weeks)
-        if lost:
-            print("::error::refusing to write: the merge would lose %d week(s) on file: %s"
-                  % (len(lost), "; ".join(lost[:5])))
-            return False
-        if weeks == on_file and doc.get("registered") == registered:
-            return True  # nothing new: the file, and its date, stay as they are
-        if not args.dry_run:
-            write(LISTENING, {"user": doc.get("user") or LASTFM_USER, "registered": registered,
-                              "updated": today, "weeks": weeks})
-        return True
-
-    todo = wanted(on_file, charts)
-    deadline = None if args.backfill else clock() + TIME_BUDGET
-    fetched, failed, in_a_row, left = [], [], 0, 0
-    refused = None
-    for i, (start, end) in enumerate(todo):
-        if deadline is not None and clock() > deadline:
-            left = len(todo) - i
-            break
-        sleep(DELAY)
-        try:
-            fetched.append(week_from(call("user.getweeklyartistchart", **{"from": start, "to": end}), start))
-            in_a_row = 0
-        except (Refused, refresh_now.ProRequired) as e:
-            refused = e
-            break
-        except Exception as e:  # one bad week never stops the rest
-            failed.append(day(start))
-            in_a_row += 1
-            print("::warning::week of %s failed (%s); the next run asks for it again" % (day(start), e))
-            if in_a_row >= GIVE_UP:
-                left = len(todo) - i - 1
-                print("::warning::%d weeks failed in a row; not asking for the other %d this run"
-                      % (GIVE_UP, left))
-                break
-            continue
-        if len(fetched) % SAVE_EVERY == 0 and not save(fetched):
-            return 1
-
-    # With nothing fetched there is nothing to write, registration date
-    # included: the file is left as it was.
-    if fetched and not save(fetched):
+    weeks = merge(on_file, [week_from(plays, start) for start in todo])
+    lost = lost_history(on_file, weeks)
+    if lost:
+        print("::error::refusing to write: the merge would lose %d week(s) on file: %s"
+              % (len(lost), "; ".join(lost[:5])))
         return 1
-    weeks = merge(on_file, fetched)
-    print("listening: %d weeks on file, %s scrobbles (%d fetched this run, %d failed%s)%s"
-          % (len(weeks), format(sum(w["n"] for w in weeks), ","), len(fetched), len(failed),
-             ", %d left for the next run" % left if left else "",
+    # With nothing new, the file and its date stay as they are.
+    if weeks != on_file and not args.dry_run:
+        write(LISTENING, {"user": doc.get("user") or listenbrainz.USER, "registered": doc.get("registered"),
+                          "updated": listenbrainz.day(now), "weeks": weeks})
+    print("listening: %d weeks on file, %s scrobbles (%d counted this run)%s"
+          % (len(weeks), format(sum(w["n"] for w in weeks), ","), len(todo),
              " [dry run: nothing written]" if args.dry_run else ""))
-    if isinstance(refused, refresh_now.ProRequired):
-        print("::warning::%s; the rest of the weeks wait for a subscription." % refused)
-        return 0
-    if refused is not None:
-        print("::error::%s; no request will work until the key is fixed." % refused)
-        return 1
-    if not fetched:
-        print("::error::none of the %d week(s) asked for could be fetched; leaving listening.json alone."
-              % len(todo))
-        return 1
     return 0
 
 

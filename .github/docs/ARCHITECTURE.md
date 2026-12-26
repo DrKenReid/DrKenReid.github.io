@@ -620,11 +620,10 @@ guards.
 
 ```mermaid
 flowchart TD
-    cron1["Mondays 06:00 UTC<br/>.github/workflows/lastfm-refresh.yml"] --> now["refresh_now.py<br/>Last.fm"]
-    cron1 --> listening["refresh_listening.py<br/>Last.fm weekly charts"]
+    cron1["Mondays 06:00 UTC<br/>.github/workflows/lastfm-refresh.yml"] --> listening["refresh_listening.py<br/>ListenBrainz: plays a week"]
+    listening --> now["refresh_now.py<br/>ListenBrainz: count, track, albums"]
     cron1 --> details["refresh_book_details.py<br/>years and genres a lookup missed"]
     now --> v["validate_data.py on FILES"]
-    listening --> v
     details --> v
     cron1 --> bluesky["refresh_bluesky.py<br/>Bluesky posts that shared a post"]
     bluesky --> v
@@ -649,8 +648,10 @@ the only workflow that writes to the repository (`links.yml` can write
 issues only), and it commits on its own, so pull before you push on a
 Monday. `listening.json`, the listening history behind the music
 page's calendar, is built up a week at a time: `refresh_listening.py`
-asks only for the chart weeks it does not have and the newest two, and
-never drops a week on file ([DATA.md](DATA.md#listening)).
+counts only the weeks it does not have and the newest two, and never
+drops a week on file ([DATA.md](DATA.md#listening)). Both listening
+scripts read ListenBrainz through `listenbrainz.py`, which names the
+account (`USER`).
 `refresh_book_details.py` asks Open Library (no key) again about any
 book whose year and genres a lookup missed
 ([DATA.md](DATA.md#years-and-genres)). `data/bluesky.json` says which Bluesky
@@ -658,8 +659,8 @@ post shared each blog post, so a post can show the replies to it with
 its comments: `refresh_bluesky.py` reads my public feed with no key,
 keeps every entry the feed no longer reaches, and drops one only when
 Bluesky says its post was deleted
-([DATA.md](DATA.md#bluesky-shares)). It needs the `LASTFM_API_KEY` repository
-secret. (The essay:
+([DATA.md](DATA.md#bluesky-shares)). No step needs a key or a secret.
+(The essay:
 [Letting Robots Update Your Homepage](https://www.kenreid.co.uk/blog/letting-robots-update-your-homepage.html).)
 
 **Reading data, by hand.** Goodreads retired its RSS feeds in October

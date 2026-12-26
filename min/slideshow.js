@@ -627,7 +627,8 @@ orderField(s, BOOK_ORDERS);
 };
 const PERIODS = { '7day': 'the last week', '1month': 'the last month', '3month': 'the last three months',
 '6month': 'the last six months', '12month': 'the last year', overall: 'all time' };
-const bigSleeve = url => url.replace('/300x300/', '/600x600/');
+const bigSleeve = url => url.replace(/-250(\.jpg)?$/, '-500$1').replace('/300x300/', '/600x600/');
+const albumSite = url => /^https:\/\/listenbrainz\.org\//.test(url) ? 'ListenBrainz' : 'Last.fm';
 function loadSleeve(url) {
 const big = bigSleeve(url);
 if (big === url) return loadImage([url], COVER_WAIT_MS);
@@ -663,7 +664,7 @@ caption: () => '',
 describe: item => item.name + (item.artist ? ' by ' + item.artist : ''),
 info: item => '<p class="kr-show__info-title">' + esc(item.name) + '</p>' +
 (item.artist ? '<p>' + esc(item.artist) + '</p>' : '') +
-(item.url ? '<p>' + outLink(item.url, 'On Last.fm') + '</p>' : ''),
+(item.url ? '<p>' + outLink(item.url, 'On ' + albumSite(item.url)) + '</p>' : ''),
 count: deck => plural(deck.length, 'album', 'albums'),
 home: () => ['/music.html', 'Back to the music page'],
 wallImage: item => item.img,

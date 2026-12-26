@@ -1,19 +1,18 @@
-"""refresh_listening: the weekly listening history never loses a week.
+"""The listening files: what ListenBrainz's answers become, and that no
+week is ever lost.
 
-The listening file (listening.json, in data/) is built a week at a time
-from Last.fm's weekly
-charts and kept: a run asks only for the weeks the file does not have and
-the newest two. So the file is the record, and these cases pin what the
-module docstring of .github/scripts/refresh_listening.py promises about
-it: one bad week is skipped and asked for again, a run that could fetch
-nothing writes nothing, an empty answer never replaces a week that had
-plays, and a run cut short keeps what it had fetched.
+listening.json, in data/, holds a record a week since 2011. The weeks
+before listenbrainz.HANDOVER are Last.fm's and cannot be had again, so
+the file is the record of them; the weeks since are counted from
+ListenBrainz's listens. These cases pin what the docstrings of
+.github/scripts/listenbrainz.py, refresh_listening.py and refresh_now.py
+promise: Last.fm's weeks are never touched, a run that could fetch nothing
+writes nothing, an empty answer never replaces a week that had plays, and
+the total carries on from Last.fm's without counting a play twice.
 
-No test touches the network. FakeLastfm stands in for the one function
-that does (refresh_now.lastfm), answering in the shapes Last.fm's JSON
-uses, oddities included: a chart list that starts years before the
-account, a single artist as an object and not a list of one, an error
-as a payload.
+No test touches the network or waits. FakeListenBrainz stands in for the
+one function that does (listenbrainz.get), answering as the API does: a
+page at a time, newest first, `max_ts` and `min_ts` not included.
 
 Run from the repo root:
     python -m unittest tests.test_refresh_listening -v
@@ -22,7 +21,6 @@ Run from the repo root:
 import contextlib
 import io
 import json
-import os
 import sys
 import tempfile
 import unittest
@@ -32,174 +30,217 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".github" / "scripts"))
+import listenbrainz as lb  # noqa: E402
 import refresh_listening as rl  # noqa: E402
+import refresh_now as rn  # noqa: E402
 import validate_data  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "listening.json"
-WEEK = 7 * 24 * 3600
-NOON = 12 * 3600
+DAY = 24 * 3600
+WEEK = 7 * DAY
+START = lb.HANDOVER                      # the first week that is ListenBrainz's
+NOW = START + 3 * WEEK + 2 * DAY         # three finished weeks, and two days of the fourth
+
+LASTFM = [{"d": "2026-11-15", "n": 74, "a": "Edgars", "p": 10}, {"d": "2026-11-22", "n": 4, "a": "K/DA", "p": 1}]
 
 
-def start_of(d):
-    """The unix time a chart week starts: noon UTC on the day `d`."""
-    return rl.midnight(d) + NOON
+def listen(at, artist="Artist", track="Track", album="", matched=True):
+    """A listen as the API gives it. `album` names one with a cover."""
+    meta = {"artist_name": artist, "track_name": track, "additional_info": {}}
+    if album:
+        meta["release_name"] = album
+    if matched:
+        meta["mbid_mapping"] = {"recording_mbid": "rec-" + track, "artists": [{"artist_credit_name": artist}]}
+        if album:
+            meta["mbid_mapping"].update(caa_id=7, caa_release_mbid="rel-" + album, release_group_mbid="grp-" + album)
+    return {"listened_at": at, "track_metadata": meta}
 
 
-def chart_for(week):
-    """The user.getweeklyartistchart answer that says what `week` says:
-    its top artist first, then others, none of them with more plays."""
-    artists = []
-    if week["n"] > 0:
-        artists.append({"name": week["a"], "playcount": str(week["p"]), "@attr": {"rank": "1"}})
-        rest, i = week["n"] - week["p"], 0
-        while rest > 0:
-            i += 1
-            take = min(rest, max(1, week["p"] - 1))
-            artists.append({"name": "Other %d" % i, "playcount": str(take), "@attr": {"rank": str(i + 1)}})
-            rest -= take
-    if len(artists) == 1:
-        artists = artists[0]
-    return {"weeklyartistchart": {"artist": artists, "@attr": {"user": "fixture-user"}}}
+class FakeListenBrainz:
+    """listenbrainz.get with no network: get(path, **params)."""
 
-
-class FakeLastfm:
-    """refresh_now.lastfm with no network: lastfm(method, key, **params).
-
-    `weeks` is the history it serves; `registered` the day the account
-    opened. `broken` holds the days whose chart raises, `payload_errors`
-    {day: code} those answered with an error payload, and `empty` the
-    days answered with a chart that has nothing in it.
-    """
-
-    def __init__(self, weeks, registered="2014-03-21"):
-        self.weeks = {w["d"]: w for w in weeks}
-        self.registered = registered
+    def __init__(self, listens=(), fail=None):
+        self.listens = sorted(listens, key=lb.played, reverse=True)
+        self.fail = fail
         self.calls = []
-        self.broken = set()
-        self.payload_errors = {}
-        self.empty = set()
-        self.fail_chart_list = False
 
-    def asked(self, method):
-        return [params for m, params in self.calls if m == method]
-
-    def __call__(self, method, key, **params):
-        self.calls.append((method, params))
-        if method == "user.getinfo":
-            ts = rl.midnight(self.registered) + 3600
-            return {"user": {"name": "fixture-user", "registered": {"unixtime": str(ts), "#text": ts}}}
-        if method == "user.getweeklychartlist":
-            if self.fail_chart_list:
-                raise urllib.error.URLError("timed out")
-            first = min(start_of(d) for d in self.weeks)
-            # As Last.fm does: the list starts long before the account.
-            starts = [first - WEEK * k for k in range(8, 0, -1)] + sorted(start_of(d) for d in self.weeks)
-            return {"weeklychartlist": {
-                "chart": [{"#text": "", "from": str(s), "to": str(s + WEEK)} for s in starts],
-                "@attr": {"user": "fixture-user"}}}
-        if method == "user.getweeklyartistchart":
-            d = rl.day(params["from"])
-            if d in self.broken:
-                raise urllib.error.URLError("connection reset")
-            if d in self.payload_errors:
-                return {"error": self.payload_errors[d], "message": "said the fake"}
-            if d in self.empty:
-                return {"weeklyartistchart": {"#text": "\n", "@attr": {"user": "fixture-user"}}}
-            return chart_for(self.weeks[d])
-        raise AssertionError("unexpected method %s" % method)
+    def __call__(self, path, **params):
+        self.calls.append(params)
+        if self.fail:
+            raise self.fail
+        count = params.get("count", 25)
+        if "min_ts" in params:  # the first ones after it, still newest first
+            found = [x for x in self.listens if lb.played(x) > params["min_ts"]][-count:]
+        else:
+            found = [x for x in self.listens if lb.played(x) < params["max_ts"]][:count]
+        return {"payload": {"count": len(found), "listens": found, "user_id": "someone"}}
 
 
-def some_weeks(n, first="2014-03-16"):
-    """`n` consecutive chart weeks with plays, the third of them silent."""
-    out, ts = [], rl.midnight(first)
-    for i in range(n):
-        d = rl.day(ts + i * WEEK)
-        out.append({"d": d, "n": 0} if i == 2 else {"d": d, "n": 20 + i, "a": "Artist %d" % (i % 3), "p": 5 + i % 4})
-    return out
+def http_error(status, headers=None):
+    return urllib.error.HTTPError("https://example.invalid/", status, "nope", headers or {}, io.BytesIO(b"{}"))
 
 
-class Shapes(unittest.TestCase):
-    """Last.fm's answers to the file's records."""
+@contextlib.contextmanager
+def answering(fake, user="someone"):
+    """The account set, `fake` for the network, and no waiting. Yields the
+    list of pauses it would have made."""
+    pauses = []
+    with mock.patch.object(lb, "get", fake), mock.patch.object(lb, "head", lambda url: 200), mock.patch.object(lb, "USER", user), \
+            mock.patch.object(lb.time, "sleep", pauses.append):
+        yield pauses
 
-    def test_a_week_is_every_artists_plays_added_up_with_the_top_one_named(self):
-        chart = {"weeklyartistchart": {"artist": [
-            {"name": "Second", "playcount": "7", "@attr": {"rank": "2"}},
-            {"name": "First", "playcount": "12", "@attr": {"rank": "1"}},
-            {"name": "Third", "playcount": "1", "@attr": {"rank": "3"}}]}}
-        self.assertEqual(rl.week_from(chart, start_of("2020-01-05")),
-                         {"d": "2020-01-05", "n": 20, "a": "First", "p": 12})
 
-    def test_a_tie_goes_to_the_first_in_lastfms_order(self):
-        chart = {"weeklyartistchart": {"artist": [
-            {"name": "Ranked first", "playcount": "4"}, {"name": "Ranked second", "playcount": "4"}]}}
-        self.assertEqual(rl.week_from(chart, start_of("2020-01-05"))["a"], "Ranked first")
+class Asking(unittest.TestCase):
+    """ask(): the waiting, the second attempts, and what no retry can cure."""
 
-    def test_one_artist_arrives_as_an_object(self):
-        chart = {"weeklyartistchart": {"artist": {"name": "Only", "playcount": "3"}}}
-        self.assertEqual(rl.week_from(chart, start_of("2020-01-05")),
-                         {"d": "2020-01-05", "n": 3, "a": "Only", "p": 3})
+    def run_ask(self, answers):
+        answers = list(answers)
+
+        def get(path, **params):
+            a = answers.pop(0)
+            if isinstance(a, BaseException):
+                raise a
+            return a
+        with answering(get) as pauses:
+            try:
+                return lb.ask("x"), pauses, answers
+            except Exception as e:
+                return e, pauses, answers
+
+    def test_every_request_waits_its_second(self):
+        self.assertEqual(self.run_ask([{"ok": 1}]), ({"ok": 1}, [lb.DELAY], []))
+
+    def test_a_passing_fault_is_asked_again_after_a_longer_pause(self):
+        got, pauses, _ = self.run_ask([urllib.error.URLError("reset"), json.JSONDecodeError("no", "<html>", 0), {"ok": 1}])
+        self.assertEqual((got, pauses), ({"ok": 1}, [lb.DELAY, lb.BACKOFF, lb.BACKOFF * 2]))
+
+    def test_told_to_slow_down_it_waits_as_long_as_it_is_told(self):
+        for says, waits in (("8", 8.0), ("9999", lb.MAX_WAIT), ("0", lb.DELAY), ("soon", lb.BACKOFF)):
+            got, pauses, _ = self.run_ask([http_error(429, {"X-RateLimit-Reset-In": says}), {"ok": 1}])
+            self.assertEqual((got, pauses[1]), ({"ok": 1}, waits))
+
+    def test_the_last_error_is_raised_after_every_attempt(self):
+        got, _, left = self.run_ask([http_error(503) for _ in range(lb.TRIES)] + [{"ok": 1}])
+        self.assertEqual((got.code, len(left)), (503, 1))
+
+    def test_an_unknown_account_is_not_asked_for_twice(self):
+        got, _, left = self.run_ask([http_error(404), {"ok": 1}])
+        self.assertEqual((got.code, len(left)), (404, 1))
+
+
+class Paging(unittest.TestCase):
+    def test_a_walk_reads_page_after_page_and_stops_at_the_day_asked_for(self):
+        fake = FakeListenBrainz([listen(START + i * 60) for i in range(-50, 200)])
+        with mock.patch.object(lb, "PAGE", 30), answering(fake):
+            got = lb.listens(START, START + 100 * 60)
+        self.assertEqual([lb.played(x) for x in got], [START + i * 60 for i in range(99, -1, -1)])
+        self.assertEqual(len(fake.calls), 4)
+
+    def test_an_account_younger_than_the_day_asked_for(self):
+        with answering(FakeListenBrainz([listen(START + 60)])):
+            self.assertEqual(len(lb.listens(START - WEEK, NOW)), 1)
+        with answering(FakeListenBrainz()):
+            self.assertEqual(lb.listens(START, NOW), [])
+
+    def test_a_walk_too_long_to_be_meant_is_given_up(self):
+        fake = FakeListenBrainz([listen(START + i) for i in range(100)])
+        with mock.patch.object(lb, "PAGE", 2), answering(fake), self.assertRaises(RuntimeError):
+            lb.listens(START, NOW)
+        self.assertEqual(len(fake.calls), lb.MAX_PAGES)
+
+    def test_the_first_listen_since_a_moment_includes_the_moment(self):
+        with answering(FakeListenBrainz([listen(START - 1), listen(START), listen(START + 9)])):
+            self.assertEqual(lb.played(lb.first_listen(START)), START)
+            self.assertIsNone(lb.first_listen(START + 10))
+
+    def test_an_answer_with_no_listens_in_it_is_a_failure(self):
+        with answering(lambda path, **params: {"error": "?"}), self.assertRaises(ValueError):
+            lb.listens(START, NOW)
+
+
+class OneListen(unittest.TestCase):
+    def test_a_matched_play_counts_for_the_first_artist_credited(self):
+        x = listen(1, "X feat. Y", "Song")
+        x["track_metadata"]["mbid_mapping"]["artists"] = [{"artist_credit_name": "X"}, {"artist_credit_name": "Y"}]
+        self.assertEqual(lb.artist(x), "X")
+        self.assertEqual(lb.track(x), {"name": "Song", "artist": "X feat. Y",
+                                       "url": "https://listenbrainz.org/track/rec-Song/", "nowPlaying": False})
+
+    def test_a_play_with_no_match_keeps_the_names_it_came_with(self):
+        for mapping in ({}, None):
+            x = listen(1, "Someone", "Song", "Album", matched=False)
+            x["track_metadata"]["mbid_mapping"] = mapping
+            self.assertEqual((lb.artist(x), lb.track(x)["url"], lb.album(x)), ("Someone", "", None))
+
+    def test_an_album_has_a_page_and_a_cover(self):
+        self.assertEqual(lb.album(listen(1, "A", "T", "Al")), {
+            "group": "grp-Al", "name": "Al", "artist": "A", "url": "https://listenbrainz.org/album/grp-Al/",
+            "img": "https://coverartarchive.org/release/rel-Al/7-250.jpg"})
+
+
+class Covers(unittest.TestCase):
+    """The crate holds only covers that answer."""
+
+    ALBUM = dict(lb.album(listen(1, "A", "T", "Al")), plays=3)
+    FRONT = "https://coverartarchive.org/release-group/grp-Al/front-250"
+
+    def cover(self, statuses, album=ALBUM):
+        def head(url):
+            got = statuses[url]
+            if isinstance(got, Exception):
+                raise got
+            return got
+        with mock.patch.object(lb, "head", head):
+            return lb.cover(album)
+
+    def test_the_matched_picture_then_the_archives_own_choice_then_none(self):
+        img = self.ALBUM["img"]
+        self.assertEqual(self.cover({img: 200}), img)
+        self.assertEqual(self.cover({img: 404, self.FRONT: 200}), self.FRONT)
+        self.assertEqual(self.cover({img: 404, self.FRONT: 404}), "")
+        self.assertEqual(self.cover({img: 404}, dict(self.ALBUM, group="")), "")
+
+    def test_an_archive_that_is_down_costs_no_sleeve(self):
+        img = self.ALBUM["img"]
+        self.assertEqual(self.cover({img: 503}), img)
+        self.assertEqual(self.cover({img: TimeoutError("slow")}), img)
+
+    def test_the_next_album_takes_a_missing_ones_place(self):
+        ranked = [dict(self.ALBUM, name=n, img=n) for n in "abcd"]
+        with mock.patch.object(lb, "cover", lambda a: "" if a["name"] == "b" else a["img"]):
+            self.assertEqual([a["name"] for a in rn.crate(ranked, 2)], ["a", "c"])
+
+
+class Weeks(unittest.TestCase):
+    def test_the_weeks_carry_on_from_lastfms(self):
+        self.assertEqual(lb.day(START), "2026-11-29")
+        self.assertEqual([lb.day(w) for w in rl.finished_weeks(START + 5, NOW)],
+                         ["2026-11-29", "2026-12-06", "2026-12-13"])
+
+    def test_weeks_before_the_first_listen_and_the_one_under_way_are_left_out(self):
+        self.assertEqual([lb.day(w) for w in rl.finished_weeks(START + WEEK + DAY, NOW)], ["2026-12-06", "2026-12-13"])
+        self.assertEqual(rl.finished_weeks(NOW, NOW), [])
+        self.assertEqual(rl.finished_weeks(START, START + WEEK), [START])  # over to the second
+
+    def test_a_week_runs_from_noon_to_noon(self):
+        plays = [listen(START + WEEK), listen(START + WEEK - 1), listen(START), listen(START - 1)]
+        self.assertEqual(rl.week_from(plays, START), {"d": "2026-11-29", "n": 2, "a": "Artist", "p": 2})
+
+    def test_a_tie_goes_to_the_artist_played_first(self):
+        plays = [listen(START + 4, "B"), listen(START + 3, "A"), listen(START + 2, "A"), listen(START + 1, "B")]
+        self.assertEqual(rl.week_from(plays, START), {"d": "2026-11-29", "n": 4, "a": "B", "p": 2})
 
     def test_a_week_with_nothing_played_has_no_artist(self):
-        for body in ({"artist": []}, {"#text": "\n", "@attr": {"user": "x"}}):
-            self.assertEqual(rl.week_from({"weeklyartistchart": body}, start_of("2020-01-05")),
-                             {"d": "2020-01-05", "n": 0})
+        self.assertEqual(rl.week_from([], START), {"d": "2026-11-29", "n": 0})
+        self.assertEqual(rl.week_from([listen(START, "", matched=False)], START), {"d": "2026-11-29", "n": 1})
 
-    def test_an_answer_with_no_chart_is_a_failure_not_a_silent_week(self):
-        for answer in ({}, {"weeklyartistchart": None}, {"something": "else"}):
-            with self.assertRaises(ValueError):
-                rl.week_from(answer, start_of("2020-01-05"))
-
-    def test_the_chart_list_starts_where_the_account_does(self):
-        now = start_of("2014-05-01")
-        charts = {"weeklychartlist": {"chart": [
-            {"from": str(start_of("2005-02-13")), "to": str(start_of("2005-02-20"))},
-            {"from": str(start_of("2014-03-09")), "to": str(start_of("2014-03-16"))},
-            {"from": str(start_of("2014-03-23")), "to": str(start_of("2014-03-30"))},
-            # The week the account opened in: it ends after that day began.
-            {"from": str(start_of("2014-03-16")), "to": str(start_of("2014-03-23"))},
-            {"from": "not a time", "to": "nor this"},
-            # Not started yet.
-            {"from": str(start_of("2014-05-04")), "to": str(start_of("2014-05-11"))}]}}
-        self.assertEqual([rl.day(s) for s, _ in rl.charts_from(charts, "2014-03-21", now)],
-                         ["2014-03-16", "2014-03-23"])
-
-    def test_a_chart_list_of_one_and_a_missing_one(self):
-        one = {"weeklychartlist": {"chart": {"from": str(start_of("2020-01-05")), "to": str(start_of("2020-01-12"))}}}
-        self.assertEqual(len(rl.charts_from(one, "2014-03-21", start_of("2026-01-01"))), 1)
-        with self.assertRaises(ValueError):
-            rl.charts_from({"error": 8}, "2014-03-21", 0)
-
-    def test_the_registration_date(self):
-        ts = rl.midnight("2014-03-21") + 5000
-        self.assertEqual(rl.registered_from({"user": {"registered": {"unixtime": str(ts), "#text": ts}}}), "2014-03-21")
-        self.assertEqual(rl.registered_from({"user": {"registered": {"#text": ts}}}), "2014-03-21")
-        for info in ({}, {"user": {}}, {"user": {"registered": {"unixtime": "0"}}}, {"user": {"registered": "soon"}}):
-            with self.assertRaises(ValueError):
-                rl.registered_from(info)
-
-
-class WhatToAskFor(unittest.TestCase):
-    def setUp(self):
-        self.weeks = some_weeks(6)
-        self.charts = [(start_of(w["d"]), start_of(w["d"]) + WEEK) for w in self.weeks]
-
-    def days(self, charts):
-        return [rl.day(s) for s, _ in charts]
-
-    def test_an_empty_file_asks_for_the_whole_history_oldest_first(self):
-        self.assertEqual(self.days(rl.wanted([], self.charts)), [w["d"] for w in self.weeks])
-
-    def test_a_full_file_asks_for_the_newest_two_again(self):
-        self.assertEqual(self.days(rl.wanted(self.weeks, self.charts)), [w["d"] for w in self.weeks[-2:]])
-
-    def test_a_new_week_and_the_one_before_it(self):
-        self.assertEqual(self.days(rl.wanted(self.weeks[:-1], self.charts)),
-                         [self.weeks[-1]["d"], self.weeks[-2]["d"]])
-
-    def test_a_hole_is_asked_for_before_the_newest(self):
-        on_file = self.weeks[:1] + self.weeks[2:]
-        self.assertEqual(self.days(rl.wanted(on_file, self.charts)),
-                         [self.weeks[1]["d"], self.weeks[-2]["d"], self.weeks[-1]["d"]])
+    def test_what_is_counted_again(self):
+        weeks = [START + i * WEEK for i in range(5)]
+        stored = [{"d": lb.day(w), "n": 1} for w in weeks]
+        self.assertEqual(rl.wanted([], weeks), weeks)
+        self.assertEqual(rl.wanted(stored, weeks), weeks[-2:])
+        self.assertEqual(rl.wanted(stored[:1] + stored[2:], weeks), [weeks[1]] + weeks[-2:])
+        self.assertEqual(rl.wanted(stored, weeks, again_from=lb.day(weeks[1])), weeks[1:])
 
 
 class Merge(unittest.TestCase):
@@ -218,7 +259,7 @@ class Merge(unittest.TestCase):
         # A lower count is a correction (a duplicate removed) and is taken.
         self.assertEqual(rl.merge(old, [{"d": "2020-01-05", "n": 9, "a": "A", "p": 4}])[0]["n"], 9)
 
-    def test_a_week_the_chart_list_no_longer_names_stays(self):
+    def test_a_week_not_asked_for_stays(self):
         old = [{"d": "2019-12-29", "n": 2, "a": "A", "p": 2}]
         self.assertEqual(rl.merge(old, [{"d": "2020-01-05", "n": 1, "a": "B", "p": 1}])[0], old[0])
 
@@ -231,372 +272,184 @@ class Merge(unittest.TestCase):
         self.assertIn("2020-01-12", lost[1])
 
 
-class Asking(unittest.TestCase):
-    """ask(): retries, and the errors no retry can cure."""
-
-    def run_ask(self, answers):
-        """ask() against a lastfm that gives `answers` in turn (an
-        exception is raised, anything else returned)."""
-        answers, slept = list(answers), []
-
-        def lastfm(method, key, **params):
-            a = answers.pop(0)
-            if isinstance(a, BaseException):
-                raise a
-            return a
-        return (lambda: rl.ask("user.getinfo", "k", lastfm=lastfm, sleep=slept.append)), answers, slept
-
-    def http_error(self, status, body):
-        return urllib.error.HTTPError("https://example.invalid/", status, "nope", {}, io.BytesIO(body))
-
-    def test_a_passing_fault_is_asked_again_after_a_pause(self):
-        call, left, slept = self.run_ask([urllib.error.URLError("reset"), {"error": 29, "message": "slow down"},
-                                          {"ok": 1}])
-        self.assertEqual(call(), {"ok": 1})
-        self.assertEqual(slept, [rl.BACKOFF, rl.BACKOFF * 2])
-
-    def test_the_last_error_is_raised_after_every_attempt(self):
-        call, left, slept = self.run_ask([{"error": 16, "message": "busy"}] * rl.TRIES + [{"ok": 1}])
-        with self.assertRaises(rl.LastfmError) as caught:
-            call()
-        self.assertEqual(caught.exception.code, 16)
-        self.assertEqual(len(left), 1)  # no fourth attempt
-
-    def test_a_refused_key_is_not_asked_twice(self):
-        for answer in ({"error": 10, "message": "Invalid API key"},
-                       self.http_error(403, b'{"error": 26, "message": "Suspended"}')):
-            call, left, slept = self.run_ask([answer, {"ok": 1}])
-            with self.assertRaises(rl.Refused):
-                call()
-            self.assertEqual((len(left), slept), (1, []))
-
-    def test_a_call_that_needs_a_subscription_is_not_asked_twice(self):
-        for answer in ({"error": 33, "message": "Pro Required"},
-                       self.http_error(403, b'{"error": 33, "message": "Pro Required"}'),
-                       rl.refresh_now.ProRequired("Pro Required")):
-            call, left, slept = self.run_ask([answer, {"ok": 1}])
-            with self.assertRaises(rl.refresh_now.ProRequired):
-                call()
-            self.assertEqual((len(left), slept), (1, []))
-
-    def test_a_failed_status_is_read_for_its_payload(self):
-        # A fresh error each time: a body can be read once.
-        call, _, _ = self.run_ask([self.http_error(429, b'{"error": 29, "message": "Rate limit"}')
-                                   for _ in range(rl.TRIES)])
-        with self.assertRaises(rl.LastfmError):
-            call()
-        call, _, _ = self.run_ask([self.http_error(502, b"<html>Bad gateway</html>") for _ in range(rl.TRIES)])
-        with self.assertRaises(urllib.error.HTTPError):
-            call()
-
-    def test_an_answer_that_is_not_json_is_asked_again(self):
-        call, _, slept = self.run_ask([json.JSONDecodeError("no", "<html>", 0), {"ok": 1}])
-        self.assertEqual(call(), {"ok": 1})
-        self.assertEqual(len(slept), 1)
-
-
-class Runs(unittest.TestCase):
-    """main(), with the file in a temporary folder and FakeLastfm for the network."""
+class History(unittest.TestCase):
+    """refresh_listening.main(), with the file in a temporary folder."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.path = Path(self.tmp.name) / "listening.json"
-        self.weeks = some_weeks(8)
-        self.fake = FakeLastfm(self.weeks)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "listening.json"
+        self.path.write_text(rl.dumps({"user": "last", "registered": "2011-03-10", "updated": "2026-11-30",
+                                       "weeks": LASTFM}), encoding="utf-8")
+        self.before = self.path.read_bytes()
+        self.plays = [listen(START + DAY, "A"), listen(START + DAY + 1, "A"), listen(START + 2 * WEEK, "B"),
+                      listen(NOW - 5, "C")]
 
-    def run_main(self, *args, fake=None, **kwargs):
+    def run_main(self, *args, fake=None, user="someone", now=NOW):
+        self.fake = fake or FakeListenBrainz(self.plays)
         out = io.StringIO()
-        with mock.patch.object(rl, "LISTENING", self.path), \
-                mock.patch.dict(os.environ, {"LASTFM_API_KEY": "not-a-key"}), \
-                contextlib.redirect_stdout(out):
-            code = rl.main(list(args), lastfm=fake or self.fake, sleep=lambda s: None,
-                           today="2026-11-09", **kwargs)
+        with mock.patch.object(rl, "LISTENING", self.path), answering(self.fake, user), contextlib.redirect_stdout(out):
+            code = rl.main(list(args), now=now)
         return code, out.getvalue()
 
-    def on_file(self):
-        return json.loads(self.path.read_text(encoding="utf-8"))
+    def weeks(self):
+        return json.loads(self.path.read_text(encoding="utf-8"))["weeks"]
 
-    def test_a_first_run_walks_the_whole_history(self):
+    def test_the_new_weeks_join_the_old(self):
         code, out = self.run_main()
         self.assertEqual(code, 0, out)
-        doc = self.on_file()
-        self.assertEqual(doc["weeks"], self.weeks)
-        self.assertEqual((doc["user"], doc["registered"], doc["updated"]),
-                         (rl.LASTFM_USER, "2014-03-21", "2026-11-09"))
-        # The eight weeks the list names before the account are never asked for.
-        self.assertEqual(len(self.fake.asked("user.getweeklyartistchart")), len(self.weeks))
+        self.assertEqual(self.weeks(), LASTFM + [
+            {"d": "2026-11-29", "n": 2, "a": "A", "p": 2}, {"d": "2026-12-06", "n": 0},
+            {"d": "2026-12-13", "n": 1, "a": "B", "p": 1}])
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual((doc["user"], doc["registered"], doc["updated"]), ("last", "2011-03-10", lb.day(NOW)))
         self.assertEqual(validate_data.validate_file(self.path), [])
+        self.assertNotIn(b"\r", self.path.read_bytes())
 
-    def test_an_empty_file_is_a_first_run_too(self):
-        self.path.write_text('{"user":"%s","weeks":[\n\n]}\n' % rl.LASTFM_USER, encoding="utf-8")
-        self.assertEqual(validate_data.validate_file(self.path), [])
-        code, _ = self.run_main()
-        self.assertEqual(code, 0)
-        self.assertEqual(self.on_file()["weeks"], self.weeks)
+    def test_lastfms_weeks_are_never_counted_again(self):
+        # An imported history can hold those weeks too, with other counts.
+        old = [listen(START - DAY - i, "Other") for i in range(50)]
+        self.run_main("--from", "2011-01-01", fake=FakeListenBrainz(old + self.plays))
+        self.assertEqual(self.weeks()[:2], LASTFM)
 
-    def test_the_file_is_a_week_a_line(self):
-        self.run_main()
-        text = self.path.read_bytes()
-        self.assertNotIn(b"\r", text)
-        self.assertTrue(text.endswith(b"\n]}\n"))
-        self.assertEqual(text.count(b"\n"), len(self.weeks) + 2)
+    def test_weeks_before_the_first_listen_are_unknown_not_silent(self):
+        self.run_main(fake=FakeListenBrainz([listen(START + 2 * WEEK + 5)]))
+        self.assertEqual([w["d"] for w in self.weeks()], ["2026-11-15", "2026-11-22", "2026-12-13"])
 
-    def test_the_next_run_asks_for_the_newest_two_and_nothing_else(self):
-        self.run_main()
-        again = FakeLastfm(self.weeks)
-        code, _ = self.run_main(fake=again)
-        self.assertEqual(code, 0)
-        self.assertEqual([m for m, _ in again.calls],
-                         ["user.getweeklychartlist", "user.getweeklyartistchart", "user.getweeklyartistchart"])
-        self.assertEqual([rl.day(p["from"]) for p in again.asked("user.getweeklyartistchart")],
-                         [w["d"] for w in self.weeks[-2:]])
-        self.assertEqual(self.on_file()["weeks"], self.weeks)
+    def test_a_late_import_fills_them_and_a_week_it_completes(self):
+        self.run_main(fake=FakeListenBrainz([listen(START + 2 * WEEK + 5)]))
+        later = NOW + 5 * WEEK
+        everything = [listen(START + i * 3600) for i in range(24 * 7 * 8)]
+        self.run_main(fake=FakeListenBrainz(everything), now=later)
+        self.assertEqual({w["d"]: w["n"] for w in self.weeks()}["2026-12-13"], 1)  # on file, so kept
+        self.run_main("--from", "2026-11-29", fake=FakeListenBrainz(everything), now=later)
+        self.assertEqual([w["n"] for w in self.weeks()[2:]], [168] * 8)
 
     def test_a_run_that_changes_nothing_leaves_the_file_and_its_date(self):
         self.run_main()
-        before = self.path.read_bytes()
-        out = io.StringIO()
-        with mock.patch.object(rl, "LISTENING", self.path), \
-                mock.patch.dict(os.environ, {"LASTFM_API_KEY": "not-a-key"}), contextlib.redirect_stdout(out):
-            rl.main([], lastfm=FakeLastfm(self.weeks), sleep=lambda s: None, today="2026-11-16")
-        self.assertEqual(self.path.read_bytes(), before)
+        after = self.path.read_bytes()
+        code, _ = self.run_main(now=NOW + DAY)
+        self.assertEqual((code, self.path.read_bytes()), (0, after))
+        self.assertEqual(len(self.fake.calls), 2)
 
-    def test_a_new_week_is_added_and_a_late_scrobble_counted(self):
-        self.run_main()
-        late = dict(self.weeks[-1], n=self.weeks[-1]["n"] + 3)
-        new = {"d": rl.day(rl.midnight(self.weeks[-1]["d"]) + WEEK), "n": 9, "a": "New", "p": 9}
-        code, _ = self.run_main(fake=FakeLastfm(self.weeks[:-1] + [late, new]))
-        self.assertEqual(code, 0)
-        self.assertEqual(self.on_file()["weeks"], self.weeks[:-1] + [late, new])
-
-    def test_one_bad_week_is_skipped_and_asked_for_next_time(self):
-        bad = self.weeks[3]["d"]
-        self.fake.broken.add(bad)
-        code, out = self.run_main()
-        self.assertEqual(code, 0, out)
-        self.assertIn("week of %s failed" % bad, out)
-        self.assertEqual([w["d"] for w in self.on_file()["weeks"]], [w["d"] for w in self.weeks if w["d"] != bad])
-        mended = FakeLastfm(self.weeks)
-        self.run_main(fake=mended)
-        self.assertEqual(rl.day(mended.asked("user.getweeklyartistchart")[0]["from"]), bad)
-        self.assertEqual(self.on_file()["weeks"], self.weeks)
-
-    def test_an_error_payload_for_a_week_is_a_bad_week(self):
-        self.fake.payload_errors[self.weeks[4]["d"]] = 8
-        code, _ = self.run_main()
-        self.assertEqual(code, 0)
-        self.assertEqual(len(self.on_file()["weeks"]), len(self.weeks) - 1)
-
-    def test_when_every_week_fails_nothing_is_written(self):
-        self.run_main()
-        before = self.path.read_bytes()
-        down = FakeLastfm(self.weeks)
-        down.broken.update(w["d"] for w in self.weeks)
-        code, out = self.run_main(fake=down)
-        self.assertEqual(code, 1)
-        self.assertIn("leaving listening.json alone", out)
-        self.assertEqual(self.path.read_bytes(), before)
-
-    def test_a_first_run_that_fetches_nothing_leaves_a_file_with_no_weeks(self):
-        # The page asks for the file and the workflow commits it by name,
-        # so a run never ends without one.
-        self.fake.broken.update(w["d"] for w in self.weeks)
-        code, out = self.run_main()
-        self.assertEqual(code, 1)
-        self.assertIn("wrote one with no weeks", out)
-        self.assertEqual(self.on_file(), {"user": rl.LASTFM_USER, "weeks": []})
-        self.assertEqual(validate_data.validate_file(self.path), [])
-        # The next run takes it for a first run and fills it.
-        code, _ = self.run_main(fake=FakeLastfm(self.weeks))
-        self.assertEqual(code, 0)
-        self.assertEqual(self.on_file()["weeks"], self.weeks)
-
-    def test_weeks_failing_in_a_row_end_the_asking(self):
-        weeks = some_weeks(12)
-        fake = FakeLastfm(weeks)
-        fake.broken.update(w["d"] for w in weeks[2:])
-        code, out = self.run_main(fake=fake)
-        self.assertEqual(code, 0)  # the first two were fetched and are kept
-        # Each failing week is tried TRIES times; GIVE_UP of them, then no more.
-        asked = fake.asked("user.getweeklyartistchart")
-        self.assertEqual(len({p["from"] for p in asked}), 2 + rl.GIVE_UP)
-        self.assertEqual(len(asked), 2 + rl.GIVE_UP * rl.TRIES)
-        self.assertEqual(self.on_file()["weeks"], weeks[:2])
-
-    def test_a_failed_chart_list_leaves_the_file_alone(self):
-        self.run_main()
-        before = self.path.read_bytes()
-        down = FakeLastfm(self.weeks)
-        down.fail_chart_list = True
-        code, out = self.run_main(fake=down)
-        self.assertEqual(code, 1)
-        self.assertIn("chart list failed", out)
-        self.assertEqual(down.asked("user.getweeklyartistchart"), [])
-        self.assertEqual(self.path.read_bytes(), before)
-
-    def test_a_refused_key_stops_the_run_at_once(self):
-        self.fake.payload_errors[self.weeks[0]["d"]] = 10
-        code, out = self.run_main()
-        self.assertEqual(code, 1)
-        self.assertEqual(len(self.fake.asked("user.getweeklyartistchart")), 1)
-        self.assertEqual(self.on_file()["weeks"], [])
-
-    def test_a_subscription_wall_is_a_warning_and_changes_nothing(self):
-        self.run_main()
-        before = self.path.read_bytes()
-
-        def closed(method, key, **params):
-            raise rl.refresh_now.ProRequired("Pro Required")
-        code, out = self.run_main(fake=closed)
-        self.assertEqual(code, 0)
-        self.assertIn("::warning::", out)
-        self.assertNotIn("::error::", out)
-        self.assertEqual(self.path.read_bytes(), before)
-
-    def test_a_subscription_wall_part_way_keeps_what_came_before_it(self):
-        self.fake.payload_errors[self.weeks[3]["d"]] = 33
-        code, out = self.run_main()
-        self.assertEqual(code, 0)
-        self.assertEqual([w["d"] for w in self.on_file()["weeks"]], [w["d"] for w in self.weeks[:3]])
+    def test_the_file_is_left_as_it_was(self):
+        for case, kwargs, code, says in (
+                ("no account", {"user": ""}, 0, "::warning::no ListenBrainz account"),
+                ("no listen yet", {"fake": FakeListenBrainz()}, 0, "::warning::ListenBrainz has no listen"),
+                ("only older listens", {"fake": FakeListenBrainz([listen(START - 1)])}, 0, "::warning::"),
+                ("the first week under way", {"fake": FakeListenBrainz([listen(NOW - 5)])}, 0, "still under way"),
+                ("no answer", {"fake": FakeListenBrainz(fail=urllib.error.URLError("timed out"))}, 1, "::error::"),
+                ("no such account", {"fake": FakeListenBrainz(fail=http_error(404))}, 1, "::error::"),
+                ("a dry run", {}, 0, "nothing written")):
+            with self.subTest(case):
+                got, out = self.run_main(*(["--dry-run"] if case == "a dry run" else []), **kwargs)
+                self.assertEqual(got, code)
+                self.assertIn(says, out)
+                self.assertEqual(self.path.read_bytes(), self.before)
 
     def test_a_recent_week_that_comes_back_empty_keeps_its_plays(self):
         self.run_main()
-        glitch = FakeLastfm(self.weeks)
-        glitch.empty.add(self.weeks[-1]["d"])
-        code, _ = self.run_main(fake=glitch)
-        self.assertEqual(code, 0)
-        self.assertEqual(self.on_file()["weeks"], self.weeks)
+        self.run_main(fake=FakeListenBrainz([listen(START + DAY, "A"), listen(NOW - 5)]))
+        self.assertEqual(self.weeks()[-1], {"d": "2026-12-13", "n": 1, "a": "B", "p": 1})
 
-    def test_the_time_budget_ends_a_run_and_the_next_carries_on(self):
-        ticks = iter(range(0, 10 ** 6, rl.TIME_BUDGET // 3))
-        code, out = self.run_main(clock=lambda: next(ticks))
-        self.assertEqual(code, 0, out)
-        self.assertIn("left for the next run", out)
-        got = self.on_file()["weeks"]
-        self.assertTrue(0 < len(got) < len(self.weeks))
-        self.assertEqual(got, self.weeks[:len(got)])
-        code, _ = self.run_main("--backfill", fake=FakeLastfm(self.weeks), clock=lambda: next(ticks))
-        self.assertEqual(code, 0)
-        self.assertEqual(self.on_file()["weeks"], self.weeks)
-
-    def test_a_run_cut_short_keeps_what_it_had_fetched(self):
-        weeks = some_weeks(7)
-
-        class Interrupted(FakeLastfm):
-            def __call__(self, method, key, **params):
-                if method == "user.getweeklyartistchart" and len(self.asked(method)) == 5:
-                    raise KeyboardInterrupt
-                return super().__call__(method, key, **params)
-        with mock.patch.object(rl, "SAVE_EVERY", 2), self.assertRaises(KeyboardInterrupt):
-            self.run_main(fake=Interrupted(weeks))
-        self.assertEqual(self.on_file()["weeks"], weeks[:4])
-
-    def test_a_dry_run_writes_nothing(self):
-        code, out = self.run_main("--dry-run")
-        self.assertEqual(code, 0)
-        self.assertIn("nothing written", out)
-        self.assertFalse(self.path.exists())
+    def test_with_no_file_a_run_leaves_one_with_no_weeks(self):
+        self.path.unlink()
+        code, out = self.run_main(fake=FakeListenBrainz(fail=urllib.error.URLError("down")))
+        self.assertEqual((code, self.weeks()), (1, []))
+        self.assertIn("wrote one with no weeks", out)
+        self.assertEqual(validate_data.validate_file(self.path), [])
 
     def test_a_file_that_cannot_be_read_is_left_alone(self):
         for text in ("{not json", '{"weeks": "none"}', "[]"):
             self.path.write_text(text, encoding="utf-8")
             code, out = self.run_main()
-            self.assertEqual(code, 1)
+            self.assertEqual((code, self.fake.calls), (1, []))
             self.assertIn("leaving it alone", out)
             self.assertEqual(self.path.read_text(encoding="utf-8"), text)
-            self.assertEqual(self.fake.calls, [])
-
-    def test_no_key_no_run(self):
-        out = io.StringIO()
-        with mock.patch.object(rl, "LISTENING", self.path), \
-                mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(out):
-            code = rl.main([], lastfm=self.fake, sleep=lambda s: None)
-        self.assertEqual(code, 1)
-        self.assertEqual(self.fake.calls, [])
-        self.assertEqual(self.on_file()["weeks"], [])
-
-    def test_a_failed_run_never_touches_a_file_that_is_there(self):
-        self.run_main()
-        before = self.path.read_bytes()
-        out = io.StringIO()
-        with mock.patch.object(rl, "LISTENING", self.path),                 mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(out):
-            self.assertEqual(rl.main([], lastfm=self.fake, sleep=lambda s: None), 1)
-        self.assertNotIn("wrote one", out.getvalue())
-        self.assertEqual(self.path.read_bytes(), before)
 
 
 class TheWeeklyFigures(unittest.TestCase):
     """refresh_now.main(): the scrobble count, the last track, the albums."""
 
-    FILES = {"lastfm.json": {"scrobbles": 100, "user": "u", "updated": "2026-11-30"},
+    FILES = {"lastfm.json": {"scrobbles": 138, "user": "last", "updated": "2026-11-30"},
              "now.json": {"track": {"name": "Old", "artist": "A", "url": "", "nowPlaying": False},
                           "reading": [], "updated": "2026-11-30"},
              "topalbums.json": {"albums": [], "period": "3month", "updated": "2026-11-30"},
-             "lastfm-history.json": [{"d": "2026-11-30", "n": 100}]}
+             "lastfm-history.json": [{"d": "2026-11-30", "n": 138}],
+             "listening.json": {"user": "last", "weeks": LASTFM}}
 
-    def run_now(self, lastfm):
+    def run_now(self, fake, user="someone", **changed):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         data = Path(tmp.name)
-        for name, value in self.FILES.items():
+        for name, value in dict(self.FILES, **{k + ".json": v for k, v in changed.items()}).items():
             (data / name).write_text(json.dumps(value), encoding="utf-8")
         out = io.StringIO()
-        with mock.patch.object(rl.refresh_now, "DATA", data), \
-                mock.patch.object(rl.refresh_now, "lastfm", lastfm), \
-                mock.patch.dict(os.environ, {"LASTFM_API_KEY": "not-a-key"}), \
-                contextlib.redirect_stdout(out):
-            code = rl.refresh_now.main([])
-        return code, out.getvalue(), {n: json.loads((data / n).read_text(encoding="utf-8")) for n in self.FILES}
+        with mock.patch.object(rn, "DATA", data), answering(fake, user), contextlib.redirect_stdout(out):
+            code = rn.main([], now=NOW)
+        files = {n: json.loads((data / n).read_text(encoding="utf-8")) for n in self.FILES}
+        for name in files:
+            self.assertEqual(validate_data.validate_file(data / name), [])
+        return code, out.getvalue(), files
 
-    def test_a_subscription_wall_keeps_every_file_and_its_date(self):
-        def closed(method, key, **params):
-            raise rl.refresh_now.ProRequired("Pro Required")
-        code, out, files = self.run_now(closed)
-        self.assertEqual(code, 0)
-        self.assertNotIn("::error::", out)
-        self.assertEqual(files, self.FILES)
+    def test_the_count_carries_on_from_lastfms(self):
+        code, out, files = self.run_now(FakeListenBrainz([listen(START + i) for i in range(5)]))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(files["lastfm.json"], {"scrobbles": 74 + 4 + rn.UNCHARTED + 5, "user": "someone",
+                                                "updated": lb.day(NOW)})
+        self.assertEqual(files["lastfm-history.json"][-1], {"d": lb.day(NOW), "n": 143})
 
-    def test_any_other_failure_is_still_reported(self):
-        def down(method, key, **params):
-            raise urllib.error.URLError("timed out")
-        code, out, files = self.run_now(down)
-        self.assertEqual(code, 1)
-        self.assertIn("::error::", out)
-        self.assertEqual(files, self.FILES)
+    def test_no_play_is_counted_twice(self):
+        # Three before the handover (an import), two in a week on file, one since.
+        plays = [listen(START - i) for i in (1, 2, 3)] + [listen(START + 1), listen(START + 2), listen(START + WEEK)]
+        weeks = LASTFM + [{"d": "2026-11-29", "n": 2, "a": "Artist", "p": 2}]
+        _, _, files = self.run_now(FakeListenBrainz(plays), listening={"user": "last", "weeks": weeks})
+        self.assertEqual(files["lastfm.json"]["scrobbles"], 74 + 4 + rn.UNCHARTED + 2 + 1)
 
-    def test_old_figures_never_get_a_new_date(self):
-        def albums_only(method, key, **params):
-            if method == "user.gettopalbums":
-                return {"topalbums": {"album": []}}
-            raise rl.refresh_now.ProRequired("Pro Required")
-        code, _, files = self.run_now(albums_only)
-        self.assertEqual(code, 0)
-        self.assertEqual(files["lastfm.json"], self.FILES["lastfm.json"])
-        self.assertEqual(files["now.json"], self.FILES["now.json"])
-        self.assertNotEqual(files["topalbums.json"]["updated"], "2026-11-30")
+    def test_the_count_on_the_day_lastfm_closed(self):
+        # The real file: its Last.fm weeks and UNCHARTED are the total Last.fm gave.
+        weeks = [w for w in json.loads((ROOT / "data" / "listening.json").read_text(encoding="utf-8"))["weeks"]
+                 if w["d"] < lb.day(START)]
+        self.assertEqual(rn.total_from(weeks, []), 50305)
 
-    def test_the_wall_is_read_from_the_body_of_a_403(self):
-        def refused(url):
-            raise urllib.error.HTTPError(url, 403, "Forbidden", {},
-                                         io.BytesIO(b'{"error": 33, "message": "Pro Required"}'))
-        with mock.patch.object(rl.refresh_now, "get", refused):
-            with self.assertRaises(rl.refresh_now.ProRequired):
-                rl.refresh_now.lastfm("user.getinfo", "not-a-key")
+    def test_the_latest_track_is_the_newest_play(self):
+        _, _, files = self.run_now(FakeListenBrainz([listen(START, "A", "Old"), listen(NOW - 5, "B", "New")]))
+        self.assertEqual((files["now.json"]["track"]["name"], files["now.json"]["updated"]), ("New", lb.day(NOW)))
 
-    def test_another_403_keeps_its_body(self):
-        def refused(url):
-            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, io.BytesIO(b'{"error": 26}'))
-        with mock.patch.object(rl.refresh_now, "get", refused):
-            with self.assertRaises(urllib.error.HTTPError) as caught:
-                rl.refresh_now.lastfm("user.getinfo", "not-a-key")
-        self.assertEqual(json.loads(caught.exception.read())["error"], 26)
+    def test_albums_are_ranked_by_plays_over_three_months(self):
+        plays = [listen(NOW - 10 * i - j, "A", "T", "Album %02d" % i) for i in range(1, 15) for j in range(i % 5 + 1)]
+        plays += [listen(NOW - rn.ALBUM_DAYS * DAY - 5 - j, "A", "T", "Long ago") for j in range(40)]
+        plays += [listen(NOW - 5 - j, "A", "No cover", "") for j in range(9)]
+        _, _, files = self.run_now(FakeListenBrainz(plays))
+        got = files["topalbums.json"]
+        self.assertEqual([(a["name"], a["plays"]) for a in got["albums"][:3]],
+                         [("Album 04", 5), ("Album 09", 5), ("Album 14", 5)])
+        self.assertEqual((len(got["albums"]), got["updated"]), (14, lb.day(NOW)))
+
+    def test_too_few_albums_keep_the_old_crate_and_its_date(self):
+        plays = [listen(NOW - i, "A", "T", "Album %d" % i) for i in range(1, rn.MIN_ALBUMS)]
+        code, out, files = self.run_now(FakeListenBrainz(plays))
+        self.assertEqual((code, files["topalbums.json"]), (0, self.FILES["topalbums.json"]))
+        self.assertIn("kept the previous crate", out)
+
+    def test_every_file_and_its_date_stay_as_they_were(self):
+        for case, fake, user, code in (
+                ("no account", FakeListenBrainz([listen(START)]), "", 0),
+                ("nothing played", FakeListenBrainz(), "someone", 0),
+                ("no answer", FakeListenBrainz(fail=urllib.error.URLError("timed out")), "someone", 1)):
+            with self.subTest(case):
+                got, out, files = self.run_now(fake, user)
+                self.assertEqual((got, files), (code, self.FILES))
+                self.assertIn("::error::" if code else "::warning::", out)
+
+    def test_without_the_weekly_record_there_is_no_total_to_give(self):
+        code, _, files = self.run_now(FakeListenBrainz([listen(START)]), listening={"user": "", "weeks": []})
+        self.assertEqual((code, files["lastfm.json"]), (1, self.FILES["lastfm.json"]))
 
 
 class Fixture(unittest.TestCase):
     """tests/fixtures/listening.json, the made-up history the page's own
-    tests draw (tests/js/listening.test.js): it has the file's shape, and
-    a first run against a Last.fm that held it writes it back."""
+    tests draw (tests/js/listening.test.js), and the file itself."""
 
     def test_the_fixture_matches_the_schema(self):
         self.assertEqual(validate_data.validate_file(FIXTURE), [])
@@ -620,20 +473,6 @@ class Fixture(unittest.TestCase):
             (Path(tmp) / "listening.json").write_text('{"weeks": [{"d": "soon"}]}', encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(validate_data.main([str(Path(tmp) / "listening.json")]), 1)
-
-    def test_round_trip(self):
-        fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "listening.json"
-            with mock.patch.object(rl, "LISTENING", path), \
-                    mock.patch.dict(os.environ, {"LASTFM_API_KEY": "not-a-key"}), \
-                    contextlib.redirect_stdout(io.StringIO()):
-                code = rl.main(["--backfill"], lastfm=FakeLastfm(fixture["weeks"], fixture["registered"]),
-                               sleep=lambda s: None, today=fixture["updated"])
-            self.assertEqual(code, 0)
-            written = json.loads(path.read_text(encoding="utf-8"))
-        self.assertEqual(written["weeks"], fixture["weeks"])
-        self.assertEqual(written["registered"], fixture["registered"])
 
 
 if __name__ == "__main__":

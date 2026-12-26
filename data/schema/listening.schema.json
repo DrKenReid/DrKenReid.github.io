@@ -2,19 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.kenreid.co.uk/data/schema/listening.schema.json",
   "title": "data/listening.json",
-  "description": "Scrobbles per week over the whole Last.fm account, for the listening calendar and its figures on music.html (js/listening.js). Written weekly by .github/scripts/refresh_listening.py from Last.fm's weekly artist charts: a week on file is kept, and a run asks only for the weeks it does not have and the newest two. With no weeks in it the page shows no calendar.",
+  "description": "Scrobbles per week since 2011, for the listening calendar and its figures on music.html (js/listening.js). Written weekly by .github/scripts/refresh_listening.py from my ListenBrainz listens; the weeks before 2026-11-29 came from Last.fm's weekly charts and are never asked for again. A week on file is kept, and a run counts only the weeks it does not have and the newest two. With no weeks in it the page shows no calendar.",
   "type": "object",
   "required": ["user", "weeks"],
   "additionalProperties": false,
   "properties": {
     "user": {
       "type": "string",
-      "description": "The Last.fm account the charts belong to."
+      "description": "The Last.fm account the weeks before 2026-11-29 came from."
     },
     "registered": {
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-      "description": "The day the account opened, YYYY-MM-DD, from user.getinfo on the first run. No week that ended before it is asked for. Absent until that run."
+      "description": "The day that Last.fm account opened, YYYY-MM-DD. Absent from a file started without one."
     },
     "updated": {
       "type": "string",
@@ -23,7 +23,7 @@
     },
     "weeks": {
       "type": "array",
-      "description": "One record per Last.fm chart week, oldest first. A week the script could not fetch has no record and is asked for again on the next run; a week with nothing played has one, with n at 0.",
+      "description": "One record per week, oldest first. A week that is not known (between the last one from Last.fm and the first listen on ListenBrainz) has no record; a week with nothing played has one, with n at 0.",
       "items": {
         "type": "object",
         "required": ["d", "n"],
@@ -32,12 +32,12 @@
           "d": {
             "type": "string",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-            "description": "The day the chart week starts, YYYY-MM-DD in UTC. Last.fm's weeks run from noon on a Sunday; the calendar files each under the ISO week most of it falls in."
+            "description": "The day the week starts, YYYY-MM-DD in UTC. A week runs from noon on a Sunday, as Last.fm's charts did; the calendar files each under the ISO week most of it falls in."
           },
           "n": {
             "type": "integer",
             "minimum": 0,
-            "description": "Scrobbles that week: the plays of every artist in the week's chart, added up."
+            "description": "Scrobbles that week."
           },
           "a": {
             "type": "string",

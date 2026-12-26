@@ -17,7 +17,7 @@ on every push.
 - **Blog** and **Series**: every post, filterable, and the posts that run in parts
 - **Data Science**: projects, publications and the CV
 - **Photography** and **Photo Map**: every photograph, filterable by subject, and by place
-- **Music**: guitar and Last.fm listening statistics
+- **Music**: guitar and listening statistics (Last.fm, then ListenBrainz)
 - **Literature**, **Every Book** and **Quote Wall**: reading now, the reading calendar, reviews, every book read and passages saved while reading
 - **Contact**, **Colophon** (how the site is built, measured) and **Privacy**
 
@@ -45,8 +45,8 @@ on every push.
   glyphs the site uses.
 - **A service worker** (`sw.js`) for offline reading.
 - **Data** in `data/*.json`: the blog is one file, `data/posts.json`.
-  Last.fm listening and the Goodreads shelf are refreshed every Monday by
-  a GitHub Actions workflow that commits the result.
+  What I have been listening to is refreshed from ListenBrainz every
+  Monday by a GitHub Actions workflow that commits the result.
 - **Python scripts** in `.github/scripts/` generate what a build step
   would (the share images, the feed, the sitemap, post heads, the
   minified stylesheet) and check everything: one ordered registry of

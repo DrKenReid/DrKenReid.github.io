@@ -2,15 +2,15 @@
  * albums.js: the record crate on the music page.
  *
  * Renders data/topalbums.json (refreshed weekly by the lastfm-refresh
- * Action, 3-month Last.fm window) as sleeves stood in a crate, most
- * played at the front. Hover or focus a sleeve and it lifts out with
+ * Action, my plays of the last three months) as sleeves stood in a
+ * crate, most played at the front. Hover or focus a sleeve and it lifts out with
  * its label; the rest stay filed. The crate is CSS: each sleeve is an
  * absolutely placed link, in a list item of its own, with its index in
  * --i, and the front board is a sibling that sits above the sleeves'
  * lower edges.
  *
  * Touch. There is no hover to lift a sleeve with, and a tap used to go
- * straight to Last.fm, so nobody on a phone saw a label. Now the first
+ * straight to the album's page, so nobody on a phone saw a label. Now the first
  * tap on a sleeve pulls it out (.is-out, drawn as a hovered one) instead
  * of following the link; a tap on the sleeve that is out follows it, and
  * a tap anywhere else puts it back. A mouse click, a key, and a screen
@@ -137,7 +137,7 @@
                 var name = krEscapeHtml(a.name), artist = krEscapeHtml(a.artist);
                 var plays = krEscapeHtml(a.plays);
                 return '<span class="kr-crate__slot" role="listitem">' +
-                    '<a class="kr-crate__sleeve" href="' + krEscapeHtml(a.url) + '" target="_blank" rel="noopener noreferrer" style="--i:' + i + '" aria-label="' + name + ' by ' + artist + ', ' + plays + ' plays on Last.fm">' +
+                    '<a class="kr-crate__sleeve" href="' + krEscapeHtml(a.url) + '" target="_blank" rel="noopener noreferrer" style="--i:' + i + '" aria-label="' + name + ' by ' + artist + ', ' + plays + ' plays">' +
                     '<img src="' + krEscapeHtml(a.img) + '" alt="" loading="lazy" width="300" height="300"' +
                     ' onerror="this.closest(\'.kr-crate__slot\').remove()">' +
                     '<span class="kr-crate__label" aria-hidden="true"><span class="kr-crate__name">' + name + '</span>' +

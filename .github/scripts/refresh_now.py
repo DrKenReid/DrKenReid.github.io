@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Refresh the listening data (runs weekly in CI), and write the books in
-progress for refresh_books.py.
+"""Refresh the listening figures (runs weekly in CI), and write the books
+in progress for refresh_books.py.
 
 Writes:
-  data/lastfm.json          all-time scrobble count (the homepage figure)
+  data/lastfm.json          all-time scrobble count (the homepage figure);
+                            named for where the count began
   data/now.json             most recent track (the Now strip); its books
                             in progress (literature.html's Reading Now)
                             come from my Goodreads export, written by
@@ -13,124 +14,108 @@ Writes:
                             per date, the latest 90 rows kept; no page
                             reads it yet, it is the record of how the
                             count has moved
-  data/topalbums.json       Last.fm top albums over three months (the
+  data/topalbums.json       most played albums over three months (the
                             record crate on music.html)
 
 data/schema/ describes every field, and the workflow validates all four
 files before it commits.
 
-Requires LASTFM_API_KEY in the environment (the workflow passes the
-repository secret; a local run without it falls back to a key file kept
-outside the repository, see main()). The Bluesky item in the Now strip
-is fetched in the browser, so it is not baked here.
+All of it is worked out from my ListenBrainz listens of the last three
+months (listenbrainz.py), two requests or so and no key. Last.fm answered
+these questions until December 2026, when it closed them to free
+accounts.
 
-Goodreads retired its RSS feeds in October 2026, and with them the
-currently-reading feed this used to read, so it asks Goodreads nothing.
+The count carries on from Last.fm's (total_from): the weekly record in
+listening.json holds every week since 2011, so the total is that record
+added up, the plays since its last week, and UNCHARTED. So it runs after
+refresh_listening.py, and counts nothing twice when a history is imported
+into ListenBrainz.
 
-Each source fails on its own: a failed fetch keeps that source's previous
-values and never stops the others from updating. The exit status is 1
-when any source failed, after writing what did refresh, so the workflow
-commits the partial refresh and still reports the failure.
-
-Since December 2026 Last.fm answers these calls with error 33, "Pro
-Required", unless the owner of the key pays for a subscription. That is
-not a fault a rerun or a person watching the job can cure, so it is a
-warning and not a failure (ProRequired): every file stays as it was, its
-date included, and the pages show how old their figures are. The job
-still asks each week, so a subscription is all it takes to start again.
+What can go wrong, and what happens: with no ListenBrainz account set, or
+no listen in three months, a warning and exit status 0; when ListenBrainz
+does not answer, exit status 1. Either way every file stays as it was, its
+date included, and the pages show how old their figures are. Until there
+are MIN_ALBUMS albums with a cover the crate keeps the ones it has.
 
     python .github/scripts/refresh_now.py
 
-Network calls (get, lastfm) are kept apart from the functions that turn
-responses into the files' shapes (track_from, albums_from, history_with,
-reading_entry, now_with), which take plain data and can be tested
-without one.
+The Bluesky item in the Now strip is fetched in the browser, so it is not
+baked here. Goodreads is asked nothing: it retired its RSS feeds in
+October 2026.
 """
+from __future__ import annotations
 
-import io
 import json
-import os
 import sys
-import urllib.error
-import urllib.parse
-import urllib.request
+import time
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import listenbrainz  # noqa: E402
 import sitelib  # noqa: E402
 
 ROOT = sitelib.ROOT
 DATA = ROOT / "data"
-LASTFM_USER = "GoheX"
-LASTFM_API = "https://ws.audioscrobbler.com/2.0/"
-UA = "kenreid.co.uk site refresh (ken@kenreid.co.uk)"
 
+DAY = 24 * 3600
 HISTORY_ROWS = 90
 READING_LIMIT = 3
 ALBUM_LIMIT = 24
 ALBUM_PERIOD = "3month"
-PRO_REQUIRED = 33   # Last.fm's error code for "only with a Pro subscription"
+ALBUM_DAYS = 91
+MIN_ALBUMS = 12     # fewer sleeves than this do not make a crate
+
+# On 2026-11-30, the last day it answered, Last.fm gave the total as
+# 50,305; its weekly charts add up to 50,245. These are the plays the
+# charts left out.
+UNCHARTED = 60
 
 
-class ProRequired(RuntimeError):
-    """Last.fm gives this call's data to Pro subscribers only."""
+# --- listens to file shapes (pure, but for crate) -------------------------------------------
 
-    def __init__(self, message=""):
-        super().__init__("Last.fm error %d: %s" % (PRO_REQUIRED, message or "Pro Required"))
-
-
-def pro_required(payload):
-    """The ProRequired an answer amounts to, or None. `payload` is parsed
-    JSON of any shape."""
-    if isinstance(payload, dict) and str(payload.get("error")) == str(PRO_REQUIRED):
-        return ProRequired(payload.get("message", ""))
-    return None
+def total_from(weeks: list[dict], plays: list[dict]) -> int:
+    """Every scrobble since 2011: listening.json's weeks, the plays in
+    `plays` made after the last of them ended, and UNCHARTED. ValueError
+    without a record to add to, since the plays alone would be a total of
+    a few hundred."""
+    if not weeks:
+        raise ValueError("listening.json has no weeks to add up")
+    end = recorded_until(weeks)
+    return UNCHARTED + sum(w["n"] for w in weeks) + sum(1 for x in plays if listenbrainz.played(x) >= end)
 
 
-# --- the network -----------------------------------------------------------
-
-def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
-
-
-def lastfm(method, key, **params):
-    """One Last.fm API call, as parsed JSON. Raises ProRequired when that
-    is Last.fm's answer; its reason is in the body of a 403, so a failed
-    status is read, and handed on with its body still to be read."""
-    query = urllib.parse.urlencode(dict(
-        method=method, user=LASTFM_USER, api_key=key, format="json", **params))
-    try:
-        data = json.loads(get(LASTFM_API + "?" + query))
-    except urllib.error.HTTPError as e:
-        body = e.read()
-        try:
-            closed = pro_required(json.loads(body))
-        except ValueError:
-            closed = None
-        raise closed or urllib.error.HTTPError(e.url, e.code, e.msg, e.hdrs, io.BytesIO(body)) from None
-    closed = pro_required(data)
-    if closed:
-        raise closed
-    return data
+def recorded_until(weeks: list[dict]) -> int:
+    """The unix time the last week on file ended: weeks run from noon UTC
+    on the day they are filed under."""
+    last = date.fromisoformat(max(w["d"] for w in weeks))
+    handover = date.fromisoformat(listenbrainz.day(listenbrainz.HANDOVER))
+    return listenbrainz.HANDOVER + ((last - handover).days + 7) * DAY
 
 
-# --- responses to file shapes (pure) -----------------------------------------
+def albums_from(plays: list[dict]) -> list[dict]:
+    """Every album in `plays`, most played first; of two that tie, the
+    one played most recently (`plays` is newest first)."""
+    albums: dict[str, dict] = {}
+    for x in plays:
+        found = listenbrainz.album(x)
+        if found is not None:
+            albums.setdefault(found["url"], dict(found, plays=0))["plays"] += 1
+    return sorted(albums.values(), key=lambda a: -a["plays"])
 
-def track_from(recent):
-    """user.getrecenttracks -> now.json's track, or None if there is none."""
-    tracks = (recent.get("recenttracks") or {}).get("track") or []
-    if not tracks:
-        return None
-    t = tracks[0] if isinstance(tracks, list) else tracks
-    return {
-        "name": t.get("name", ""),
-        "artist": (t.get("artist") or {}).get("#text", ""),
-        "url": t.get("url", ""),
-        "nowPlaying": (t.get("@attr") or {}).get("nowplaying") == "true",
-    }
+
+def crate(ranked: list[dict], limit: int = ALBUM_LIMIT) -> list[dict]:
+    """topalbums.json's albums: the first `limit` of `ranked` whose cover
+    is there today (listenbrainz.cover asks). One without is left out: the
+    crate is made of sleeves."""
+    out: list[dict] = []
+    for a in ranked:
+        img = listenbrainz.cover(a)
+        if img:
+            out.append({"name": a["name"], "artist": a["artist"], "url": a["url"], "img": img, "plays": a["plays"]})
+        if len(out) == limit:
+            break
+    return out
 
 
 def reading_entry(title, author, link, img=""):
@@ -158,25 +143,6 @@ def now_with(now, track=None, reading=None, as_of=None, today=None):
     if reading_as_of:
         out["readingUpdated"] = reading_as_of
     return out
-
-
-def albums_from(data):
-    """user.gettopalbums -> topalbums.json's albums. An album with no
-    sleeve art is left out: the crate is made of sleeves."""
-    albums = []
-    for a in (data.get("topalbums") or {}).get("album", []):
-        images = {i.get("size"): i.get("#text") for i in a.get("image", [])}
-        img = images.get("extralarge") or images.get("large") or ""
-        if not img:
-            continue
-        albums.append({
-            "name": a.get("name", ""),
-            "artist": (a.get("artist") or {}).get("name", ""),
-            "url": a.get("url", ""),
-            "img": img,
-            "plays": int(a.get("playcount") or 0),
-        })
-    return albums
 
 
 def history_with(history, playcount, today, keep=HISTORY_ROWS):
@@ -211,69 +177,47 @@ def write_reading(reading, as_of):
     print(f"reading (as of {as_of}): {[b['title'][:40] for b in now['reading']]}")
 
 
-def main(argv=None):
+def main(argv=None, *, now=None):
     # --help (or a stray flag) must not set off a live fetch and a write.
     sitelib.arg_parser(__doc__).parse_args(argv)
-    key = os.environ.get("LASTFM_API_KEY")
-    if not key:
-        keyfile = ROOT / "scripts-local" / "lastfm_api_key.txt"
-        if keyfile.exists():
-            key = keyfile.read_text(encoding="utf-8").strip()
-    if not key:
-        print("::error::LASTFM_API_KEY not set; aborting without changes.")
-        return 1
+    if not listenbrainz.USER:
+        print("::warning::no ListenBrainz account is set; every file stays as it was.")
+        return 0
 
-    today = date.today().isoformat()
-    failures, closed = [], []
-    prev_now = load_json(DATA / "now.json", {})
-
-    lastfm_ok = True
+    now = now or int(time.time())
+    today = listenbrainz.day(now)
+    lately = now - ALBUM_DAYS * DAY
+    weeks = load_json(DATA / "listening.json", {}).get("weeks") or []
     try:
-        playcount = int(lastfm("user.getinfo", key)["user"]["playcount"])
-        track = track_from(lastfm("user.getrecenttracks", key, limit=1))
-    except Exception as e:  # any failure of this source keeps its old values
-        lastfm_ok = False
-        (closed if isinstance(e, ProRequired) else failures).append(f"lastfm ({e})")
-        print(f"::warning::Last.fm fetch failed ({e}); keeping the previous scrobbles and track")
-        track = prev_now.get("track")
-
-    try:
-        albums = albums_from(lastfm("user.gettopalbums", key,
-                                    period=ALBUM_PERIOD, limit=ALBUM_LIMIT))
-    except Exception as e:
-        (closed if isinstance(e, ProRequired) else failures).append(f"top albums ({e})")
-        print(f"::warning::Top-albums fetch failed ({e}); keeping the previous file")
-        albums = None
-
-    if len(failures) + len(closed) == 2:
-        if not failures:
-            print("::warning::Last.fm gives this data to Pro subscribers only; "
-                  "every file stays as it was, dates included.")
+        plays = listenbrainz.listens(min([lately] + ([recorded_until(weeks)] if weeks else [])))
+        if not plays:
+            print("::warning::ListenBrainz has no recent listen; every file stays as it was.")
             return 0
-        print("::error::every source failed; leaving all files untouched.")
+        playcount = total_from(weeks, plays)
+    except Exception as e:  # whatever it was, the files are still good
+        print(f"::error::the listening figures could not be refreshed ({e}); leaving all files untouched.")
         return 1
 
-    # Only what was fetched gets today's date: these dates are how a page
-    # says how old its figures are.
-    if lastfm_ok:
-        write_json(DATA / "lastfm.json",
-                   {"scrobbles": playcount, "user": LASTFM_USER, "updated": today}, indent=2)
-        write_json(DATA / "now.json", now_with(prev_now, track=track, today=today),
-                   indent=2, ensure_ascii=False)
-    if albums is not None:
+    # Only what is new gets today's date: these dates are how a page says
+    # how old its figures are.
+    track = listenbrainz.track(plays[0])
+    write_json(DATA / "lastfm.json",
+               {"scrobbles": playcount, "user": listenbrainz.USER, "updated": today}, indent=2)
+    write_json(DATA / "now.json", now_with(load_json(DATA / "now.json", {}), track=track, today=today),
+               indent=2, ensure_ascii=False)
+    history = history_with(load_json(DATA / "lastfm-history.json", []), playcount, today)
+    write_json(DATA / "lastfm-history.json", history, separators=(",", ":"))
+    print(f"scrobbles: {playcount:,} (history: {len(history)} rows)")
+    print(f"recent track: {track}")
+
+    albums = crate(albums_from([x for x in plays if listenbrainz.played(x) >= lately]))
+    if len(albums) >= MIN_ALBUMS:
         write_json(DATA / "topalbums.json",
                    {"albums": albums, "period": ALBUM_PERIOD, "updated": today},
                    indent=2, ensure_ascii=False)
-    if lastfm_ok:
-        history = history_with(load_json(DATA / "lastfm-history.json", []), playcount, today)
-        write_json(DATA / "lastfm-history.json", history, separators=(",", ":"))
-        print(f"scrobbles: {playcount:,} (history: {len(history)} rows)")
-
-    print(f"recent track: {track}")
-    print(f"top albums: {len(albums) if albums is not None else 'kept previous'}")
-    if failures:
-        print(f"::error::partial refresh; failed: {', '.join(failures)}")
-        return 1
+        print(f"top albums: {len(albums)}")
+    else:
+        print(f"top albums: {len(albums)} with a cover so far, under {MIN_ALBUMS}; kept the previous crate")
     return 0
 
 

@@ -14753,7 +14753,7 @@ html:has(.kr-quote-card:target) {
 /* ==== :: §15 Music ==== */
 
 /* music.html: the record crate of the most played albums (js/albums.js,
-   from data/topalbums.json, sleeve art hotlinked from Last.fm), the Find
+   from data/topalbums.json, sleeve art hotlinked from the Cover Art Archive), the Find
    Me cards, the listening history (js/listening.js, from the file
    refresh_listening.py keeps) and the lastfmstats charts behind a facade.
    Tokens: --kr-sleeve (a sleeve's size), and --i and --kr-n, which

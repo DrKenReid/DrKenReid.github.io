@@ -109,7 +109,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NOISE = (
     "googletagmanager", "google-analytics", "fonts.g", "gstatic",
     "instagram", "bsky", "giscus", "arcgisonline", "openlibrary",
-    "lastfm", "audioscrobbler", "wikimedia", "youtube", "tiktok",
+    "lastfm", "coverartarchive", "archive.org", "wikimedia", "youtube", "tiktok",
     "goodreads", "github.com", "githubassets",
 )
 

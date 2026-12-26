@@ -928,19 +928,20 @@
         }
     };
 
-    // --- music: the albums I have played most lately, from Last.fm
+    // --- music: the albums I have played most lately
 
     const PERIODS = { '7day': 'the last week', '1month': 'the last month', '3month': 'the last three months',
         '6month': 'the last six months', '12month': 'the last year', overall: 'all time' };
-    // Last.fm serves the same sleeve larger under another size in its path.
-    const bigSleeve = url => url.replace('/300x300/', '/600x600/');
+    // The Cover Art Archive (and Last.fm, for an older crate) serves the
+    // same sleeve larger under another size in its address.
+    const bigSleeve = url => url.replace(/-250(\.jpg)?$/, '-500$1').replace('/300x300/', '/600x600/');
+    const albumSite = url => /^https:\/\/listenbrainz\.org\//.test(url) ? 'ListenBrainz' : 'Last.fm';
 
-    /** An album's sleeve: Last.fm's 600px copy if it comes within
-        COVER_WAIT_MS, else the 300px one. Last.fm makes the big one on
-        request and is often slower than that the first time, and sharing
-        one wait let it run out before the small one, which the wall behind
-        has usually fetched already, was asked for: the slide then showed
-        the title set in type. */
+    /** An album's sleeve: the big copy if it comes within COVER_WAIT_MS,
+        else the small one. The big one can be slower than that the first
+        time, and sharing one wait let it run out before the small one,
+        which the wall behind has usually fetched already, was asked for:
+        the slide then showed the title set in type. */
     function loadSleeve(url) {
         const big = bigSleeve(url);
         if (big === url) return loadImage([url], COVER_WAIT_MS);
@@ -977,7 +978,7 @@
         describe: item => item.name + (item.artist ? ' by ' + item.artist : ''),
         info: item => '<p class="kr-show__info-title">' + esc(item.name) + '</p>' +
             (item.artist ? '<p>' + esc(item.artist) + '</p>' : '') +
-            (item.url ? '<p>' + outLink(item.url, 'On Last.fm') + '</p>' : ''),
+            (item.url ? '<p>' + outLink(item.url, 'On ' + albumSite(item.url)) + '</p>' : ''),
         count: deck => plural(deck.length, 'album', 'albums'),
         home: () => ['/music.html', 'Back to the music page'],
         wallImage: item => item.img,

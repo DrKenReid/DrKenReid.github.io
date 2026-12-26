@@ -17,6 +17,8 @@ concurrency:
   group: live-data
   cancel-in-progress: false
 
+# The file keeps its first name (Last.fm supplied the listening until
+# December 2026), so its run history stays in one place.
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -43,36 +45,29 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Scrobble count, recent track and top albums (Last.fm) ->
-      # data/lastfm.json, now.json (its track; the books in progress are
-      # kept as the last export left them), lastfm-history.json,
-      # topalbums.json. Each source keeps its old values when its fetch
-      # fails, and the script exits 1 after writing the rest.
-      # continue-on-error lets the steps below still commit what did
-      # refresh; the last step turns the failure red.
-      - name: Fetch listening
-        id: now
-        continue-on-error: true
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-        run: python .github/scripts/refresh_now.py
-
-      # The listening history (Last.fm's weekly charts) -> listening.json,
-      # a record per chart week for the calendar on music.html. A week on
-      # file is kept, so a normal run asks for three things: the chart
-      # list, the new week and the one before it. A file with no weeks
-      # yet is filled from the account's first week on, for at most five
-      # minutes a run, carrying on the week after. One week that fails
-      # is skipped and asked for again next time; the script exits 1 only
-      # when it could fetch nothing, and then leaves the file as it was
-      # (or, with no file yet, one with no weeks: the commit step adds
-      # every file in FILES by name, so there must always be one).
+      # The listening history -> listening.json, a record a week for the
+      # calendar on music.html. The weeks to November 2026 are Last.fm's
+      # and stay as they are; the ones since are counted from my
+      # ListenBrainz listens (public, no key). A week on file is kept, so
+      # a normal run counts the new week and the one before it. When
+      # ListenBrainz does not answer the file is left as it was and the
+      # script exits 1 (with no file yet, it writes one with no weeks: the
+      # commit step adds every file in FILES by name, so there must always
+      # be one). continue-on-error lets the steps below still commit what
+      # did refresh; the last step turns the failure red.
       - name: Refresh the listening history
         id: listening
         continue-on-error: true
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
         run: python .github/scripts/refresh_listening.py
+
+      # Scrobble count, recent track and top albums -> data/lastfm.json,
+      # now.json (its track; the books in progress are kept as the last
+      # export left them), lastfm-history.json, topalbums.json. After the
+      # step above, because the count adds up the weeks it writes.
+      - name: Refresh the listening figures
+        id: now
+        continue-on-error: true
+        run: python .github/scripts/refresh_now.py
 
       # Each book's first year and genres (y, gn in books.json) for the
       # filters on books.html. refresh_books.py --export fills them for
@@ -122,7 +117,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -- $FILES
-          git commit -m "Refresh live data (Last.fm, Bluesky)"
+          git commit -m "Refresh live data (listening, Bluesky)"
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
 
@@ -140,7 +135,7 @@ jobs:
         run: |
           status=0
           if [ "$NOW" != success ]; then
-            echo "::error::Last.fm refresh: $NOW (see 'Fetch listening')"
+            echo "::error::Listening figures: $NOW (see 'Refresh the listening figures')"
             status=1
           fi
           if [ "$LISTENING" != success ]; then

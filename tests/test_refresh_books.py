@@ -568,17 +568,15 @@ class ReadingNow(unittest.TestCase):
         self.assertEqual(self.schema_errors(now), [])
 
     def test_the_weekly_run_asks_goodreads_nothing(self):
-        # Last.fm answers; anything else would be a request the run should not make.
-        def lastfm(method, key, **params):
-            return {"user.getinfo": {"user": {"playcount": "10"}},
-                    "user.getrecenttracks": {"recenttracks": {"track": []}},
-                    "user.gettopalbums": {"topalbums": {"album": []}}}[method]
+        # ListenBrainz answers; anything else would be a request the run should not make.
+        play = {"listened_at": 1795000000, "track_metadata": {"track_name": "T", "artist_name": "A"}}
         before = {"track": None, "reading": [rn.reading_entry("T", "A", "L")], "updated": "2026-11-02"}
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "now.json").write_text(json.dumps(before), encoding="utf-8")
-            with mock.patch.object(rn, "DATA", Path(tmp)), mock.patch.object(rn, "lastfm", lastfm), \
-                    mock.patch.object(rn, "get", no_network), mock.patch.dict("os.environ", {"LASTFM_API_KEY": "k"}), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            (Path(tmp) / "listening.json").write_text('{"weeks": [{"d": "2026-11-15", "n": 9}]}', encoding="utf-8")
+            with mock.patch.object(rn, "DATA", Path(tmp)), mock.patch.object(rn.listenbrainz, "USER", "someone"), \
+                    mock.patch.object(rn.listenbrainz, "listens", lambda since: [play]), \
+                    mock.patch.object(rn.listenbrainz, "get", no_network), contextlib.redirect_stdout(io.StringIO()):
                 code = rn.main([])
             now = json.loads((Path(tmp) / "now.json").read_text(encoding="utf-8"))
         self.assertEqual((code, now["reading"]), (0, before["reading"]))
