@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <script>(function(){var d=document.documentElement,t,p;try{t=localStorage.getItem('kr-theme');p=localStorage.getItem('kr-prose');}catch(e){}if(!t)t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';d.setAttribute('data-theme',t);if(p==='s'||p==='l')d.setAttribute('data-prose',p);try{var c=(localStorage.getItem('kr-season-day')||'').split('|'),n=new Date();if(c[0]&&c[3]===n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate()&&!sessionStorage.getItem('kr-season-preview')&&localStorage.getItem('kr-season')!=='off'){d.setAttribute('data-season',c[0]);[1,2].forEach(function(i){var l=document.createElement('link');l.rel='stylesheet';l.id=i<2?'kr-season-shared-css':'kr-season-css';l.href=c[i];l.setAttribute('blocking','render');document.head.appendChild(l);});}}catch(e){}})();</script>
-  <meta name="description" content="Privacy policy for kenreid.co.uk — what this site collects, which cookies it sets, and the third-party services it uses.">
+  <meta name="description" content="Privacy policy for kenreid.co.uk: what this site collects, which cookies it sets, and the third-party services it uses.">
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <meta name="robots" content="noindex">
   <title>Privacy Policy - Ken Reid</title>
-  <script defer src="/js/analytics.js"></script>
+  <script defer src="/min/analytics.js"></script>
   <link rel="icon" href="/img/core-img/favicon.png">
   <link rel="apple-touch-icon" href="/img/core-img/apple-touch-icon.png">
   <meta name="theme-color" content="#1a1a1a">
@@ -25,8 +25,8 @@
       font-size: 14px;
     }
   </style>
-  <script defer src="/js/theme.js?v=20260923a"></script>
-  <script defer src="/js/palette.js?v=20260923a"></script>
+  <script defer src="/min/theme.js?v=20260923a"></script>
+  <script defer src="/min/palette.js?v=20260923a"></script>
 </head>
 <body>
   <!-- Header -->
@@ -57,7 +57,7 @@
     <div class="container">
       <div class="row justify-content-center">
         <div class="col-12 col-lg-8 kr-prose">
-          <p class="privacy-updated">Last updated: 30 November 2026</p>
+          <p class="privacy-updated">Last updated: 26 December 2026</p>
 
           <p>This is a personal website run by Ken Reid. It has no ads, no paywalls, no user accounts, and nothing to sell. I do not sell, rent, or trade any information about visitors, and I collect as little as the site can get away with. Here is the full picture.</p>
 
@@ -122,8 +122,10 @@
             <li>A blog post I have shared on Bluesky fetches the replies to that Bluesky post from Bluesky's public API when you scroll near the comments. That one request shows Bluesky your IP address and which thread was asked for; no cookie is sent or set, and the replies arrive as text, with no pictures or avatars loaded from Bluesky.</li>
             <li>Full-size photographs load from GitHub's servers when you open one in the gallery.</li>
             <li>Book covers on the <a href="/literature.html">reading pages</a> and in the <a href="/slideshow.html">slideshow</a> are served from this site; a book with no copy here loads its cover from Open Library. Album covers on the <a href="/music.html">music page</a> and in the slideshow load from Last.fm.</li>
+            <li>Posts with highlighted code load the highlighter (Prism) from jsDelivr, a public host for open-source files, and the few posts with typeset equations load KaTeX from there too. Your browser checks each file against a fingerprint kept on this site and refuses one that has been changed.</li>
+            <li>Videos, Reddit posts and the Last.fm charts on the music page load nothing until you press play or load. Four posts have an embed that loads with the page: an Instagram post in <a href="/blog/life-and-death-of-the-early-internet.html">The Life and Death of the Early Internet</a>, a Bluesky post (embed.bsky.app) in <a href="/blog/dungeon-crawler-carl-litrpg-dignity.html">the Dungeon Crawler Carl one</a>, charts from lastfmstats.com in <a href="/blog/what-50000-scrobbles-say-about-me.html">What 50,000 Scrobbles Say About Me</a>, and the scaleofuniverse.com model in <a href="/blog/the-fermi-paradox-and-the-great-silence.html">the Fermi paradox post</a>. Those services can set cookies of their own.</li>
           </ul>
-          <p>Each of those services sees your IP address for that request, the same as visiting any website does. Fonts, scripts, and styles are all served from this site itself, not from third-party CDNs. Links to other sites (social profiles, the "Buy me a coffee" button, and so on) load nothing until you click them; where they lead is governed by each destination's own privacy policy.</p>
+          <p>Each of those services sees your IP address for that request, the same as visiting any website does. Everything else a page needs, its fonts, styles and the rest of its scripts, comes from this site. Links to other sites (social profiles, the "Buy me a coffee" button, and so on) load nothing until you click them; where they lead is governed by each destination's own privacy policy.</p>
 
           <h2>Email</h2>
           <p>If you email me at <a href="mailto:ken@kenreid.co.uk">ken@kenreid.co.uk</a>, I keep the email so I can reply and remember what we talked about. I do not add you to any list, and there is no newsletter run from this site. My Substack is a separate service with <a href="https://substack.com/privacy" target="_blank" rel="noopener noreferrer">its own privacy policy</a>.</p>
@@ -145,8 +147,8 @@
   <!-- END site-footer -->
   </div>
 
-  <script src="/js/site.js?v=20260923a"></script>
-  <script src="/js/shared-components.js?v=20260923a"></script>
+  <script src="/min/site.js?v=20260923a"></script>
+  <script src="/min/shared-components.js?v=20260923a"></script>
   <script>
     renderHeader('header-section', { basePath: '/', active: '' });
     renderFooter('footer-section');

@@ -475,6 +475,10 @@
         ctx.fill();
     }
 
+    // On the gallery and the photo map the banner is a photograph among
+    // photographs, and a full fall of snow in front of it reads as noise.
+    var CALM = /\/(gallery|map)(\.html)?$/.test(location.pathname);
+
     // Each canvas's refill, for when the theme changes the sky.
     var skies = [];
 
@@ -495,7 +499,7 @@
             canvas.width = Math.round(w * dpr);
             canvas.height = Math.round(h * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            var want = Math.max(6, Math.round(w / 1000 * airCfg().per1000));
+            var want = Math.max(CALM ? 4 : 6, Math.round(w / 1000 * airCfg().per1000 * (CALM ? 0.35 : 1)));
             while (leaves.length < want) leaves.push(makeLeaf(w, h, true));
             leaves.length = want;
             measure();

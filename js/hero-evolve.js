@@ -9,8 +9,15 @@
  * down to something that belongs in a hero: no controls, no population
  * grid, no chart.
  *
- * Three things keep it cheap enough to sit on the homepage:
- *   - fitness is scored on a 176x48 offscreen canvas, never the display one
+ * Four things keep it cheap enough to sit on the homepage:
+ *   - fitness is scored on a 176x48 grid of brightness, never on the
+ *     display canvas, and a mutation moves one triangle, so only the patch
+ *     that triangle covered or covers now is worked out again (makeSearch).
+ *     Drawing all 78 and reading every pixel back for each mutation held a
+ *     slow phone's main thread for about twenty-five seconds.
+ *   - a frame spends at most FRAME_MS on the search, whatever the machine,
+ *     so a tap or a scroll never waits for it. A fast one is held to
+ *     EVALS_PER_MS, so there is still something to watch.
  *   - the display canvas is only repainted when a mutation is accepted
  *   - the loop does no work at all while the canvas is off screen, and
  *     idles once it stops improving, restarting only when the canvas
@@ -38,9 +45,13 @@
     var SHAPES = 78;
     var FIT_W = 176;              // fitness resolution, not display resolution
     var FIT_H = 48;
-    var EVALS_PER_FRAME = 170;
+    var FRAME_MS = 4;             // of each frame, at most, spent searching
+    var EVALS_PER_MS = 12;        // of time passed, at most: the pace on a fast machine
+    var CLOCK_EVERY = 8;          // evaluations between looks at the clock
     var STALL_LIMIT = 1800;       // evaluations with no improvement = converged
-    var REPLAY_DELAY = 420;       // ms after the slide arrives before restarting
+    var MAX_EVALS = 80000;        // a run ends here: what is left to gain cannot be seen
+    var TRANSPLANTS = 0.1;        // share of mutations that replant a triangle
+    var REPLAY_DELAY = 420;       // ms on screen before restarting
     // A season (krSeason() in shared-components.js) can swap the words
     // and the ramp: "Boo." in pumpkin and violet at Halloween. The hidden
     // heading keeps the greeting either way.
@@ -132,6 +143,132 @@
         return { x: s.x.slice(), y: s.y.slice(), t: s.t, a: s.a };
     }
 
+    /** The brightness (0 to 1) of the ramp at `t`. */
+    function brightness(t) {
+        var c = mix(t);
+        return (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722) / 255;
+    }
+
+    /**
+     * The search's state over a FIT_W x FIT_H grid: what the genome looks
+     * like in brightness, and the squared error against `target`. Shapes
+     * are composited over black in order, as a canvas does it, with an
+     * edge pixel covered in proportion to how far inside the edge it is.
+     *
+     *   reset(genome)       draw everything, and score it
+     *   attempt(i, shape)   the error if shape i became `shape`
+     *   keep()              make the last attempt the genome
+     *   dimmest()           a pixel where the picture is furthest out
+     */
+    function makeSearch(target) {
+        var N = FIT_W * FIT_H;
+        var lum = new Float32Array(N);
+        var patch = new Float32Array(N);
+        var genome = [], drawn = [], error = 0;
+        var tried = null;
+
+        // What compositing needs of a shape: its three edges as
+        // a*x + b*y + c (positive inside, in pixels), its box, its paint.
+        function prepare(s) {
+            var x0 = s.x[0] * FIT_W, y0 = s.y[0] * FIT_H;
+            var x1 = s.x[1] * FIT_W, y1 = s.y[1] * FIT_H;
+            var x2 = s.x[2] * FIT_W, y2 = s.y[2] * FIT_H;
+            if ((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0) < 0) {
+                var t = x1; x1 = x2; x2 = t;
+                t = y1; y1 = y2; y2 = t;
+            }
+            function edge(ax, ay, bx, by) {
+                var a = ay - by, b = bx - ax, len = Math.sqrt(a * a + b * b) || 1;
+                return [a / len, b / len, -(a * ax + b * ay) / len];
+            }
+            return {
+                e: edge(x0, y0, x1, y1).concat(edge(x1, y1, x2, y2), edge(x2, y2, x0, y0)),
+                l: Math.max(0, Math.floor(Math.min(x0, x1, x2) - 0.5)),
+                r: Math.min(FIT_W - 1, Math.ceil(Math.max(x0, x1, x2) + 0.5)),
+                t: Math.max(0, Math.floor(Math.min(y0, y1, y2) - 0.5)),
+                b: Math.min(FIT_H - 1, Math.ceil(Math.max(y0, y1, y2) + 0.5)),
+                a: s.a,
+                v: brightness(s.t)
+            };
+        }
+
+        /** Composites shape `d` into `buf`, inside the box l..r, t..b. */
+        function lay(d, buf, l, r, t, b) {
+            if (d.l > l) l = d.l;
+            if (d.r < r) r = d.r;
+            if (d.t > t) t = d.t;
+            if (d.b < b) b = d.b;
+            if (l > r || t > b) return;
+            var e = d.e, a = d.a, v = d.v;
+            for (var y = t; y <= b; y++) {
+                var py = y + 0.5;
+                var k0 = e[1] * py + e[2] + 0.5, k1 = e[4] * py + e[5] + 0.5, k2 = e[7] * py + e[8] + 0.5;
+                var row = y * FIT_W;
+                for (var x = l; x <= r; x++) {
+                    var px = x + 0.5;
+                    var c = e[0] * px + k0, d1 = e[3] * px + k1, d2 = e[6] * px + k2;
+                    if (d1 < c) c = d1;
+                    if (d2 < c) c = d2;
+                    if (c <= 0) continue;
+                    c = c < 1 ? c * a : a;
+                    buf[row + x] += (v - buf[row + x]) * c;
+                }
+            }
+        }
+
+        function reset(g) {
+            genome = g;
+            drawn = g.map(prepare);
+            lum.fill(0);
+            drawn.forEach(function (d) { lay(d, lum, 0, FIT_W - 1, 0, FIT_H - 1); });
+            error = 0;
+            for (var i = 0; i < N; i++) error += (lum[i] - target[i]) * (lum[i] - target[i]);
+            return error;
+        }
+
+        function attempt(at, shape) {
+            var was = drawn[at], now = prepare(shape);
+            var l = Math.min(was.l, now.l), r = Math.max(was.r, now.r);
+            var t = Math.min(was.t, now.t), b = Math.max(was.b, now.b);
+            var x, y, row;
+            for (y = t; y <= b; y++) patch.fill(0, y * FIT_W + l, y * FIT_W + r + 1);
+            for (var i = 0; i < drawn.length; i++) lay(i === at ? now : drawn[i], patch, l, r, t, b);
+            var change = 0;
+            for (y = t; y <= b; y++) {
+                row = y * FIT_W;
+                for (x = row + l; x <= row + r; x++) {
+                    var p = patch[x] - target[x], q = lum[x] - target[x];
+                    change += p * p - q * q;
+                }
+            }
+            tried = { at: at, shape: shape, drawn: now, l: l, r: r, t: t, b: b, error: error + change };
+            return tried.error;
+        }
+
+        function keep() {
+            for (var y = tried.t; y <= tried.b; y++) {
+                var from = y * FIT_W + tried.l, to = y * FIT_W + tried.r + 1;
+                lum.set(patch.subarray(from, to), from);
+            }
+            genome[tried.at] = tried.shape;
+            drawn[tried.at] = tried.drawn;
+            error = tried.error;
+        }
+
+        /** Of a few pixels at random, the one that most needs light, as
+            fractions of the grid. */
+        function dimmest() {
+            var best = -2, at = 0;
+            for (var i = 0; i < 24; i++) {
+                var p = (Math.random() * N) | 0;
+                if (target[p] - lum[p] > best) { best = target[p] - lum[p]; at = p; }
+            }
+            return [(at % FIT_W) / FIT_W, Math.floor(at / FIT_W) / FIT_H];
+        }
+
+        return { reset: reset, attempt: attempt, keep: keep, dimmest: dimmest };
+    }
+
     function paint(genome, ctx, w, h) {
         ctx.clearRect(0, 0, w, h);
         for (var i = 0; i < genome.length; i++) {
@@ -147,8 +284,10 @@
         }
     }
 
-    function mutate(genome, scale) {
-        var s = genome[(Math.random() * genome.length) | 0];
+    /** A changed copy of one shape: a corner moved, or its opacity or its
+        place on the ramp nudged. */
+    function mutate(shape, scale) {
+        var s = cloneShape(shape);
         var roll = Math.random();
         if (roll < 0.6) {
             var v = (Math.random() * 3) | 0;
@@ -159,6 +298,16 @@
         } else {
             s.t = clamp01(s.t + rand(-0.25, 0.25) * scale);
         }
+        return s;
+    }
+
+    /** A small new shape where the picture most needs one. A triangle that
+        settled somewhere useless could only creep away from it, and left a
+        letter short: now and then one is offered a fresh start instead. */
+    function transplant(spot) {
+        var s = randomShape([spot]);
+        s.a = rand(0.4, 0.7);
+        return s;
     }
 
     /* Coarse moves while progress is easy, fine ones once it is not. */
@@ -172,13 +321,8 @@
         canvas.dataset.krEvolving = '1';
 
         var view = canvas.getContext('2d');
-        var fitCanvas = document.createElement('canvas');
-        fitCanvas.width = FIT_W;
-        fitCanvas.height = FIT_H;
-        var fit = fitCanvas.getContext('2d', { willReadFrequently: true });
-
         var built = buildTarget();
-        var target = built.lum;
+        var search = makeSearch(built.lum);
         markWords(canvas, built.end, built.top);
         var genome = [];
 
@@ -188,19 +332,6 @@
             return g;
         }
         genome = seedGenome();
-
-        function score(g) {
-            paint(g, fit, FIT_W, FIT_H);
-            var d = fit.getImageData(0, 0, FIT_W, FIT_H).data;
-            var err = 0;
-            for (var i = 0, p = 0; i < d.length; i += 4, p++) {
-                // Composited over black, so luminance alone is the signal.
-                var lum = (d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722) / 255;
-                var diff = lum * (d[i + 3] / 255) - target[p];
-                err += diff * diff;
-            }
-            return err;
-        }
 
         function sizeView() {
             var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -239,7 +370,7 @@
         }
 
         sizeView();
-        var best = score(genome);
+        var best = search.reset(genome);
         repaint();
 
         var reduced = window.matchMedia &&
@@ -247,8 +378,8 @@
         if (reduced) {
             // Draw the destination and stop. Running the search to
             // convergence here instead would mean tens of thousands of
-            // getImageData calls on the main thread before first paint,
-            // which is a frozen tab, not a considerate one.
+            // evaluations on the main thread before first paint, which is
+            // a frozen tab, not a considerate one.
             paintStatic();
             return;
         }
@@ -257,11 +388,15 @@
         var dirty = false;
         var wasActive = false;
         var replayAt = 0;
+        var lastFrame = 0;
+        var spent = 0;            // evaluations in this run
 
         function restart() {
             genome = seedGenome();
-            best = score(genome);
+            best = search.reset(genome);
             stalled = 0;
+            spent = 0;
+            lastFrame = 0;
             repaint();
         }
 
@@ -283,7 +418,7 @@
         function step() {
             var on = active();
 
-            // Arriving on the slide restarts the search, so the headline is
+            // Arriving at it restarts the search, so the headline is
             // built in front of whoever is looking at it rather than being
             // already finished from a previous pass.
             if (on && !wasActive) replayAt = performance.now() + REPLAY_DELAY;
@@ -301,18 +436,23 @@
                 replayAt = 0;
                 restart();
             }
-            if (stalled > STALL_LIMIT) {
+            if (stalled > STALL_LIMIT || spent > MAX_EVALS) {
                 requestAnimationFrame(step);  // settled: wait for the next visit
                 return;
             }
             var scale = stepScale(stalled);
-            for (var e = 0; e < EVALS_PER_FRAME; e++) {
-                var cand = genome.map(cloneShape);
-                mutate(cand, scale);
-                var s2 = score(cand);
-                if (s2 < best) {
-                    best = s2;
-                    genome = cand;
+            var began = performance.now();
+            var allowed = Math.min(50, lastFrame ? began - lastFrame : 16) * EVALS_PER_MS;
+            lastFrame = began;
+            for (var e = 0; e < allowed; e++) {
+                if (e % CLOCK_EVERY === 0 && performance.now() - began > FRAME_MS) break;
+                var at = (Math.random() * SHAPES) | 0;
+                var shape = Math.random() < TRANSPLANTS ? transplant(search.dimmest()) : mutate(genome[at], scale);
+                var err = search.attempt(at, shape);
+                spent++;
+                if (err < best) {
+                    best = err;
+                    search.keep();
                     stalled = 0;
                     dirty = true;
                 } else {
@@ -344,7 +484,7 @@
     function init() {
         var canvases = document.querySelectorAll('.kr-hero-evolve');
         if (!canvases.length) return;
-        // The carousel clones slides to loop, so every copy gets its own run.
+        // Every canvas on the page gets its own run.
         Array.prototype.forEach.call(canvases, function (c) { start(c); });
     }
 

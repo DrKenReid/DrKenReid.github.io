@@ -130,7 +130,7 @@ MIN_TOC_HEADINGS = 4
 # at load; the rest is completed by js/post-end.js, which a post asks for
 # when its end comes within 2500px of the window (krPostEndLater). Scrolled
 # here the band is wanted, and READY waits for it.
-NEAR_END = """() => scrollTo(0, document.documentElement.scrollHeight - innerHeight - 2200)"""
+NEAR_END = """() => scrollTo({top: document.documentElement.scrollHeight - innerHeight - 2200, behavior: 'instant'})"""
 
 # The template has finished building: the end band exists, Up next has
 # its links (or removed itself, which the slot check then reports), and a

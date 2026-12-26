@@ -59,7 +59,7 @@ test('krLoadLazy asks for each file once, from the folder the page is in', () =>
         const again = rt.krLoadLazy('post-end');
         assert.equal(first, again, 'the same promise for the same file');
         assert.equal(added.length, 1, `${pathname}: one script`);
-        assert.match(added[0].src, new RegExp('^' + prefix.replace(/\./g, '\\.') + 'js/post-end\\.js\\?v=\\w+$'), pathname);
+        assert.match(added[0].src, new RegExp('^' + prefix.replace(/\./g, '\\.') + 'min/post-end\\.js\\?v=\\w+$'), pathname);
         rt.krLoadLazy('photo-strip');
         assert.equal(added.length, 2, 'a second file is its own request');
     }
@@ -79,7 +79,7 @@ test('a stub waits for its file, then runs the real function with the same argum
     const { rt, added } = pageWith('/blog/example.html');
     const call = rt.renderMoreStories('a', 'b');
     assert.equal(added.length, 1, 'the call asked for post-end.js');
-    assert.match(added[0].src, /js\/post-end\.js/);
+    assert.match(added[0].src, /min\/post-end\.js/);
     // The file arrives and its declaration replaces the stub.
     vm.runInContext('function renderMoreStories() { return Array.prototype.join.call(arguments, "+"); }', rt);
     added[0].onload();

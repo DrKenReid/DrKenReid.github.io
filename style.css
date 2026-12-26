@@ -214,6 +214,7 @@
      explains the thing beside it (the homepage headline's .kr-hero-help,
      §07). The same in both themes: white on #2b6cb0 is 5.4:1, and on
      #245a93 7.0:1. */
+  --kr-map-picture: none;       /* a light map, turned dark with the page */
   --kr-help-fill: #2b6cb0;
   --kr-help-fill-hover: #245a93;
   /* Ink: body copy and headings, the colour the reset has always set.
@@ -291,6 +292,7 @@
      caution  #f0b454  9.42 page, 7.56 tint;  edge #e0a84a  8.18 page
      down     #f08c6a  7.18 page;             up   #6cc48a  8.21 page */
 :root[data-theme="dark"] {
+  --kr-map-picture: invert(1) hue-rotate(180deg);
   --kr-brand-from: #ff9696;
   --kr-brand-to: #ffe89e;
   --kr-brand-gradient: linear-gradient(100deg, var(--kr-brand-from), var(--kr-brand-to));
@@ -13131,15 +13133,6 @@ html.kr-show-open body {
 .kr-reading-lede {
   margin: 0 auto 28px; }
 
-/* The count in the lede is "Rated books" until bookwall.js fills in the
-   number. Held to the placeholder's width, the words around it wrap the
-   same either way, so the grid below does not move up a line on a phone
-   when the books load. */
-.kr-reading-lede #book-wall-total {
-  display: inline-block;
-  min-width: 5.7em;
-  text-align: center; }
-
 /* --- Quotation band (literature.html) -----------------------------------
    The homepage's band (§07), with .kr-home-quote--reading, which holds
    its height before data/quotes.json arrives. krQuoteRotator measures
@@ -16336,6 +16329,7 @@ a.kr-made__link:focus-visible::after {
   overflow: hidden; }
 
 .kr-static-map img {
+  filter: var(--kr-map-picture);
   width: 100%;
   display: block; }
 

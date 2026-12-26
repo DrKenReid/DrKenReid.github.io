@@ -174,6 +174,9 @@ def main(argv=None):
 
     css_src = size("style.css")
     css_min = size("style.min.css")
+    # What a page downloads: the built copies, and the vendored files as
+    # they came.
+    js_served = sitelib.tracked("min/*.js") + [f for f in js_files if "vendor" in f.parts]
     css_authored = [ROOT / "style.css"] + sitelib.tracked(*SEASON_SHEETS)
 
     # The site's pictures, less the book covers the weekly refresh keeps
@@ -231,8 +234,10 @@ def main(argv=None):
         "cssSourceBytes": css_src,
         "cssInputBytes": css_input_bytes(),
         "cssServedBytes": css_min,
+        "cssPostBytes": size("style.post.min.css"),
         "jsFiles": len(js_files),
         "jsBytes": total(js_files),
+        "jsServedBytes": total(js_served),
         "iconFontBeforeBytes": icon_before,
         "iconFontAfterBytes": icon_after,
         "buildScripts": len(scripts),

@@ -56,6 +56,9 @@ What can go wrong, and what happens:
   - The chart list or the registration date cannot be fetched, the key is
     refused, or every week asked for failed: the file is left as it was
     and the exit status is 1, which the workflow reports.
+  - Last.fm gives the data to Pro subscribers only (error 33, its answer
+    since December 2026): the file is left as it was, with a warning and
+    exit status 0, since no rerun can cure it. The next run asks again.
   - There is no file yet, and the run fetched nothing: it writes one with
     no weeks before it ends, whatever went wrong (main). The page asks
     for the file and the workflow commits it by name, so a run never ends
@@ -104,6 +107,7 @@ class LastfmError(RuntimeError):
     def __init__(self, code, message=""):
         super().__init__("Last.fm error %s: %s" % (code, message or "no message"))
         self.code = code
+        self.message = message
 
 
 class Refused(RuntimeError):
@@ -125,11 +129,12 @@ def _error_in(payload) -> LastfmError | None:
 def ask(method: str, key: str, *, lastfm=None, sleep=time.sleep, **params) -> dict:
     """One Last.fm API call as parsed JSON, asked up to TRIES times.
 
-    Raises Refused at once for a key Last.fm will not take, and the last
-    error (LastfmError, an HTTP or network error, or ValueError for an
-    answer that is not JSON) when every attempt failed. Last.fm reports
-    most faults twice over, as an HTTP status and as an error payload in
-    the body, so a failed status is read for its payload too.
+    Raises Refused at once for a key Last.fm will not take, ProRequired
+    at once when it wants a subscription for the call, and the last error
+    (LastfmError, an HTTP or network error, or ValueError for an answer
+    that is not JSON) when every attempt failed. Last.fm reports most
+    faults twice over, as an HTTP status and as an error payload in the
+    body, so a failed status is read for its payload too.
     """
     lastfm = lastfm or refresh_now.lastfm
     err: Exception = RuntimeError("not asked")
@@ -149,8 +154,11 @@ def ask(method: str, key: str, *, lastfm=None, sleep=time.sleep, **params) -> di
                 pass
         except (OSError, ValueError, http.client.HTTPException) as e:
             err = e  # URLError and timeouts are OSErrors; a cut-off body is an HTTPException
-        if isinstance(err, LastfmError) and err.code in FATAL_CODES:
-            raise Refused(str(err))
+        if isinstance(err, LastfmError):
+            if err.code == refresh_now.PRO_REQUIRED:
+                raise refresh_now.ProRequired(err.message)
+            if err.code in FATAL_CODES:
+                raise Refused(str(err))
     raise err
 
 
@@ -361,6 +369,9 @@ def refresh(args, *, lastfm=None, sleep=time.sleep, clock=time.monotonic, today=
         charts = charts_from(call("user.getweeklychartlist"), registered, int(time.time()))
         if not charts:
             raise ValueError("the chart list names no week since %s" % registered)
+    except refresh_now.ProRequired as e:
+        print("::warning::%s; leaving listening.json as it was." % e)
+        return 0
     except Exception as e:  # nothing can be asked for without these two
         print("::error::Last.fm chart list failed (%s); leaving listening.json alone." % e)
         return 1
@@ -392,7 +403,7 @@ def refresh(args, *, lastfm=None, sleep=time.sleep, clock=time.monotonic, today=
         try:
             fetched.append(week_from(call("user.getweeklyartistchart", **{"from": start, "to": end}), start))
             in_a_row = 0
-        except Refused as e:
+        except (Refused, refresh_now.ProRequired) as e:
             refused = e
             break
         except Exception as e:  # one bad week never stops the rest
@@ -417,6 +428,9 @@ def refresh(args, *, lastfm=None, sleep=time.sleep, clock=time.monotonic, today=
           % (len(weeks), format(sum(w["n"] for w in weeks), ","), len(fetched), len(failed),
              ", %d left for the next run" % left if left else "",
              " [dry run: nothing written]" if args.dry_run else ""))
+    if isinstance(refused, refresh_now.ProRequired):
+        print("::warning::%s; the rest of the weeks wait for a subscription." % refused)
+        return 0
     if refused is not None:
         print("::error::%s; no request will work until the key is fixed." % refused)
         return 1

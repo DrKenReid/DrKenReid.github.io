@@ -206,7 +206,7 @@
         if (krExportLoading) return krExportLoading;
         krExportLoading = new Promise(function(ok, fail) {
             var sc = document.createElement('script');
-            sc.src = siteRootPrefix() + 'js/kr-export.js?v=' + KR_EXPORT_VERSION;
+            sc.src = siteRootPrefix() + 'min/kr-export.js?v=' + KR_EXPORT_VERSION;
             sc.onload = function() { ok(window.krExport); };
             sc.onerror = function() { krExportLoading = null; fail(new Error('load')); };
             document.head.appendChild(sc);

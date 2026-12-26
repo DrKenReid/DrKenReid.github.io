@@ -18,6 +18,7 @@
  <meta property="og:site_name" content="Ken Reid">
  <meta property="og:locale" content="en_GB">
  <meta property="article:published_time" content="2026-08-14">
+ <meta property="article:modified_time" content="2026-12-26">
  <meta name="twitter:card" content="summary_large_image">
  <meta name="twitter:title" content="Letting Robots Update Your Homepage">
  <meta name="twitter:description" content="My homepage shows what I'm listening to and reading, updated every Monday by a GitHub Action, allowing live data on a static site.">
@@ -30,14 +31,14 @@
  <meta name="DC.title" content="Letting Robots Update Your Homepage">
  <meta name="DC.creator" content="Kenneth N. Reid">
  <meta name="DC.date" content="2026-08-14">
- <script defer src="../js/analytics.js"></script>
+ <script defer src="../min/analytics.js"></script>
  <link rel="icon" href="../img/core-img/favicon.png">
  <link rel="apple-touch-icon" href="../img/core-img/apple-touch-icon.png">
  <meta name="theme-color" content="#1a1a1a">
  <link rel="manifest" href="../manifest.json">
  <link rel="preload" as="image" href="../img/photography/opener/12.webp" media="(max-width: 575.98px) and (orientation: portrait)" fetchpriority="high">
  <link rel="preload" as="image" href="../img/photography/hero/12.webp" media="(min-width: 576px), (orientation: landscape)" fetchpriority="high">
- <link rel="stylesheet" href="../style.min.css?v=20260923a">
+ <link rel="stylesheet" href="../style.post.min.css?v=20260923a">
  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/lora-var.woff2" crossorigin>
  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-600.woff2" crossorigin>
  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-400.woff2" crossorigin>
@@ -62,7 +63,7 @@
      "height": 630
    },
    "datePublished": "2026-08-14",
-   "dateModified": "2026-08-14",
+   "dateModified": "2026-12-26",
    "author": {
      "@type": "Person",
      "@id": "https://www.kenreid.co.uk/#ken",
@@ -86,7 +87,7 @@
    ],
    "inLanguage": "en-GB",
    "articleSection": "Technology",
-   "wordCount": 1627,
+   "wordCount": 1714,
    "timeRequired": "PT8M",
    "keywords": ["github actions", "automation", "static sites", "apis", "last.fm"]
  }
@@ -117,8 +118,8 @@
    ]
  }
  </script>
- <script defer src="../js/theme.js?v=20260923a"></script>
- <script defer src="../js/palette.js?v=20260923a"></script>
+ <script defer src="../min/theme.js?v=20260923a"></script>
+ <script defer src="../min/palette.js?v=20260923a"></script>
 </head>
 <body>
  <div id="header-section">
@@ -157,6 +158,8 @@
  </div>
 
  <p><a href="../index.html">My homepage</a> shows my scrobble count, the book I'm reading through, the last song I played, and whatever I last posted on Bluesky. This is a static site, meaning it can't just run dynamic scripts on a whim. I set up a system to dynamically update my HTML weekly, however, and it works for free. Part of the series on <a href="../series-how-this-site-is-built.html">how this site is built</a>.</p>
+
+ <p><strong>Update, 26 December 2026:</strong> both of the sources in this post have since closed. Goodreads retired its RSS feeds in October, so I export my library by hand and a script reads that, and Last.fm now wants a paid account for the calls below, so the music numbers here stopped at the end of November. The robot still turns up every Monday for what's left. The recipe is the same whatever you point it at, so I've left the rest of the post as I wrote it.</p>
 
  <div class="plain-english-box">
  <h2>Quick jargon guide</h2>
@@ -374,9 +377,9 @@ jobs:
  <!-- END site-footer -->
  </div>
 
- <script src="../js/site.js?v=20260923a"></script>
- <script src="../js/lightbox.js?v=20260923a"></script>
- <script src="../js/shared-components.js?v=20260923a"></script>
+ <script src="../min/site.js?v=20260923a"></script>
+ <script src="../min/lightbox.js?v=20260923a"></script>
+ <script src="../min/shared-components.js?v=20260923a"></script>
  <script>renderHeader('header-section', { basePath: '../', active: 'blog' });
 renderFooter('footer-section');
 </script>

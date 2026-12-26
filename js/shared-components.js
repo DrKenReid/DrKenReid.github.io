@@ -577,7 +577,7 @@ function krSeason() {
         }
         sheet.href = href;
     });
-    ['js/season.js', 'js/seasons/' + art + '.js'].forEach(function (src) {
+    ['min/season.js', 'min/seasons/' + art + '.js'].forEach(function (src) {
         var script = document.createElement('script');
         script.src = siteRootPrefix() + src;
         script.async = false;
@@ -624,7 +624,7 @@ function krBirthday(date) {
     }
     if (!krBirthday()) return;
     var script = document.createElement('script');
-    script.src = siteRootPrefix() + 'js/birthday.js';
+    script.src = siteRootPrefix() + 'min/birthday.js';
     document.head.appendChild(script);
 })();
 
@@ -1354,7 +1354,7 @@ function krLoadLiveCovers() {
     function load(src) {
         return new Promise(function(ok) {
             var sc = document.createElement('script');
-            sc.src = root + 'js/' + src + '.js?v=' + KR_COVERS_VERSION;
+            sc.src = root + 'min/' + src + '.js?v=' + KR_COVERS_VERSION;
             sc.onload = ok; sc.onerror = ok;
             document.head.appendChild(sc);
         });
@@ -1395,7 +1395,7 @@ function krLoadLazy(name) {
     if (krLazyLoads[name]) return krLazyLoads[name];
     krLazyLoads[name] = new Promise(function(done) {
         var sc = document.createElement('script');
-        sc.src = siteRootPrefix() + 'js/' + name + '.js' + (KR_LAZY[name] ? '?v=' + KR_LAZY[name] : '');
+        sc.src = siteRootPrefix() + 'min/' + name + '.js' + (KR_LAZY[name] ? '?v=' + KR_LAZY[name] : '');
         sc.onload = function() { done(true); };
         sc.onerror = function() { done(false); };
         document.head.appendChild(sc);
@@ -2745,7 +2745,7 @@ function initDiagrams() {
     if (window.krDiagramsLoading || !document.querySelector(KR_DIAGRAMS_SELECTOR)) return;
     window.krDiagramsLoading = true;
     var sc = document.createElement('script');
-    sc.src = siteRootPrefix() + 'js/diagrams.js?v=' + KR_DIAGRAMS_VERSION;
+    sc.src = siteRootPrefix() + 'min/diagrams.js?v=' + KR_DIAGRAMS_VERSION;
     document.head.appendChild(sc);
 }
 
@@ -4167,6 +4167,7 @@ function renderNowStrip() {
     var mount = document.getElementById('now-strip');
     if (!mount) return;
 
+    var STALE_DAYS = 10;  // the refresh is weekly, so older means it has stopped
     var root = siteRootPrefix();
     var items = [];
 
@@ -4222,9 +4223,14 @@ function renderNowStrip() {
         }
         if (now && now.track && now.track.name) {
             // The bars only bounce while something is actually playing.
-            var eq = '<span class="kr-eq' + (now.track.nowPlaying ? ' is-playing' : '') + '" aria-hidden="true"><span></span><span></span><span></span></span>';
-            addItem(2, '<i class="ti-headphone-alt"></i>', (now.track.nowPlaying ? 'Now playing' : 'Last played') + eq,
-                now.track.name, now.track.artist, local(now.track.url || 'music.html'));
+            // Past STALE_DAYS the track is history, not news: it says when.
+            var age = (Date.now() - Date.parse(now.updated)) / 864e5;
+            var stale = age > STALE_DAYS;
+            var playing = now.track.nowPlaying && !stale;
+            var eq = '<span class="kr-eq' + (playing ? ' is-playing' : '') + '" aria-hidden="true"><span></span><span></span><span></span></span>';
+            addItem(2, '<i class="ti-headphone-alt"></i>', (playing ? 'Now playing' : 'Last played') + eq,
+                now.track.name, now.track.artist + (stale ? ', ' + formatPostDate(now.updated) : ''),
+                local(now.track.url || 'music.html'));
         }
     });
 
@@ -5054,7 +5060,7 @@ function krLoadSlideshow() {
     if (!krSlideshowScript) {
         krSlideshowScript = new Promise(function(resolve, reject) {
             var s = document.createElement('script');
-            s.src = '/js/slideshow.js?v=20260923a';
+            s.src = '/min/slideshow.js?v=20260923a';
             s.onload = resolve;
             s.onerror = function() { krSlideshowScript = null; s.remove(); reject(); };
             document.head.appendChild(s);
@@ -5205,7 +5211,7 @@ function initCodeHighlighting() {
         return;
     }
     var script = document.createElement('script');
-    script.src = siteRootPrefix() + 'js/prism-loader.js';
+    script.src = siteRootPrefix() + 'min/prism-loader.js';
     script.onload = highlight;
     document.head.appendChild(script);
 }

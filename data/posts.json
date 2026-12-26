@@ -272,13 +272,14 @@
     "category": "Technology",
     "excerpt": "The homepage headline is a hill climber painting 78 triangles until they read Hi, I'm Ken.",
     "url": "blog/a-headline-that-evolves-itself.html",
+    "updated": "2026-12-26",
     "image": "blog/img/headline/evolved-headline-card.webp",
     "series": {
       "name": "How This Site Is Built",
       "part": 17
     },
-    "readMinutes": 5,
-    "words": 951,
+    "readMinutes": 6,
+    "words": 1121,
     "code": true
   },
   {
@@ -552,13 +553,14 @@
     "category": "Technology",
     "excerpt": "My homepage shows what I'm listening to and reading, updated every Monday by a GitHub Action that commits to its own repository. Live data on a static site, no server required.",
     "url": "blog/letting-robots-update-your-homepage.html",
+    "updated": "2026-12-26",
     "image": "img/photography/thumb/12.webp",
     "series": {
       "name": "How This Site Is Built",
       "part": 13
     },
     "readMinutes": 8,
-    "words": 1627,
+    "words": 1714,
     "code": true
   },
   {
@@ -793,7 +795,7 @@
       "part": 8
     },
     "readMinutes": 8,
-    "words": 1721,
+    "words": 1723,
     "code": true
   },
   {

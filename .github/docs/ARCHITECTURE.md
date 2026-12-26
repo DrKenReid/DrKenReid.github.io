@@ -4,7 +4,8 @@ kenreid.co.uk is a static site: HTML pages, one stylesheet (and a small
 one per season, loaded only while it is on), a handful of
 scripts and a folder of JSON, served by GitHub Pages straight from the
 `master` branch. There is no framework and no build step on the server.
-The things a build step would normally produce (a minified stylesheet,
+The things a build step would normally produce (a minified stylesheet, the
+scripts without their comments,
 share images, a feed, a sitemap, the metadata in every post's head) are
 produced by Python scripts under `.github/scripts/`, run locally, and
 committed. CI runs the same scripts in `--check` mode and fails when a
@@ -32,7 +33,8 @@ varies a little between pages and does not matter):
    deferred script would flash the other theme on every load. (The essay:
    [Dark Mode That Doesn't Flash](https://www.kenreid.co.uk/blog/dark-mode-that-doesnt-flash.html).)
 2. Meta, Open Graph and Twitter tags, the canonical link.
-3. `js/analytics.js`, deferred. It queues the page view at once and
+3. `min/analytics.js`, deferred (`min/` holds the scripts as served; see
+   "Source and served scripts"). It queues the page view at once and
    loads Google's library only after `load` and an idle moment, so
    counting a visit never competes with drawing the page.
 4. A preload with `fetchpriority="high"` for the opening photograph, the
@@ -41,7 +43,8 @@ varies a little between pages and does not matter):
    file: the phone-size one (`-s.webp`, `--kr-opener-img-s`) under
    `HERO_SMALL_MEDIA` (a portrait screen under 576px) and the full-size
    one under the rest, so a phone fetches only the small file.
-5. `style.min.css?v=<stamp>`, the one stylesheet, and straight after it
+5. The stylesheet, `style.min.css?v=<stamp>`, or on a post its cut,
+   `style.post.min.css`, and straight after it
    the preloads `generate_post_head.py` writes: the faces above the fold
    (`lora-var`, `poppins-600`, `poppins-400`; `FONT_PRELOADS`, and
    `blog.html`, `gallery.html` and `privacy.html` skip Lora) and
@@ -53,7 +56,7 @@ varies a little between pages and does not matter):
    `css/seasons/<key>.css`, are added by `js/shared-components.js` at the
    end of the body, or by the boot script in item 1 when it remembers
    today's season; see "Seasons".)
-6. `js/theme.js` and `js/palette.js`, deferred: the theme toggle and the
+6. `min/theme.js` and `min/palette.js`, deferred: the theme toggle and the
    Ctrl+K palette, which builds nothing until it is first opened.
 7. JSON-LD.
 
@@ -70,6 +73,35 @@ flowchart TD
     F --> H["page script, if any<br/>js/blog.js, js/series-index.js, js/lab.js, js/albums.js, Leaflet"]
     H --> G["inline script:<br/>renderHeader, renderFooter (bind the baked markup), page renders"]
 ```
+
+### Source and served scripts
+
+`js/` is the source, the only place a script is edited, and every comment
+in it stays. The pages load `min/`, where `minify_js.py` writes a copy of
+each file with its comments, indentation and blank lines taken out and
+nothing else changed: no renaming, so an error's stack still reads.
+About half of what a visitor used to download was comments.
+`js/vendor/` is served as it came. This document, like the code, names a
+script by its source; `min/<name>.js` is the same program, which
+`tests/js/minify.test.js` proves by parsing both.
+
+- A page's tag, a `krLoadLazy` name and any other script address point at
+  `min/`. `generate_post_head.py --fix` moves a post's tags there; a
+  draft that names `js/` still works.
+- After editing a script, run `minify_js.py` (or `run_checks.py --fix`),
+  or the page keeps running the old copy. The check `js` fails until then.
+- A new script needs `git add -N` first: only tracked files are copied.
+
+### One stylesheet, and a cut of it for posts
+
+`minify_css.py` writes two files from `style.css`. `style.min.css` has
+every rule the site can use. `style.post.min.css` is the same rules in the
+same order less those only another page can use, and the posts load it:
+most visits start on a post, and nothing paints until the stylesheet is
+in. It is a cut and never an addition, so it cannot change which rule
+wins. `post_corpus()` decides what a post can use: the posts themselves
+and every script except those only other pages have a tag for. A draft
+loads the full file, since the pruner has not read it.
 
 ### The baked header and footer
 
@@ -185,10 +217,10 @@ directly. A page script loaded synchronously after the shared scripts
 
 ### Paths
 
-- **Top-level pages use root-absolute paths** (`/js/site.js`,
+- **Top-level pages use root-absolute paths** (`/min/site.js`,
   `/style.min.css`). They are served from the root, and the local server
   in the README serves from the repository root to match.
-- **Posts use paths relative to `blog/`** (`../js/site.js`). This is the
+- **Posts use paths relative to `blog/`** (`../min/site.js`). This is the
   template `generate_post_head.py` writes and the audit's script-drift
   rule compares, so write them that way.
 - **Script that builds a link** cannot know how deep the page is. It
@@ -297,7 +329,7 @@ into the page, or built there for an empty slot).
 
 `js/shared-components.js` holds what a page needs for its first screen.
 The rest is in files fetched through `krLoadLazy(name)`: it adds
-`js/<name>.js` once (`siteRootPrefix` gives the folder, `KR_LAZY` the
+`min/<name>.js` once (`siteRootPrefix` gives the folder, `KR_LAZY` the
 file's `?v=` stamp), resolves with whether the file ran, and never
 rejects, so a file that cannot be fetched leaves the page as it was. When
 to ask is one of `krWhenIdle` (page loaded and the browser idle),
@@ -320,7 +352,8 @@ replaced the stub, so an early call is queued, not lost. The files:
 |---|---|---|
 | Google Analytics | after `load`, at the next idle moment | `js/analytics.js` |
 | Hover sketches | first `pointermove` or `focusin`, only with `(hover: hover)` and motion allowed; phones never fetch them. A page whose sketches play in view (`data-live-play="view"`) calls `krLoadLiveCovers` itself, on any device: `lab.html` once its cards are drawn, `data_science.html` as its portfolio nears the screen | `krLoadLiveCovers` in `js/shared-components.js` loads `js/live-covers.js`, `js/covers.js`, `js/covers-site.js` |
-| Syntax highlighting | a post with `pre code[class*="language-"]` | `initCodeHighlighting` loads `js/prism-loader.js`, which loads Prism from jsDelivr |
+| Syntax highlighting | a post with `pre code[class*="language-"]` | `initCodeHighlighting` loads `js/prism-loader.js`, which loads Prism from jsDelivr, each file held to a hash (`INTEGRITY`); a language with no hash there is left plain |
+| Equations | a post that includes `js/katex-loader.js` and calls `krRenderMath` | KaTeX from jsDelivr, held to a hash as Prism is |
 | Saving a diagram as a PNG | the first press of a diagram's Save as PNG button | `initDiagramExport` loads `js/kr-export.js` |
 | Comments | the end band's frame is built at parse and completed by `js/post-end.js`; giscus's script is asked for once the section is within 800px of the window (at once for a link to `#giscus-comments` or the return from signing in) | `buildGiscusSection` in `js/post-end.js` |
 | New since your last visit, Continue, text size | once the page has loaded and the browser is idle, on a post and on any page of post cards. The "New" badges and the line on `blog.html`, the "Continue" chip on a post and "% read" on its card, and the "Aa" text-size control; all kept in this browser only (`kr-last-visit`, `kr-pos`, `kr-prose`; session `kr-visit-ref`, `kr-new-off`) | `krLoadReader` loads `js/reader.js`, which starts itself and exposes `window.krReader` for the tests |
@@ -546,11 +579,13 @@ flowchart LR
     pubs --> listing["generate_listing_fallback.py"]
     listing --> words["generate_search_words.py"]
     words --> band["generate_series_band.py"]
-    band --> sitemap["generate_sitemap.py"]
+    band --> figures["generate_page_figures.py"]
+    figures --> sitemap["generate_sitemap.py"]
     sitemap --> mono["detect_monochrome.py"]
     mono --> head["generate_post_head.py --fix"]
     head --> chrome["generate_site_chrome.py"]
-    chrome --> css["minify_css.py"]
+    chrome --> js["minify_js.py"]
+    js --> css["minify_css.py"]
     css --> colophon["generate_colophon.py"]
 ```
 

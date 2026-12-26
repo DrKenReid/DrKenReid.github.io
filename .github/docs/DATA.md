@@ -105,13 +105,18 @@ Goodreads export, by hand ([Reading](#reading)).
   the scrobbles, the latest track and the top albums. It keeps
   `now.json`'s books in progress as the last export left them. A source
   that fails keeps its previous values; the script exits 1 after
-  writing what did refresh.
+  writing what did refresh. In December 2026 Last.fm put these calls
+  behind a paid account ("Pro Required"): that answer is a warning, not
+  a failure, and every file keeps its figures and its own date. The
+  homepage says "Last played" with the date once a track is over ten
+  days old.
 - `refresh_listening.py` asks Last.fm (with the same secret) for the
   chart weeks `listening.json` does not have and for the newest two, and
   adds them to the file ([Listening](#listening)). One week that fails
   is skipped and asked for again the next Monday; when nothing could be
   fetched the file is left as it was (with no file yet, one with no
-  weeks is written) and the script exits 1.
+  weeks is written) and the script exits 1. "Pro Required" is a warning
+  here too, and the script exits 0.
 - `refresh_book_details.py` asks Open Library (no key) again about any
   book whose year and genres a lookup failed for
   ([Years and genres](#years-and-genres)); most weeks there is none. A
@@ -479,7 +484,10 @@ static HTML by `generate_quote_wall.py`, so the wall reads without
 JavaScript and search engines see the quotations; the page's script adds
 search and filters. Edit the JSON and rerun the script (`run_checks.py
 --fix` does). `quotes.json` (the literature page's rotating quotation)
-and `quotes-home.json` (the homepage's) are short hand-picked lists.
+and `quotes-home.json` (the homepage's) are short hand-picked lists. The
+homepage's lead the wall, where the saved order opens on several long
+passages from one book; a card's `#q-N` is its place in
+`quotes-all.json` either way.
 
 ## Adding a data file
 

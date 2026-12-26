@@ -944,7 +944,7 @@
         // The counts quoted in the page's prose come from the same file.
         Array.prototype.forEach.call(document.querySelectorAll('[data-lit]'), function (el) {
             var k = el.getAttribute('data-lit');
-            if (k === 'books') el.textContent = String(Math.floor(books.length / 10) * 10) + '+';
+            if (k === 'books') el.textContent = String(books.length);
             if (k === 'reviews') el.textContent = String(reviews);
         });
         if (!host) return;

@@ -142,6 +142,10 @@ without one class), and the pin seen to fail.
                             from every frame, now and then one of the Latest
                             frames above it, whose thumbnail was then asked
                             for a second time).
+  check_baked_figures       The counts in the markup of the homepage, About and
+                            the reading pages are what their scripts write
+                            over them (they were typed by hand, and fell up to
+                            eighteen posts behind).
   check_back_to_top         At 390 the back-to-top button hides while the
                             reader scrolls down, shows on the way up, and
                             hides under a jargon card (it sat over the text
@@ -271,7 +275,7 @@ without one class), and the pin seen to fail.
                             and a note says it is his birthday while the
                             pointer is over him; ?birthday=none, or any other
                             day, fetches none of it.
-  check_live_classes        No rule is missing from style.min.css for a class
+  check_live_classes        No rule is missing from either built sheet for a class
                             a live page uses (the pruner cannot see classes
                             assembled at runtime; the hero's bounceInDown
                             lost its animation that way).
@@ -308,6 +312,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import css_prune  # noqa: E402
+import generate_page_figures  # noqa: E402
 import minify_css  # noqa: E402
 import sitelib  # noqa: E402
 from audit_site import EXEMPT_PAGES  # noqa: E402
@@ -980,7 +985,7 @@ MEASURE_MAX_CPL = 78
 # sign-off, Up next, the comments, the pop-up and the share sheet and rail
 # are drawn only then. A check of any of them scrolls here first and waits
 # for the piece it reads.
-NEAR_END = "scrollTo(0, document.documentElement.scrollHeight - innerHeight - 2200)"
+NEAR_END = "scrollTo({top: document.documentElement.scrollHeight - innerHeight - 2200, behavior: 'instant'})"
 
 # Named elements whose text must clear WCAG AA in both themes: 4.5:1, or
 # 3:1 for large text (24px, or 18.66px bold). The pages are the templates
@@ -1892,7 +1897,7 @@ BAR_BOXES = """() => {
 
 # The scripts that touch the bar: with these refused a page stays as it was
 # painted at the first frame, before any of them had run.
-BAR_SCRIPTS = re.compile(r".*/js/(site|shared-components|palette)\.js(\?.*)?$")
+BAR_SCRIPTS = re.compile(r".*/min/(site|shared-components|palette)\.js(\?.*)?$")
 
 
 def check_chrome_with_scripts(browser, base, rep):
@@ -2122,7 +2127,7 @@ def check_comments_lazy(browser, base, rep):
 # The files js/shared-components.js fetches when they are wanted, and the
 # page that asks for each (see "Lazy parts" in the script).
 LAZY_FILES = ("post-end", "post-extras", "photo-strip", "home-widgets")
-LAZY_URL = re.compile(r"/js/(" + "|".join(LAZY_FILES) + r")\.js")
+LAZY_URL = re.compile(r"/min/(" + "|".join(LAZY_FILES) + r")\.js")
 
 
 def check_lazy_parts(browser, base, rep):
@@ -2160,7 +2165,7 @@ def check_lazy_parts(browser, base, rep):
                                 " && !document.querySelector('.kr-signoff, .kr-invite, #giscus-comments')"),
                   asked)
         rep.check(scope, "post-end.js is not asked for at load", "post-end" not in asked, asked)
-        page.evaluate("scrollTo(0, document.documentElement.scrollHeight - innerHeight - 2200)")
+        page.evaluate(NEAR_END)
         rep.check(scope, "the end of the post being near, the band is completed",
                   wait_until(page, "!!document.querySelector('.kr-signoff') && !!document.querySelector('#giscus-comments')"
                                    " && !!document.querySelector('.kr-upnext a')", PAGE_BUDGET_MS), asked)
@@ -2209,7 +2214,7 @@ def check_lazy_parts(browser, base, rep):
         krLoadLazy('post-end'); krLoadLazy('post-end');
         document.head.appendChild = add;
         return seen; }""")
-    rep.check("lazy parts from a draft's folder", "one request, three folders up", len(built) == 1 and built[0].startswith("../../../js/post-end.js"), built)
+    rep.check("lazy parts from a draft's folder", "one request, three folders up", len(built) == 1 and built[0].startswith("../../../min/post-end.js"), built)
     page.close()
     context.close()
 
@@ -2220,7 +2225,7 @@ def check_lazy_parts(browser, base, rep):
         scope = f"lazy parts blocked on {path}"
         page = context.new_page()
         for name in LAZY_FILES:
-            context.route(f"**/js/{name}.js*", lambda route: route.abort())
+            context.route(f"**/min/{name}.js*", lambda route: route.abort())
         thrown = []
         page.on("pageerror", lambda e: thrown.append(str(e)))
         page.goto(f"{base}/{path}", wait_until="domcontentloaded", timeout=30000)
@@ -2301,6 +2306,39 @@ def check_strip_shows_others(browser, base, rep):
     rep.console_errors(scope, sink)
     page.close()
     context.close()
+
+
+# The text of every element matching any of the selectors, by selector.
+FIGURE_TEXTS = """selectors => Object.fromEntries(selectors.map(s =>
+    [s, [...document.querySelectorAll(s)].map(e => e.textContent.trim())]))"""
+
+
+def check_baked_figures(browser, base, rep):
+    """Each page generate_page_figures.py fills reads the same with and
+    without its scripts, once the data has arrived: the generator writes a
+    figure as the page's script does. The scrobble count is left out, since
+    the generator lets it lag. Pin: the figures in the markup were typed by
+    hand, and the homepage said 68 posts when there were 86."""
+    pages = {}
+    for page_name, attribute, key, _write in generate_page_figures.FIGURES:
+        if key != "scrobbles":
+            pages.setdefault(page_name, []).append(f"[{attribute}]")
+    for name, selectors in pages.items():
+        scope = f"counts on {name}"
+        context = site_context(browser, base, "dark", DESKTOP, java_script_enabled=False)
+        plain = context.new_page()
+        plain.goto(f"{base}/{name}", wait_until="domcontentloaded")
+        baked = {s: [t.strip() for t in plain.locator(s).all_text_contents()] for s in selectors}
+        context.close()
+        context = site_context(browser, base, "dark", DESKTOP, reduced_motion="reduce")
+        page, _sink = open_page(context, base, name, rep, scope)
+        if page:
+            let_network_settle(page)
+            live = page.evaluate(FIGURE_TEXTS, selectors)
+            rep.check(scope, "the figures in the markup are the ones the scripts write", live == baked,
+                      {s: (baked[s], live[s]) for s in selectors if live[s] != baked[s]})
+            page.close()
+        context.close()
 
 
 SCROLL_UP_STATE = """(b => {
@@ -2684,7 +2722,7 @@ def check_theme_default(browser, base, rep):
 
     # The stored text size is in place with no script of the site's run.
     for value, want in (("l", "l"), ("s", "s"), ("x", None)):
-        context = fresh("dark", [("kr-prose", value)], block=("**/js/*.js",))
+        context = fresh("dark", [("kr-prose", value)], block=("**/min/*.js",))
         page, _sink = open_page(context, base, "blog/cma-es-live.html", rep, scope)
         if page:
             got = page.evaluate("() => document.documentElement.getAttribute('data-prose')")
@@ -3791,7 +3829,8 @@ SURFACE_COLLECT = """({controls, photo}) => {
 
 class LiveTokens:
     """Every class and id seen in a live DOM during the run, with the first
-    page each class was seen on, for check_live_classes."""
+    page each class was seen on, for check_live_classes; the posts' own
+    again in `posts`, since they load a cut of the stylesheet."""
 
     JS = """() => { const c = new Set(), i = new Set();
         for (const el of document.querySelectorAll('*')) {
@@ -3800,17 +3839,20 @@ class LiveTokens:
         }
         return [[...c], [...i]]; }"""
 
-    def __init__(self):
+    def __init__(self, posts=True):
         self.classes, self.ids = {}, set()
+        self.posts = LiveTokens(posts=False) if posts else None
 
     def add(self, page, scope):
         try:
             classes, ids = page.evaluate(self.JS)
+            on_post = page.evaluate("!!document.querySelector('link[href*=\"style.post.min.css\"]')")
         except Exception:  # noqa: BLE001 - a closed or crashed page adds nothing
             return
-        for c in classes:
-            self.classes.setdefault(c, scope)
-        self.ids.update(ids)
+        for seen in [self, self.posts] if on_post else [self]:
+            for c in classes:
+                seen.classes.setdefault(c, scope)
+            seen.ids.update(ids)
 
 
 def _selectors(css):
@@ -3829,8 +3871,8 @@ def _selectors(css):
     return found
 
 
-def pruned_selectors():
-    """Selectors the stylesheet sources define and style.min.css lacks:
+def pruned_selectors(sheet):
+    """Selectors the stylesheet sources define and `sheet`, a built one, lacks:
     style.css and every sheet it imports (those the build prunes), each
     minified as the build minifies it, less what the served file holds."""
     source = minify_css.SOURCE.read_text(encoding="utf-8")
@@ -3840,7 +3882,7 @@ def pruned_selectors():
     defined = set()
     for part in parts:
         defined |= _selectors(minify_css.minify(minify_css.CHARSET_RE.sub("", part)))
-    served = _selectors(minify_css.TARGET.read_text(encoding="utf-8"))
+    served = _selectors(sheet.read_text(encoding="utf-8"))
     return defined - served
 
 
@@ -3851,10 +3893,15 @@ def check_live_classes(tokens, rep):
     the element renders unstyled; it happened to the hero's bounceInDown,
     which lost its animation for months. The fix is almost always to
     write the class out whole in the script, or to add it to
-    RUNTIME_TOKENS in css_prune.py."""
+    RUNTIME_TOKENS in css_prune.py. The posts' cut is held to the classes
+    seen on posts: one it lacks is in a script post_corpus() in
+    minify_css.py takes for another page's."""
+    if tokens.posts and tokens.posts.classes:
+        check_live_classes(tokens.posts, rep)
+    sheet = minify_css.TARGET if tokens.posts else minify_css.POST_TARGET
     live = css_prune.Usage(frozenset(tokens.classes), frozenset(tokens.ids), (), frozenset())
-    corpus = css_prune.collect_usage()
-    lost = sorted(s for s in pruned_selectors() if css_prune.selector_can_match(s, live))
+    corpus = css_prune.collect_usage(None if tokens.posts else minify_css.post_corpus())
+    lost = sorted(s for s in pruned_selectors(sheet) if css_prune.selector_can_match(s, live))
     names = sorted({name for s in lost for kind, name in css_prune.SEL_TOKEN.findall(s)
                     if kind == "." and not corpus.has_class(name)})
     detail = ""
@@ -3862,9 +3909,9 @@ def check_live_classes(tokens, rep):
         # Named classes the corpus lacks are the runtime-only ones; if the
         # corpus has them all, the served file is simply an old build.
         why = ("assembled at runtime: " + ", ".join(f".{n} (on {tokens.classes.get(n, '?')})" for n in names[:5])
-               if names else "every class is in the corpus, so style.min.css is stale: run minify_css.py")
+               if names else "every class is in the corpus, so the sheet is stale: run minify_css.py")
         detail = f"{len(lost)} selectors, e.g. {', '.join(lost[:3])}; {why}"
-    rep.check("style.min.css", f"no rule lost for a class the {len(tokens.classes)} live classes use",
+    rep.check(sheet.name, f"no rule lost for a class the {len(tokens.classes)} live classes use",
               not lost, detail)
 
 
@@ -4183,8 +4230,10 @@ def check_season(browser, base, rep):
                   asked.value.url)
         rep.check(scope, "the switch leaves the address", "season-sounds" not in page.url, page.url)
         page.close()
-    # The switch's first name still works.
-    page, sink = open_page(context, base, "about.html?spooky-sounds=off", rep, scope, "true")
+    # The switch's first name still works. season.js reads it, and arrives after
+    # the page is ready: it has run once the switch is out of the address.
+    page, sink = open_page(context, base, "about.html?spooky-sounds=off", rep, scope,
+                           "!location.search.includes('spooky-sounds')")
     if page:
         rep.check(scope, "?spooky-sounds=off clears it",
                   page.evaluate("localStorage.getItem('kr-season-sound')") is None)
@@ -4307,6 +4356,7 @@ def run_pins(browser, base, rep):
     check_comments_lazy(browser, base, rep)
     check_lazy_parts(browser, base, rep)
     check_strip_shows_others(browser, base, rep)
+    check_baked_figures(browser, base, rep)
     check_back_to_top(browser, base, rep)
     check_data_fetched_once(browser, base, rep)
     check_strip_holds(browser, base, rep)

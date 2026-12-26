@@ -239,6 +239,12 @@ CHECKS: list[Check] = [
           script("generate_series_band.py", "--check"),
           script("generate_series_band.py"), fast=True),
 
+    # The counts printed on the homepage, About and the reading pages, as
+    # their scripts show them. After read-times, whose word counts it adds.
+    Check("figures", "the counts on the homepage, About and reading pages are current",
+          script("generate_page_figures.py", "--check"),
+          script("generate_page_figures.py"), fast=True),
+
     # sitemap.xml: every indexable tracked page, with a post's lastmod
     # taken from posts.json.
     Check("sitemap", "sitemap.xml lists every indexable page",
@@ -274,6 +280,14 @@ CHECKS: list[Check] = [
           script("generate_site_chrome.py", "--check"),
           script("generate_site_chrome.py", "--fix"), fast=True),
 
+    # The scripts the pages load: min/, js/ without its comments. After
+    # site-chrome, which runs the js/ sources and never edits one, and
+    # before the audit, which wants every address on a page to exist.
+    # js-tests parses each copy against its source.
+    Check("js", "min/ is a fresh copy of js/ without its comments",
+          script("minify_js.py", "--check"),
+          script("minify_js.py"), fast=True),
+
     # The pruner's own fixtures (mixed quotes, prefixes, keyframes), run
     # before the build that trusts it to keep every rule a page can use.
     Check("css-prune", "the CSS pruner passes its own cases",
@@ -287,9 +301,9 @@ CHECKS: list[Check] = [
           script("check_css.py", "--check"),
           script("check_css.py", "--update-baseline"), fast=True),
 
-    # style.min.css. The pruner keeps only rules whose selectors appear in
+    # style.min.css and the posts' cut of it. The pruner keeps only rules whose selectors appear in
     # tracked HTML and JS, so it follows everything that writes HTML.
-    Check("css", "style.min.css is a fresh build of style.css",
+    Check("css", "the two built stylesheets are fresh builds of style.css",
           script("minify_css.py", "--check"),
           script("minify_css.py"), fast=True),
 

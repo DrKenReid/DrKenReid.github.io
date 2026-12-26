@@ -2826,7 +2826,7 @@ fragment.appendChild(abbr);</code></pre>
       <category>technology</category>
       <content:encoded><![CDATA[<p><em>This post includes an interactive demo that runs live in the browser. <a href="https://www.kenreid.co.uk/blog/a-headline-that-evolves-itself.html">View it on the site</a> to play with it.</em></p>
 
- <p>My website has a bunch of different optimisers running in blog posts and a photograph of my face on the front. I think the optimisers are the best thing on this site, and I figured, why not show it right there on the homepage? So the second slide of the hero now runs one too, and what it's optimising itself into drawing the headline "Hi, I'm Ken". Here's how it works, and what it took to make it cheap enough to leave running on a homepage. Part of the series on <a href="https://www.kenreid.co.uk/series-how-this-site-is-built.html">how this site is built</a>.</p>
+ <p>My website has a bunch of different optimisers running in blog posts and a photograph of my face on the front. I think the optimisers are the best thing on this site, and I figured, why not show it right there on the homepage? So the top of the page now runs one too, and what it's optimising itself into drawing the headline "Hi, I'm Ken". Here's how it works, and what it took to make it cheap enough to leave running on a homepage. Part of the series on <a href="https://www.kenreid.co.uk/series-how-this-site-is-built.html">how this site is built</a>.</p>
 
  <figure class="kr-figure--solo">
  <div class="kr-evolve-stage">
@@ -2848,47 +2848,50 @@ fragment.appendChild(abbr);</code></pre>
 
  <p>Roger Alsing's Mona Lisa came out in December 2008 and is one of the best demos of evolutionary computation. He took 50 semi-transparent polygons, <jargon key="hill climbing">changed one small thing at a time</jargon>, kept the change only if the picture looked more like the painting than before, and after enough rounds of that he had something you'd recognise as da Vinci's.</p>
 
- <p>Text, therefore, should be an easier target than a face. Letters are high contrast and built from straight-ish strokes, and people will read a word from a rough smear of ink in roughly the right place well before they notice it's made of shapes. So the slide has a canvas, and on the canvas are 78 translucent triangles being nudged toward the pixels of "Hi, I'm Ken."</p>
+ <p>Text, therefore, should be an easier target than a face. Letters are high contrast and built from straight-ish strokes, and people will read a word from a rough smear of ink in roughly the right place well before they notice it's made of shapes. So the homepage has a canvas, and on the canvas are 78 translucent triangles being nudged toward the pixels of "Hi, I'm Ken."</p>
 
  <h2>The whole algorithm</h2>
 
  <p>There's no population, no crossover and no selection pressure to tune. It's <jargon key="(1+1) evolution strategy">one candidate and one mutation at a time</jargon>:</p>
 
- <pre><code class="language-javascript">for (var e = 0; e &lt; EVALS_PER_FRAME; e++) {
-    var cand = genome.map(cloneShape);
-    mutate(cand, scale);
-    var s2 = score(cand);
-    if (s2 &lt; best) {
-        best = s2;
-        genome = cand;
+ <pre><code class="language-javascript">for (var e = 0; e &lt; allowed; e++) {
+    if (e % CLOCK_EVERY === 0 &amp;&amp; performance.now() - began &gt; FRAME_MS) break;
+    var at = (Math.random() * SHAPES) | 0;
+    var shape = Math.random() &lt; TRANSPLANTS
+        ? transplant(search.dimmest())
+        : mutate(genome[at], scale);
+    var err = search.attempt(at, shape);
+    if (err &lt; best) {
+        best = err;
+        search.keep();
     }
 }</code></pre>
 
- <p>The fitness function draws the candidate and compares it with the target, pixel by pixel:</p>
+ <p>Nine times out of ten the mutation is a nudge: a corner moves, or the triangle gets a bit more or less see-through. The tenth time it takes a triangle away and tries a new one wherever the picture is furthest from the target, because a triangle that has settled somewhere useless could otherwise only creep away from it.</p>
 
- <pre><code class="language-javascript">function score(g) {
-    paint(g, fit, FIT_W, FIT_H);
-    var d = fit.getImageData(0, 0, FIT_W, FIT_H).data;
-    var err = 0;
-    for (var i = 0, p = 0; i &lt; d.length; i += 4, p++) {
-        var lum = (d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722) / 255;
-        var diff = lum * (d[i + 3] / 255) - target[p];
-        err += diff * diff;
+ <p>The fitness function works out what the candidate would look like and compares it with the target, pixel by pixel:</p>
+
+ <pre><code class="language-javascript">for (y = t; y &lt;= b; y++) {
+    row = y * FIT_W;
+    for (x = row + l; x &lt;= row + r; x++) {
+        var p = patch[x] - target[x], q = lum[x] - target[x];
+        change += p * p - q * q;
     }
-    return err;
 }</code></pre>
 
- <p>It's squared error against the brightness of the target, with the alpha folded in because the canvas sits transparent over a photograph, and lower is better. The target is the headline itself, drawn once into an offscreen canvas in the site's own font (Poppins).</p>
+ <p>It's squared error against the brightness of the target, and lower is better. <code>lum</code> is the picture as it stands and <code>patch</code> is the same bit of it with the new triangle in, so <code>change</code> is how much worse or better the mutation makes things. The target is the headline itself, drawn once into an offscreen canvas in the site's own font (Poppins).</p>
 
  <h2>Keeping it cheap</h2>
 
- <p>I score on a canvas of 176 by 48 pixels that is hidden from users. The canvas you see is up to 560 pixels wide on the page, which is 1,120 real pixels on a retina screen, and scoring at that size would mean <jargon key="getimagedata">reading back</jargon> over 370,000 pixels per evaluation, 170 evaluations a frame. At 176 by 48 it's 8,448, and the letters are still readable at that size.</p>
+ <p>I score on a grid of 176 by 48 pixels that is hidden from users. The canvas you see is up to 560 pixels wide on the page, which is 1,120 real pixels on a retina screen, and scoring at that size would mean going through over 370,000 pixels per evaluation. At 176 by 48 it's 8,448, and the letters are still readable at that size.</p>
+
+ <p>The first version drew every candidate on a canvas and <jargon key="getimagedata">read the pixels back</jargon> to score it, 170 times a frame, and that was terrible on a phone. With Chrome slowed down four times to stand in for one, the page was busy for about 14 seconds and a tap could wait over a second for an answer. So now the triangles are worked out in plain JavaScript on a grid of numbers, no canvas involved, and since a mutation only changes one triangle, only the patch that triangle covers gets scored again. It also stops after 4 milliseconds of any frame, finished or not. With the same slowdown the page is now busy for under a second, and a tap gets its answer in under a tenth of one.</p>
 
  <p>I didn't let colour evolve either. Each triangle carries one number that puts it somewhere between the two ends of the site's photo gradient, which keeps the result on palette and takes three dimensions out of the search.</p>
 
  <p>Most mutations get rejected, and a rejected mutation changes nothing anyone can see, so the visible canvas is repainted at most once a frame and only if at least one of that frame's mutations was kept.</p>
 
- <p>The hero is a carousel of five slides, so four times out of five this one isn't on screen, and while it's off screen the loop checks whether its slide is the active one, sees it isn't, and does nothing. Once 1,800 evaluations in a row have failed to improve anything the loop idles, and when the slide comes back round it starts again from a fresh <jargon key="genome">set of triangles</jargon>, so whoever's looking gets to watch the headline being built instead of arriving at a finished one. The carousel can be paused, too, to give it more time.</p>
+ <p>It only runs while the headline is on screen. Once 1,800 evaluations in a row have failed to improve anything (or it's had 80,000 in all) the loop idles, and when you scroll back up it starts again from a fresh <jargon key="genome">set of triangles</jargon>, so whoever's looking gets to watch the headline being built instead of arriving at a finished one.</p>
 
  <h2>What a screen reader gets</h2>
 

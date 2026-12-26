@@ -118,9 +118,10 @@ renderFooter('footer-section');</script>
 
 - Every post loads the same scripts, in this order; the audit warns on a
   post whose list differs (`script-drift`). The only additions allowed
-  are `OPTIONAL_POST_SCRIPTS` in `audit_site.py`: `js/kr-viz.js` for a
-  demo, `js/nerd-mode.js`, and `js/prism-loader.js` (rarely needed, see
-  [Code](#code)).
+  are `OPTIONAL_POST_SCRIPTS` in `audit_site.py` (each loaded from
+  `min/`): `js/kr-viz.js` for a demo, `js/katex-loader.js` for equations
+  (it gives the post `krRenderMath(el)`), `js/nerd-mode.js`, and
+  `js/prism-loader.js` (rarely needed, see [Code](#code)).
 - There is no back link at the end ("Back to all posts"): the end band's
   pager and the header do that job, and the audit rejects one.
 - `data-no-toc` on `.blog-post` turns the contents rail off for a post

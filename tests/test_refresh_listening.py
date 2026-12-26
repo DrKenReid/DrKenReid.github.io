@@ -270,6 +270,15 @@ class Asking(unittest.TestCase):
                 call()
             self.assertEqual((len(left), slept), (1, []))
 
+    def test_a_call_that_needs_a_subscription_is_not_asked_twice(self):
+        for answer in ({"error": 33, "message": "Pro Required"},
+                       self.http_error(403, b'{"error": 33, "message": "Pro Required"}'),
+                       rl.refresh_now.ProRequired("Pro Required")):
+            call, left, slept = self.run_ask([answer, {"ok": 1}])
+            with self.assertRaises(rl.refresh_now.ProRequired):
+                call()
+            self.assertEqual((len(left), slept), (1, []))
+
     def test_a_failed_status_is_read_for_its_payload(self):
         # A fresh error each time: a body can be read once.
         call, _, _ = self.run_ask([self.http_error(429, b'{"error": 29, "message": "Rate limit"}')
@@ -433,6 +442,24 @@ class Runs(unittest.TestCase):
         self.assertEqual(len(self.fake.asked("user.getweeklyartistchart")), 1)
         self.assertEqual(self.on_file()["weeks"], [])
 
+    def test_a_subscription_wall_is_a_warning_and_changes_nothing(self):
+        self.run_main()
+        before = self.path.read_bytes()
+
+        def closed(method, key, **params):
+            raise rl.refresh_now.ProRequired("Pro Required")
+        code, out = self.run_main(fake=closed)
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::", out)
+        self.assertNotIn("::error::", out)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_a_subscription_wall_part_way_keeps_what_came_before_it(self):
+        self.fake.payload_errors[self.weeks[3]["d"]] = 33
+        code, out = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertEqual([w["d"] for w in self.on_file()["weeks"]], [w["d"] for w in self.weeks[:3]])
+
     def test_a_recent_week_that_comes_back_empty_keeps_its_plays(self):
         self.run_main()
         glitch = FakeLastfm(self.weeks)
@@ -497,6 +524,73 @@ class Runs(unittest.TestCase):
             self.assertEqual(rl.main([], lastfm=self.fake, sleep=lambda s: None), 1)
         self.assertNotIn("wrote one", out.getvalue())
         self.assertEqual(self.path.read_bytes(), before)
+
+
+class TheWeeklyFigures(unittest.TestCase):
+    """refresh_now.main(): the scrobble count, the last track, the albums."""
+
+    FILES = {"lastfm.json": {"scrobbles": 100, "user": "u", "updated": "2026-11-30"},
+             "now.json": {"track": {"name": "Old", "artist": "A", "url": "", "nowPlaying": False},
+                          "reading": [], "updated": "2026-11-30"},
+             "topalbums.json": {"albums": [], "period": "3month", "updated": "2026-11-30"},
+             "lastfm-history.json": [{"d": "2026-11-30", "n": 100}]}
+
+    def run_now(self, lastfm):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        data = Path(tmp.name)
+        for name, value in self.FILES.items():
+            (data / name).write_text(json.dumps(value), encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(rl.refresh_now, "DATA", data), \
+                mock.patch.object(rl.refresh_now, "lastfm", lastfm), \
+                mock.patch.dict(os.environ, {"LASTFM_API_KEY": "not-a-key"}), \
+                contextlib.redirect_stdout(out):
+            code = rl.refresh_now.main([])
+        return code, out.getvalue(), {n: json.loads((data / n).read_text(encoding="utf-8")) for n in self.FILES}
+
+    def test_a_subscription_wall_keeps_every_file_and_its_date(self):
+        def closed(method, key, **params):
+            raise rl.refresh_now.ProRequired("Pro Required")
+        code, out, files = self.run_now(closed)
+        self.assertEqual(code, 0)
+        self.assertNotIn("::error::", out)
+        self.assertEqual(files, self.FILES)
+
+    def test_any_other_failure_is_still_reported(self):
+        def down(method, key, **params):
+            raise urllib.error.URLError("timed out")
+        code, out, files = self.run_now(down)
+        self.assertEqual(code, 1)
+        self.assertIn("::error::", out)
+        self.assertEqual(files, self.FILES)
+
+    def test_old_figures_never_get_a_new_date(self):
+        def albums_only(method, key, **params):
+            if method == "user.gettopalbums":
+                return {"topalbums": {"album": []}}
+            raise rl.refresh_now.ProRequired("Pro Required")
+        code, _, files = self.run_now(albums_only)
+        self.assertEqual(code, 0)
+        self.assertEqual(files["lastfm.json"], self.FILES["lastfm.json"])
+        self.assertEqual(files["now.json"], self.FILES["now.json"])
+        self.assertNotEqual(files["topalbums.json"]["updated"], "2026-11-30")
+
+    def test_the_wall_is_read_from_the_body_of_a_403(self):
+        def refused(url):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {},
+                                         io.BytesIO(b'{"error": 33, "message": "Pro Required"}'))
+        with mock.patch.object(rl.refresh_now, "get", refused):
+            with self.assertRaises(rl.refresh_now.ProRequired):
+                rl.refresh_now.lastfm("user.getinfo", "not-a-key")
+
+    def test_another_403_keeps_its_body(self):
+        def refused(url):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, io.BytesIO(b'{"error": 26}'))
+        with mock.patch.object(rl.refresh_now, "get", refused):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                rl.refresh_now.lastfm("user.getinfo", "not-a-key")
+        self.assertEqual(json.loads(caught.exception.read())["error"], 26)
 
 
 class Fixture(unittest.TestCase):

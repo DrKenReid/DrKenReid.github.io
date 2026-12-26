@@ -724,7 +724,7 @@
             order = new Map();
             wall.forEach(function (b, i) { order.set(b, i); });
             var total = document.getElementById('book-wall-total');
-            if (total) total.textContent = wall.length + ' books';
+            if (total) total.textContent = wall.length + ' rated books';
             // The author the link names, once there are books to find them
             // among; the box takes the name as the shelf spells it, unless
             // the reader has started typing in it while the books loaded.

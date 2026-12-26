@@ -192,6 +192,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: python .github/scripts/generate_series_band.py --check
 
+      # The homepage, About and the reading pages print running totals.
+      # Their scripts correct them at load, but the figure in the markup is
+      # the first paint and all a reader without JavaScript gets.
+      - name: Counts printed on the pages are current
+        if: ${{ !cancelled() }}
+        run: python .github/scripts/generate_page_figures.py --check
+
       # sitemap.xml is generated from the tracked pages, with each post's
       # lastmod from posts.json. Guards the step that used to be "add the
       # URL by hand": a published post missing from the sitemap, a
@@ -218,6 +225,13 @@ jobs:
       - name: Site header and footer are baked in
         if: ${{ !cancelled() }}
         run: python .github/scripts/generate_site_chrome.py --check
+
+      # The scripts the pages load are built: js/ without its comments, in
+      # min/. A stale copy would deploy an old script under a page that
+      # names it.
+      - name: Built scripts match js/
+        if: ${{ !cancelled() }}
+        run: python .github/scripts/minify_js.py --check
 
       # The pruner's own fixtures, ahead of the build that trusts it: a
       # pruner that loses one pattern (mixed quotes on a line, a 'stem-' +

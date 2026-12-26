@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <script>(function(){var d=document.documentElement,t,p;try{t=localStorage.getItem('kr-theme');p=localStorage.getItem('kr-prose');}catch(e){}if(!t)t=window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';d.setAttribute('data-theme',t);if(p==='s'||p==='l')d.setAttribute('data-prose',p);try{var c=(localStorage.getItem('kr-season-day')||'').split('|'),n=new Date();if(c[0]&&c[3]===n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate()&&!sessionStorage.getItem('kr-season-preview')&&localStorage.getItem('kr-season')!=='off'){d.setAttribute('data-season',c[0]);[1,2].forEach(function(i){var l=document.createElement('link');l.rel='stylesheet';l.id=i<2?'kr-season-shared-css':'kr-season-css';l.href=c[i];l.setAttribute('blocking','render');document.head.appendChild(l);});}}catch(e){}})();</script>
-  <meta name="description" content="Ken Reid's blog — data science, photography, books, and other things on my mind.">
+  <meta name="description" content="Ken Reid's blog: data science, photography, books, and other things on my mind.">
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <title>Blog - Ken Reid</title>
   <meta property="og:title" content="Blog - Ken Reid">
-  <meta property="og:description" content="Ken Reid's blog — data science, photography, books, and other things on my mind.">
+  <meta property="og:description" content="Ken Reid's blog: data science, photography, books, and other things on my mind.">
   <meta property="og:image" content="https://www.kenreid.co.uk/img/og/page-blog.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -18,10 +18,10 @@
   <meta property="og:locale" content="en_GB">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Blog - Ken Reid">
-  <meta name="twitter:description" content="Ken Reid's blog — data science, photography, books, and other things on my mind.">
+  <meta name="twitter:description" content="Ken Reid's blog: data science, photography, books, and other things on my mind.">
   <meta name="twitter:image" content="https://www.kenreid.co.uk/img/og/page-blog.jpg">
   <meta name="twitter:image:alt" content="Blog: data science, photography and books, over one of Ken Reid's photographs">
-  <script defer src="/js/analytics.js"></script>
+  <script defer src="/min/analytics.js"></script>
   <link rel="icon" href="/img/core-img/favicon.png">
   <link rel="apple-touch-icon" href="/img/core-img/apple-touch-icon.png">
   <meta name="theme-color" content="#1a1a1a">
@@ -33,8 +33,8 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/vendor/poppins-600.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/vendor/poppins-400.woff2" crossorigin>
   <link rel="preload" as="fetch" href="/data/posts.json" crossorigin>
-  <script defer src="/js/theme.js?v=20260923a"></script>
-  <script defer src="/js/palette.js?v=20260923a"></script>
+  <script defer src="/min/theme.js?v=20260923a"></script>
+  <script defer src="/min/palette.js?v=20260923a"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -259,7 +259,7 @@
           <div class="col-12 col-md-6 col-lg-4 mb-30 kr-glow-host" style="--kr-cover: url('/img/photography/thumb/1.webp')">
             <a href="/series-how-this-site-is-built.html" class="blog-card kr-lit" data-live-href="blog/photo-tagging-with-clip.html">
               <span class="kr-lit__ring" aria-hidden="true"></span>
-              <div class="blog-card-img"><img src="/img/photography/thumb/1.webp" srcset="/img/photography/thumb/1.webp 1x, /img/photography/thumb/1@2x.webp 2x" alt="" loading="lazy"><span class="kr-series-chip">22 parts &middot; 156 min</span></div>
+              <div class="blog-card-img"><img src="/img/photography/thumb/1.webp" srcset="/img/photography/thumb/1.webp 1x, /img/photography/thumb/1@2x.webp 2x" alt="" loading="lazy"><span class="kr-series-chip">22 parts &middot; 157 min</span></div>
               <div class="blog-card-body">
                 <div class="blog-card-date">Updated 30 October 2026</div>
                 <h3 class="blog-card-title">How This Site Is Built</h3>
@@ -303,14 +303,14 @@
   <!-- END site-footer -->
   </div>
 
-  <script src="/js/site.js?v=20260923a"></script>
-  <script src="/js/lightbox.js?v=20260923a"></script>
-  <script src="/js/shared-components.js?v=20260923a"></script>
+  <script src="/min/site.js?v=20260923a"></script>
+  <script src="/min/lightbox.js?v=20260923a"></script>
+  <script src="/min/shared-components.js?v=20260923a"></script>
   <!-- Down here, not in <head>: it needs shared-components.js, and in the
        head it held up the first paint for a script that only acts once
        posts.json arrives. The ?v= stamp keeps a cached copy from running
        against changed markup; bump it when the two change together. -->
-  <script src="/js/blog.js?v=20260923a"></script>
+  <script src="/min/blog.js?v=20260923a"></script>
   <script>initBlog();</script>
   <script>
     renderHeader('header-section', { basePath: '/', active: 'blog' });

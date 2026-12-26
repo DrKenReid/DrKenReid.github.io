@@ -10,14 +10,14 @@
 
   <!-- Open Graph Meta Tags -->
   <meta property="og:title" content="Ken Reid - Data Scientist, Photographer, Writer">
-  <meta property="og:description" content="Ken Reid — Data Scientist, photographer, writer, and avid reader. Explore photography, music, literature, and more.">
+  <meta property="og:description" content="Ken Reid: data scientist, photographer, writer, and avid reader. Explore photography, music, literature, and more.">
   <meta property="og:image" content="https://www.kenreid.co.uk/img/og/page-index.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ken Reid: data scientist, photographer, writer, beside a black and white portrait of Ken">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Ken Reid - Data Scientist, Photographer, Writer">
-  <meta name="twitter:description" content="Ken Reid — Data Scientist, photographer, writer, and avid reader. Explore photography, music, literature, and more.">
+  <meta name="twitter:description" content="Ken Reid: data scientist, photographer, writer, and avid reader. Explore photography, music, literature, and more.">
   <meta name="twitter:image" content="https://www.kenreid.co.uk/img/og/page-index.jpg">
   <meta name="twitter:image:alt" content="Ken Reid: data scientist, photographer, writer, beside a black and white portrait of Ken">
   <meta property="og:url" content="https://www.kenreid.co.uk">
@@ -57,7 +57,7 @@
   </style>
 
   <!-- Google Analytics (GA4), requested after the page has loaded -->
-  <script defer src="/js/analytics.js"></script>
+  <script defer src="/min/analytics.js"></script>
   <link rel="canonical" href="https://www.kenreid.co.uk/">
   <!-- The site and its author as one graph. The Person's @id is the one
        data_science.html's ProfilePage and every ScholarlyArticle author
@@ -103,8 +103,8 @@
     ]
   }
   </script>
-  <script defer src="/js/theme.js?v=20260923a"></script>
-  <script defer src="/js/palette.js?v=20260923a"></script>
+  <script defer src="/min/theme.js?v=20260923a"></script>
+  <script defer src="/min/palette.js?v=20260923a"></script>
 </head>
 <body>
 
@@ -118,7 +118,7 @@
 
   <main id="main-content" class="kr-home">
 
-  <h1 class="sr-only">Ken Reid — Data Scientist, photographer, writer, and avid reader</h1>
+  <h1 class="sr-only">Ken Reid: data scientist, photographer, writer, and avid reader</h1>
 
   <!-- Hero. One photograph, and a headline that is evolved rather than
        typed (js/hero-evolve.js). The caption has a second wording for
@@ -233,39 +233,36 @@
   </section>
 
   <!-- Numbers. The figures in the markup are the first paint and what a
-       reader without JavaScript keeps, so they are real ones: posts,
-       words, photographs and quotations from data/colophon.json, books
-       and reviews from reading.json, scrobbles from lastfm.json, as those
-       files stood when these were last set by hand. At load the script at
-       the foot of the page (and updateLastfmStats for scrobbles) writes the
-       current figures over them, and the count-up (shared-components.js)
-       animates whatever is there when the band scrolls into view, so a
-       figure left stale here is only wrong until the data arrives. -->
+       reader without JavaScript keeps: generate_page_figures.py writes
+       them, as the script at the foot of the page (and
+       updateLastfmStats for scrobbles) shows them at load. The count-up
+       (shared-components.js) animates them when the band scrolls into
+       view. -->
   <section class="home-stats-bar">
     <div class="container">
       <dl class="kr-stat-grid kr-stat-grid--wide">
         <div class="home-stat" data-live="stat:posts">
           <span class="kr-stat-stage" data-live-host aria-hidden="true"></span>
           <dt class="home-stat-label">Blog Posts</dt>
-          <dd id="blog-post-count" class="home-stat-value">68</dd>
+          <dd id="blog-post-count" class="home-stat-value">86</dd>
           <i class="ti-pencil-alt home-stat-icon" aria-hidden="true"></i>
         </div>
         <div class="home-stat" data-live="stat:words">
           <span class="kr-stat-stage" data-live-host aria-hidden="true"></span>
           <dt class="home-stat-label">Words Written</dt>
-          <dd id="word-count" class="home-stat-value">203K+</dd>
+          <dd id="word-count" class="home-stat-value">208K+</dd>
           <i class="ti-write home-stat-icon" aria-hidden="true"></i>
         </div>
         <div class="home-stat" data-live="stat:photos">
           <span class="kr-stat-stage" data-live-host aria-hidden="true"></span>
           <dt class="home-stat-label">Photos</dt>
-          <dd id="photo-count" class="home-stat-value">500+</dd>
+          <dd id="photo-count" class="home-stat-value">744</dd>
           <i class="ti-camera home-stat-icon" aria-hidden="true"></i>
         </div>
         <div class="home-stat" data-live="stat:books">
           <span class="kr-stat-stage" data-live-host aria-hidden="true"></span>
           <dt class="home-stat-label">Books Read</dt>
-          <dd id="books-read-count" class="home-stat-value">600+</dd>
+          <dd id="books-read-count" class="home-stat-value">610</dd>
           <i class="ti-book home-stat-icon" aria-hidden="true"></i>
         </div>
         <div class="home-stat" data-live="stat:scrobbles">
@@ -340,10 +337,10 @@
   </div>
 
   <!-- JavaScript -->
-  <script src="/js/site.js?v=20260923a"></script>
-  <script src="/js/lightbox.js?v=20260923a"></script>
-  <script src="/js/shared-components.js?v=20260923a"></script>
-  <script defer src="/js/hero-evolve.js?v=20260917a"></script>
+  <script src="/min/site.js?v=20260923a"></script>
+  <script src="/min/lightbox.js?v=20260923a"></script>
+  <script src="/min/shared-components.js?v=20260923a"></script>
+  <script defer src="/min/hero-evolve.js?v=20260917a"></script>
   <script>
     /* The homepage's own wiring. The furniture every page shares (header,
        footer, photo strip, the Now strip, the Last.fm figure, the count-up
@@ -527,7 +524,10 @@
             var i = box.children.length;
             if (room < 2 || !i) return;
             if (room - GAP >= FIT_NEW && i < lines.length) {
-              fitLine = lineElement(lines[i]);
+              // Kept like the whole lines: a rebuilt one would fetch its
+              // frames again.
+              if (!built[i]) built[i] = lineElement(lines[i]);
+              fitLine = built[i];
               fitAdded = true;
               fitLine.style.height = (room - GAP) + 'px';
               box.appendChild(fitLine);
@@ -541,12 +541,9 @@
             // Undo the last fit: an added line goes, a stretched one
             // returns to its own height.
             if (fitLine) {
-              if (fitAdded) {
-                fitLine.remove();
-              } else {
-                fitLine.classList.remove('kr-latest-photos__line--fit');
-                fitLine.style.height = '';
-              }
+              if (fitAdded) fitLine.remove();
+              fitLine.classList.remove('kr-latest-photos__line--fit');
+              fitLine.style.height = '';
               fitLine = null;
               fitAdded = false;
             }
@@ -695,7 +692,7 @@
 
     // Written from my Goodreads library export (refresh_books.py --export).
     krFetchJson('data/reading.json').then(function(rd) {
-      if (rd.books > 0) setFigure('books-read-count', (Math.floor(rd.books / 10) * 10) + '+');
+      if (rd.books > 0) setFigure('books-read-count', rd.books);
       if (rd.reviews > 0) setFigure('book-review-count', rd.reviews);
     }).catch(function() {});
   </script>

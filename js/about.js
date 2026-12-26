@@ -50,10 +50,8 @@
             if (c.words) setStat('words', thousands(c.words));
             if (c.photos) setStat('photos', String(c.photos));
         }).catch(function () {});
-        // Rounded down to the hundred and marked "+", as everywhere else
-        // the count of books is shown: the exact figure moves every week.
         krFetchJson('data/reading.json').then(function (r) {
-            if (r.books) setStat('books', Math.floor(r.books / 100) * 100 + '+');
+            if (r.books) setStat('books', String(r.books));
         }).catch(function () {});
         krFetchJson('data/lastfm.json').then(function (l) {
             if (l.scrobbles) setStat('scrobbles', thousands(l.scrobbles));
@@ -141,7 +139,7 @@
         css.rel = 'stylesheet';
         css.href = LEAFLET + 'leaflet.css';
         document.head.appendChild(css);
-        return loadScript(LEAFLET + 'leaflet.js').then(function () { return loadScript('/js/kr-map.js'); });
+        return loadScript(LEAFLET + 'leaflet.js').then(function () { return loadScript('/min/kr-map.js'); });
     }
 
     /**

@@ -429,7 +429,7 @@ def check_offline(browser, base, rep):
     core = next((v for k, v in saved.items() if k.endswith("-core")), [])
     images = next((v for k, v in saved.items() if k.endswith("-img")), [])
     rep.check(scope, f"{tiles} gallery tiles leave the shell cached",
-              "/offline.html" in core and "/style.min.css" in core,
+              {"/offline.html", "/style.min.css", "/style.post.min.css"} <= set(core),
               f"core holds {len(core)}, img holds {len(images)}")
 
     context.set_offline(True)

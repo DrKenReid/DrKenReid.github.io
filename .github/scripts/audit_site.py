@@ -67,9 +67,10 @@ ALLOWED_TAGS = {"data science", "personal", "photography", "books", "ai", "finan
                 "music"}
 
 # Per-post opt-in scripts that are legitimate additions to the canonical include set.
-OPTIONAL_POST_SCRIPTS = {"../js/nerd-mode.js", "../js/prism-loader.js",
-                         "../js/kr-viz.js",   # only the interactive demo posts
-                         "../js/hero-evolve.js"}   # the post about the homepage headline
+OPTIONAL_POST_SCRIPTS = {"../min/nerd-mode.js", "../min/prism-loader.js",
+                         "../min/katex-loader.js",   # posts with equations
+                         "../min/kr-viz.js",   # only the interactive demo posts
+                         "../min/hero-evolve.js"}   # the post about the homepage headline
 
 # Pages exempt from content/metadata checks (verification stubs etc.).
 EXEMPT_PAGES = {"google1473b6928dc28ce6.html"}
@@ -825,7 +826,7 @@ def check_retired_markup(c):
         if m:
             c.add("ERROR", c.page, c.text.count("\n", 0, m.start()) + 1, "inline-analytics",
                   "inline Google Analytics snippet: load analytics with "
-                  "<script defer src=\".../js/analytics.js\"></script> instead")
+                  "<script defer src=\".../min/analytics.js\"></script> instead")
             break
 
 

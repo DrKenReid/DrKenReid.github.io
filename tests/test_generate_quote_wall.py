@@ -10,6 +10,7 @@ Run from the repo root:
     python -m unittest discover -s tests -v
 """
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -39,6 +40,14 @@ class Render(unittest.TestCase):
         self.assertLess(out.index('id="q-0"'), out.index('id="q-1"'))
         self.assertIn('data-a="ursula k. le guin"', out)
         self.assertIn("Second &lt;b&gt;", out)
+
+    def test_the_picked_ones_lead_and_keep_their_links(self):
+        # The homepage's copy may be trimmed, so it is matched on its start.
+        quotes = QUOTES + [{"q": "A long passage that says a good deal about one thing, and then says rather more.", "a": "X"}]
+        picked = [{"quote": "A long passage that says a good deal about one thing, and then stops."}, {"quote": "Not saved here"}]
+        out = gen.render(PAGE.format(count=""), quotes, picked)
+        self.assertEqual(re.findall(r'<article [^>]*id="(q-\d+)"', out), ["q-2", "q-0", "q-1"])
+        self.assertIn('id="q-2" data-a="x"', out)
 
     def test_a_fresh_bake_is_stable(self):
         once = gen.render(PAGE.format(count="9"), QUOTES)

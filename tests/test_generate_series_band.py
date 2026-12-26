@@ -68,6 +68,14 @@ class Card(unittest.TestCase):
         # against the stylesheet, not the page.
         self.assertIn("--kr-cover: url('/img/a.webp')", card)
 
+    def test_the_index_card_words_the_count_the_same_way(self):
+        # js/series-index.js builds the same card: "1 part" read as a
+        # series that came to nothing.
+        script = (gsb.ROOT / "js" / "series-index.js").read_text(encoding="utf-8")
+        source = Path(gsb.__file__).read_text(encoding="utf-8")
+        for text in (script, source):
+            self.assertIn("Just started", text)
+
     def test_a_post_without_an_image_gets_the_default_cover(self):
         self.record["parts"][0]["image"] = ""
         card = "\n".join(gsb.card_lines(self.record, "x"))

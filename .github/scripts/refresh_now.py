@@ -32,6 +32,13 @@ values and never stops the others from updating. The exit status is 1
 when any source failed, after writing what did refresh, so the workflow
 commits the partial refresh and still reports the failure.
 
+Since December 2026 Last.fm answers these calls with error 33, "Pro
+Required", unless the owner of the key pays for a subscription. That is
+not a fault a rerun or a person watching the job can cure, so it is a
+warning and not a failure (ProRequired): every file stays as it was, its
+date included, and the pages show how old their figures are. The job
+still asks each week, so a subscription is all it takes to start again.
+
     python .github/scripts/refresh_now.py
 
 Network calls (get, lastfm) are kept apart from the functions that turn
@@ -40,9 +47,11 @@ reading_entry, now_with), which take plain data and can be tested
 without one.
 """
 
+import io
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date
@@ -61,6 +70,22 @@ HISTORY_ROWS = 90
 READING_LIMIT = 3
 ALBUM_LIMIT = 24
 ALBUM_PERIOD = "3month"
+PRO_REQUIRED = 33   # Last.fm's error code for "only with a Pro subscription"
+
+
+class ProRequired(RuntimeError):
+    """Last.fm gives this call's data to Pro subscribers only."""
+
+    def __init__(self, message=""):
+        super().__init__("Last.fm error %d: %s" % (PRO_REQUIRED, message or "Pro Required"))
+
+
+def pro_required(payload):
+    """The ProRequired an answer amounts to, or None. `payload` is parsed
+    JSON of any shape."""
+    if isinstance(payload, dict) and str(payload.get("error")) == str(PRO_REQUIRED):
+        return ProRequired(payload.get("message", ""))
+    return None
 
 
 # --- the network -----------------------------------------------------------
@@ -72,10 +97,24 @@ def get(url):
 
 
 def lastfm(method, key, **params):
-    """One Last.fm API call, as parsed JSON."""
+    """One Last.fm API call, as parsed JSON. Raises ProRequired when that
+    is Last.fm's answer; its reason is in the body of a 403, so a failed
+    status is read, and handed on with its body still to be read."""
     query = urllib.parse.urlencode(dict(
         method=method, user=LASTFM_USER, api_key=key, format="json", **params))
-    return json.loads(get(LASTFM_API + "?" + query))
+    try:
+        data = json.loads(get(LASTFM_API + "?" + query))
+    except urllib.error.HTTPError as e:
+        body = e.read()
+        try:
+            closed = pro_required(json.loads(body))
+        except ValueError:
+            closed = None
+        raise closed or urllib.error.HTTPError(e.url, e.code, e.msg, e.hdrs, io.BytesIO(body)) from None
+    closed = pro_required(data)
+    if closed:
+        raise closed
+    return data
 
 
 # --- responses to file shapes (pure) -----------------------------------------
@@ -185,8 +224,7 @@ def main(argv=None):
         return 1
 
     today = date.today().isoformat()
-    failures = []
-    prev_lastfm = load_json(DATA / "lastfm.json", {})
+    failures, closed = [], []
     prev_now = load_json(DATA / "now.json", {})
 
     lastfm_ok = True
@@ -195,28 +233,33 @@ def main(argv=None):
         track = track_from(lastfm("user.getrecenttracks", key, limit=1))
     except Exception as e:  # any failure of this source keeps its old values
         lastfm_ok = False
-        failures.append(f"lastfm ({e})")
+        (closed if isinstance(e, ProRequired) else failures).append(f"lastfm ({e})")
         print(f"::warning::Last.fm fetch failed ({e}); keeping the previous scrobbles and track")
-        playcount = prev_lastfm.get("scrobbles")
         track = prev_now.get("track")
 
     try:
         albums = albums_from(lastfm("user.gettopalbums", key,
                                     period=ALBUM_PERIOD, limit=ALBUM_LIMIT))
     except Exception as e:
-        failures.append(f"top albums ({e})")
+        (closed if isinstance(e, ProRequired) else failures).append(f"top albums ({e})")
         print(f"::warning::Top-albums fetch failed ({e}); keeping the previous file")
         albums = None
 
-    if len(failures) == 2:
+    if len(failures) + len(closed) == 2:
+        if not failures:
+            print("::warning::Last.fm gives this data to Pro subscribers only; "
+                  "every file stays as it was, dates included.")
+            return 0
         print("::error::every source failed; leaving all files untouched.")
         return 1
 
-    if playcount is not None:
+    # Only what was fetched gets today's date: these dates are how a page
+    # says how old its figures are.
+    if lastfm_ok:
         write_json(DATA / "lastfm.json",
                    {"scrobbles": playcount, "user": LASTFM_USER, "updated": today}, indent=2)
-    write_json(DATA / "now.json", now_with(prev_now, track=track, today=today),
-               indent=2, ensure_ascii=False)
+        write_json(DATA / "now.json", now_with(prev_now, track=track, today=today),
+                   indent=2, ensure_ascii=False)
     if albums is not None:
         write_json(DATA / "topalbums.json",
                    {"albums": albums, "period": ALBUM_PERIOD, "updated": today},

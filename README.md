@@ -92,8 +92,9 @@ the browser suites and a few generators.
 | `index.html`, `about.html`, `blog.html` ... | the top-level pages, one file each |
 | `series-*.html` | a landing page for each blog series |
 | `blog/` | the posts, and the images that belong to them (`blog/img/`) |
-| `js/` | the site's scripts; `js/shared-components.js` is the shared runtime |
-| `style.css` | the one stylesheet to edit; `style.min.css` is built from it |
+| `js/` | the site's scripts, the ones to edit; `js/shared-components.js` is the shared runtime |
+| `min/` | the same scripts without their comments, built by `minify_js.py`; the ones pages load |
+| `style.css` | the one stylesheet to edit; `style.min.css`, and `style.post.min.css` for the posts, are built from it |
 | `css/`, `fonts/` | vendor stylesheets and fonts, imported into the build; `css/season.css` and `css/seasons/`, the seasonal decorations' stylesheets |
 | `img/` | photograph thumbnails and hero crops, share cards (`img/og/`), icons |
 | `data/` | the JSON the pages and generators read; `data/schema/` describes the shapes |

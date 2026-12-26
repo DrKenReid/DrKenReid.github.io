@@ -21,7 +21,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ken Reid">
   <meta property="og:locale" content="en_GB">
-  <script defer src="/js/analytics.js"></script>
+  <script defer src="/min/analytics.js"></script>
   <link rel="icon" href="/img/core-img/favicon.png">
   <link rel="apple-touch-icon" href="/img/core-img/apple-touch-icon.png">
   <meta name="theme-color" content="#1a1a1a">
@@ -35,10 +35,10 @@
   <link rel="preload" as="fetch" href="/data/posts.json" crossorigin>
   <!-- bookshelf.js first: it has the title helper and the typographic
        covers the wall falls back to. -->
-  <script defer src="/js/bookshelf.js?v=20260923"></script>
-  <script defer src="/js/bookwall.js?v=20260923"></script>
-  <script defer src="/js/theme.js?v=20260923a"></script>
-  <script defer src="/js/palette.js?v=20260923a"></script>
+  <script defer src="/min/bookshelf.js?v=20260923"></script>
+  <script defer src="/min/bookwall.js?v=20260923"></script>
+  <script defer src="/min/theme.js?v=20260923a"></script>
+  <script defer src="/min/palette.js?v=20260923a"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -82,7 +82,7 @@
        nothing moves when books.json arrives. -->
   <div class="about-us-area section-padding-80-0 clearfix pt-5" id="bookshelf">
     <div class="container">
-      <p class="kr-reading-lede"><span id="book-wall-total">Rated books</span> from my Goodreads history. Filter them by genre, rating, the year I read them, when they came out or length, or sort them. Click a cover to see it on Goodreads, with my review where I wrote one. The <a href="/literature.html">reading page</a> has the calendar, the shelf and a few reviews.</p>
+      <p class="kr-reading-lede"><span id="book-wall-total">607 rated books</span> from my Goodreads history. Filter them by genre, rating, the year I read them, when they came out or length, or sort them. Click a cover to see it on Goodreads, with my review where I wrote one. The <a href="/literature.html">reading page</a> has the calendar, the shelf and a few reviews.</p>
       <div class="text-center mb-3">
         <input type="search" id="book-wall-search" class="kr-quote-search" placeholder="Search titles and authors…" aria-label="Search books">
       </div>
@@ -111,9 +111,9 @@
   <!-- END site-footer -->
   </div>
 
-  <script src="/js/site.js?v=20260923a"></script>
-  <script src="/js/lightbox.js?v=20260923a"></script>
-  <script src="/js/shared-components.js?v=20260923a"></script>
+  <script src="/min/site.js?v=20260923a"></script>
+  <script src="/min/lightbox.js?v=20260923a"></script>
+  <script src="/min/shared-components.js?v=20260923a"></script>
   <script>
     renderHeader('header-section', { basePath: '/', active: 'literature', child: 'books' });
     renderPhotoStrip('instagram-section');

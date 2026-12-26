@@ -104,8 +104,9 @@ load `style.min.css`,
 which `python .github/scripts/minify_css.py` builds: it inlines the
 vendor sheets `style.css` imports, minifies, swaps the icon fonts for
 subsets, and prunes every rule whose selectors cannot match anything in
-the tracked HTML and JS. Never edit `style.min.css`; `minify_css.py
---check` fails while it is stale.
+the tracked HTML and JS. It writes `style.post.min.css` as well, the cut
+the posts load ([ARCHITECTURE.md](ARCHITECTURE.md#one-stylesheet-and-a-cut-of-it-for-posts)).
+Never edit either; `minify_css.py --check` fails while one is stale.
 
 - **Sections.** The file is 23 numbered sections, each opened by a banner
   `/* ==== :: §NN Name ==== */`, listed in the contents at the top. New CSS
@@ -157,6 +158,9 @@ the tracked HTML and JS. Never edit `style.min.css`; `minify_css.py
   site supports parses. Newer APIs are used where they help and are tested for
   first (`'IntersectionObserver' in window`, `HTMLScriptElement.supports`),
   with the page still working without them.
+- **Edit `js/`, serve `min/`.** Comment as much as the next reader needs:
+  `minify_js.py` takes the comments out of the copy a page loads
+  ([ARCHITECTURE.md](ARCHITECTURE.md#source-and-served-scripts)).
 - **`'use strict'`** inside each IIFE in new code. Older files that
   predate the rule run without it: `js/theme.js`,
   `js/shared-components.js`, `js/gallery.js`, `js/albums.js`,

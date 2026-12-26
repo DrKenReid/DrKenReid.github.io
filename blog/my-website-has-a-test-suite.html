@@ -30,14 +30,14 @@
   <meta name="DC.title" content="My Website Has a Test Suite">
   <meta name="DC.creator" content="Kenneth N. Reid">
   <meta name="DC.date" content="2026-07-17">
-  <script defer src="../js/analytics.js"></script>
+  <script defer src="../min/analytics.js"></script>
   <link rel="icon" href="../img/core-img/favicon.png">
   <link rel="apple-touch-icon" href="../img/core-img/apple-touch-icon.png">
   <meta name="theme-color" content="#1a1a1a">
   <link rel="manifest" href="../manifest.json">
   <link rel="preload" as="image" href="../img/photography/opener/4.webp" media="(max-width: 575.98px) and (orientation: portrait)" fetchpriority="high">
   <link rel="preload" as="image" href="../img/photography/hero/4.webp" media="(min-width: 576px), (orientation: landscape)" fetchpriority="high">
-  <link rel="stylesheet" href="../style.min.css?v=20260923a">
+  <link rel="stylesheet" href="../style.post.min.css?v=20260923a">
   <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/lora-var.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-600.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-400.woff2" crossorigin>
@@ -86,7 +86,7 @@
     ],
     "inLanguage": "en-GB",
     "articleSection": "Technology",
-    "wordCount": 1721,
+    "wordCount": 1723,
     "timeRequired": "PT8M",
     "keywords": ["testing", "continuous integration", "static sites", "web development", "python"]
   }
@@ -117,8 +117,8 @@
     ]
   }
   </script>
-  <script defer src="../js/theme.js?v=20260923a"></script>
-  <script defer src="../js/palette.js?v=20260923a"></script>
+  <script defer src="../min/theme.js?v=20260923a"></script>
+  <script defer src="../min/palette.js?v=20260923a"></script>
 </head>
 <body>
   <div id="header-section">
@@ -215,7 +215,7 @@
 
         <h2>The robot that runs it all</h2>
 
-        <p>All of it runs in GitHub Actions on every push and pull request. The workflow has two jobs. One installs Python and works through 24 named steps, one per check: the data files against their schemas, the post markup, whether every generated file still agrees with its source (each post's read time, share image and opening header, the related-posts blocks, the feed, the sitemap, the gallery's photo sizes, the colophon's figures), the stylesheet's rules and whether the minified stylesheet is up to date (the CSS build is <a href="self-hosting-your-fonts.html">its own story</a>), the Python and JavaScript unit tests, and the audit itself. The other installs Playwright and runs the three browser suites: the smoke tests, a check that every post renders its template, and a set of performance budgets. The black and white tag check lives in that second job too, because it needs Pillow to read the pixels. One of the steps, <code>--ci-parity</code>, fails if the workflow and the list in <code>run_checks.py</code> ever disagree, because they used to be kept in three places and drifted apart. If anything fails, I get an email and a red X on the commit within a few minutes. The same list runs before a commit, too: the repository carries a pre-commit hook that runs every check needing nothing beyond Python itself, so most mistakes never even reach GitHub.</p>
+        <p>All of it runs in GitHub Actions on every push and pull request. The workflow has two jobs. One installs Python and works through more than thirty named steps, one per check: the data files against their schemas, the post markup, whether every generated file still agrees with its source (each post's read time, share image and opening header, the related-posts blocks, the feed, the sitemap, the gallery's photo sizes, the colophon's figures), the stylesheet's rules and whether the minified stylesheet is up to date (the CSS build is <a href="self-hosting-your-fonts.html">its own story</a>), the Python and JavaScript unit tests, and the audit itself. The other installs Playwright and runs the three browser suites: the smoke tests, a check that every post renders its template, and a set of performance budgets. The black and white tag check lives in that second job too, because it needs Pillow to read the pixels. One of the steps, <code>--ci-parity</code>, fails if the workflow and the list in <code>run_checks.py</code> ever disagree, because they used to be kept in three places and drifted apart. If anything fails, I get an email and a red X on the commit within a few minutes. The same list runs before a commit, too: the repository carries a pre-commit hook that runs every check needing nothing beyond Python itself, so most mistakes never even reach GitHub.</p>
 
         <p>Is this overkill for a personal site? No: it's <em>because</em> the site is a hobby that I need automation. Nobody is paid to notice when this site breaks (or, you know, paid for writing blogs, creating the site, etc.). There is no QA department, no on-call rota, just me, and I would rather spend my evenings writing posts than manually clicking every link on fifty pages. The test suite is what lets a one-person site behave like it has staff.</p>
 
@@ -321,9 +321,9 @@
   <!-- END site-footer -->
   </div>
 
-  <script src="../js/site.js?v=20260923a"></script>
-  <script src="../js/lightbox.js?v=20260923a"></script>
-  <script src="../js/shared-components.js?v=20260923a"></script>
+  <script src="../min/site.js?v=20260923a"></script>
+  <script src="../min/lightbox.js?v=20260923a"></script>
+  <script src="../min/shared-components.js?v=20260923a"></script>
   <script>renderHeader('header-section', { basePath: '../', active: 'blog' });
 renderFooter('footer-section');
 </script>

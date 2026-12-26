@@ -31,13 +31,13 @@
  <meta name="DC.title" content="Factorio, Live: a Game as an Optimisation Benchmark">
  <meta name="DC.creator" content="Kenneth N. Reid">
  <meta name="DC.date" content="2026-08-16">
- <script defer src="../js/analytics.js"></script>
+ <script defer src="../min/analytics.js"></script>
  <link rel="icon" href="../img/core-img/favicon.png">
  <link rel="apple-touch-icon" href="../img/core-img/apple-touch-icon.png">
  <meta name="theme-color" content="#1a1a1a">
  <link rel="manifest" href="../manifest.json">
  <link rel="preload" as="image" href="img/factorio-belt-demo.png" fetchpriority="high">
- <link rel="stylesheet" href="../style.min.css?v=20260923a">
+ <link rel="stylesheet" href="../style.post.min.css?v=20260923a">
  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/lora-var.woff2" crossorigin>
  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-600.woff2" crossorigin>
  <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-400.woff2" crossorigin>
@@ -124,8 +124,8 @@
    .belt-legend span{ display:flex; align-items:center; gap:6px; }
    .belt-key{ width:10px; height:10px; border-radius:2px; display:inline-block; }
  </style>
- <script defer src="../js/theme.js?v=20260923a"></script>
- <script defer src="../js/palette.js?v=20260923a"></script>
+ <script defer src="../min/theme.js?v=20260923a"></script>
+ <script defer src="../min/palette.js?v=20260923a"></script>
 </head>
 <body>
  <div id="header-section">
@@ -371,13 +371,13 @@
  <!-- END site-footer -->
  </div>
 
- <script src="../js/site.js?v=20260923a"></script>
- <script src="../js/lightbox.js?v=20260923a"></script>
- <script src="../js/shared-components.js?v=20260923a"></script>
+ <script src="../min/site.js?v=20260923a"></script>
+ <script src="../min/lightbox.js?v=20260923a"></script>
+ <script src="../min/shared-components.js?v=20260923a"></script>
  <script>renderHeader('header-section', { basePath: '../', active: 'blog' });
 renderFooter('footer-section');</script>
 
- <script src="../js/kr-viz.js?v=20260923a"></script>
+ <script src="../min/kr-viz.js?v=20260923a"></script>
  <script>
  /* ============================================================
     The logistic transport belt problem, live.
@@ -894,36 +894,9 @@ renderFooter('footer-section');</script>
  })();
  </script>
 
- <!-- KaTeX, lazy-loaded from the CDN and rendered once. The schedule posts
-      gate this behind nerd mode; here the model is part of the argument, so
-      it renders on load. -->
- <script>
- (function () {
-   var el = document.querySelector('.blog-post');
-   if (!el || !/\\\[/.test(el.textContent)) return;
-   var css = document.createElement('link');
-   css.rel = 'stylesheet';
-   css.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';
-   document.head.appendChild(css);
-   var core = document.createElement('script');
-   core.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js';
-   core.onload = function () {
-     var ar = document.createElement('script');
-     ar.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js';
-     ar.onload = function () {
-       window.renderMathInElement(el, {
-         delimiters: [{left: '\\[', right: '\\]', display: true},
-                      {left: '\\(', right: '\\)', display: false}],
-         throwOnError: false
-       });
-       // The jargon pass skips raw TeX, so re-run it now the equations are
-       // real elements and the surrounding prose can take its tooltips.
-       if (typeof applyJargonTooltips === 'function') applyJargonTooltips();
-     };
-     document.head.appendChild(ar);
-   };
-   document.head.appendChild(core);
- })();
- </script>
+ <!-- The symbols are part of the argument here, so they are typeset on load
+      and not behind nerd mode. -->
+ <script src="../min/katex-loader.js?v=20260923a"></script>
+ <script>krRenderMath(document.querySelector('.blog-post'));</script>
 </body>
 </html>

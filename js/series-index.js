@@ -374,8 +374,9 @@
 			// wrapped on a third-width card and knocked the titles out of line.
 			'<div class="blog-card-img"><img src="' + cover + '"' +
 			krSrcsetAttr('/' + (s.parts[0].image || DEFAULT_POST_IMAGE)) + ' alt="" loading="lazy">' +
-			'<span class="kr-series-chip">' + s.parts.length +
-			(s.parts.length === 1 ? ' part' : ' parts') + ' &middot; ' + s.minutes + ' min</span></div>' +
+			// "1 part" reads as a series that came to nothing; it has just begun.
+			'<span class="kr-series-chip">' + (s.parts.length === 1 ? 'Just started' : s.parts.length + ' parts') +
+			' &middot; ' + s.minutes + ' min</span></div>' +
 			'<div class="blog-card-body">' +
 			'<div class="blog-card-date">Updated ' + formatPostDate(s.updated) + '</div>' +
 			// Straight under the page's h1 (the intro has no heading of its own),

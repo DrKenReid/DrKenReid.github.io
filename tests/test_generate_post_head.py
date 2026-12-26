@@ -105,7 +105,7 @@ class FixOldPost(unittest.TestCase):
         self.head = gph.head_of(self.new)
 
     def test_every_rule_applies_once(self):
-        self.assertEqual(self.changed, ["lang", "preloader", "analytics", "asset-query",
+        self.assertEqual(self.changed, ["lang", "preloader", "served-files", "analytics", "asset-query",
                                         "open-graph", "preload", "theme-boot", "font+data-preload",
                                         "keywords/icons/manifest", "jsonld-BlogPosting",
                                         "jsonld-BreadcrumbList", "feed-link"])
@@ -140,18 +140,18 @@ class FixOldPost(unittest.TestCase):
         self.assertNotIn("googletagmanager", self.new)
         self.assertNotIn("gtag(", self.new)
         self.assertIn(' <meta name="DC.date" content="2026-07-19">\n'
-                      ' <script defer src="../js/analytics.js"></script>\n'
+                      ' <script defer src="../min/analytics.js"></script>\n'
                       ' <link rel="icon"', self.head)
 
     def test_shared_assets_get_the_version_query(self):
         q = gph.ASSET_QUERY
-        self.assertIn(f' <link rel="stylesheet" href="../style.min.css{q}">', self.head)
-        self.assertIn(f' <script src="../js/shared-components.js{q}"></script>', self.new)
+        self.assertIn(f' <link rel="stylesheet" href="../style.post.min.css{q}">', self.head)
+        self.assertIn(f' <script src="../min/shared-components.js{q}"></script>', self.new)
         # A vendored release keeps its bare name; a query already there,
         # whatever its value, is left alone.
         self.assertIn(' <script src="../js/vendor/leaflet/leaflet.js"></script>', self.new)
-        self.assertIn(' <script src="../js/kr-viz.js?v=20260101a"></script>', self.new)
-        self.assertIn(' <script defer src="../js/analytics.js"></script>', self.new)
+        self.assertIn(' <script src="../min/kr-viz.js?v=20260101a"></script>', self.new)
+        self.assertIn(' <script defer src="../min/analytics.js"></script>', self.new)
 
     def test_open_graph_lines_in_order(self):
         props = re.findall(r'<meta property="([^"]+)"', self.head)
@@ -213,7 +213,7 @@ class FixOldPost(unittest.TestCase):
             f' <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/{name}.woff2" crossorigin>\n'
             for name in gph.FONT_PRELOADS)
         self.assertLessEqual(len(gph.FONT_PRELOADS), 3)
-        self.assertIn(f' <link rel="stylesheet" href="../style.min.css{q}">\n' + fonts
+        self.assertIn(f' <link rel="stylesheet" href="../style.post.min.css{q}">\n' + fonts
                       + ' <link rel="preload" as="fetch" href="../data/posts.json" crossorigin>\n', self.head)
         # A stray copy elsewhere in the head is gathered in.
         stray = self.new.replace(' <link rel="manifest"', ' <link rel="preload" as="font" type="font/woff2" '

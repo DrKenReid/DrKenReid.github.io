@@ -134,8 +134,8 @@ def card_lines(record: dict, blurb: str) -> list[str]:
         % (attr(sitelib.series_page(record["name"])), attr(first["url"])),
         '    <span class="kr-lit__ring" aria-hidden="true"></span>',
         '    <div class="blog-card-img"><img src="%s"%s alt="" loading="lazy">'
-        '<span class="kr-series-chip">%d %s &middot; %d min</span></div>'
-        % (attr(cover), srcset_attr(cover), count, "part" if count == 1 else "parts", record["minutes"]),
+        '<span class="kr-series-chip">%s &middot; %d min</span></div>'
+        % (attr(cover), srcset_attr(cover), "Just started" if count == 1 else f"{count} parts", record["minutes"]),
         '    <div class="blog-card-body">',
         '      <div class="blog-card-date">Updated %s</div>' % sitelib.long_date(record["updated"]),
         '      <h3 class="blog-card-title">%s</h3>' % text(record["name"]),

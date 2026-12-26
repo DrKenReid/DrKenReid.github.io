@@ -62,7 +62,7 @@
  * OLD rules. kr-v10 served scripts and styles stale-while-revalidate,
  * matched by exact URL, which ran new markup against last deploy's
  * shared-components.js (an uncaught ReferenceError, no footer, no photo
- * strip) for one view. Every page therefore asks for style.min.css and the
+ * strip) for one view. Every page therefore asks for its stylesheet and the
  * shared scripts with a ?v= query (generate_post_head.py's ASSET_QUERY),
  * a URL kr-v10 never cached, so it goes to the network. lookup() below
  * ignores the query when offline, so the precache still answers for it.
@@ -93,15 +93,16 @@ var OFFLINE_URL = './offline.html';
 var PRECACHE = [
   './offline.html',
   './style.min.css',
-  './js/site.js',
-  './js/theme.js',
-  './js/palette.js',
-  './js/shared-components.js',
-  './js/post-end.js',
-  './js/post-extras.js',
-  './js/photo-strip.js',
-  './js/lightbox.js',
-  './js/kr-viz.js',
+  './style.post.min.css',
+  './min/site.js',
+  './min/theme.js',
+  './min/palette.js',
+  './min/shared-components.js',
+  './min/post-end.js',
+  './min/post-extras.js',
+  './min/photo-strip.js',
+  './min/lightbox.js',
+  './min/kr-viz.js',
   './data/posts.json'
 ];
 

@@ -31,13 +31,13 @@
   <meta name="DC.title" content="Optimizing Your Schedule (or: Treating Your Week Like a Solvable Problem)">
   <meta name="DC.creator" content="Kenneth N. Reid">
   <meta name="DC.date" content="2026-06-15">
-  <script defer src="../js/analytics.js"></script>
+  <script defer src="../min/analytics.js"></script>
   <link rel="icon" href="../img/core-img/favicon.png">
   <link rel="apple-touch-icon" href="../img/core-img/apple-touch-icon.png">
   <meta name="theme-color" content="#1a1a1a">
   <link rel="manifest" href="../manifest.json">
   <link rel="preload" as="image" href="../img/photography/thumb/493.webp" fetchpriority="high">
-  <link rel="stylesheet" href="../style.min.css?v=20260923a">
+  <link rel="stylesheet" href="../style.post.min.css?v=20260923a">
   <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/lora-var.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-600.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="../fonts/vendor/poppins-400.woff2" crossorigin>
@@ -117,8 +117,8 @@
     ]
   }
   </script>
-  <script defer src="../js/theme.js?v=20260923a"></script>
-  <script defer src="../js/palette.js?v=20260923a"></script>
+  <script defer src="../min/theme.js?v=20260923a"></script>
+  <script defer src="../min/palette.js?v=20260923a"></script>
 </head>
 <body>
   <div id="header-section">
@@ -546,56 +546,22 @@ Objective (weighted score, not hours): 547
   <!-- END site-footer -->
   </div>
 
-  <script src="../js/site.js?v=20260923a"></script>
-  <script src="../js/lightbox.js?v=20260923a"></script>
-  <script src="../js/shared-components.js?v=20260923a"></script>
-  <script src="../js/nerd-mode.js?v=20260923a"></script>
-  <script src="../js/prism-loader.js?v=20260923a"></script>
+  <script src="../min/site.js?v=20260923a"></script>
+  <script src="../min/lightbox.js?v=20260923a"></script>
+  <script src="../min/shared-components.js?v=20260923a"></script>
+  <script src="../min/nerd-mode.js?v=20260923a"></script>
+  <script src="../min/prism-loader.js?v=20260923a"></script>
   <script>renderHeader('header-section', { basePath: '../', active: 'blog' });
 renderFooter('footer-section');</script>
 
-  <!-- Nerd mode: lazy-loaded KaTeX + nerd toggle (toggle wiring via nerd-mode.js) -->
+  <script src="../min/katex-loader.js?v=20260923a"></script>
+  <!-- Nerd mode: the toggle (nerd-mode.js) brings in the equations and the
+       highlighted code the first time it is switched on. -->
   <script>
   (function(){
-    var katexState = 0;
-    var pending = [];
-
-    function whenKatexReady(cb){
-      if (katexState === 2) { cb(); return; }
-      pending.push(cb);
-      if (katexState === 1) return;
-      katexState = 1;
-      var css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';
-      document.head.appendChild(css);
-      var core = document.createElement('script');
-      core.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js';
-      core.onload = function(){
-        var ar = document.createElement('script');
-        ar.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js';
-        ar.onload = function(){ katexState = 2; pending.forEach(function(fn){ fn(); }); pending = []; };
-        document.head.appendChild(ar);
-      };
-      document.head.appendChild(core);
-    }
-
-    var rendered = false;
-    function renderMath(){
-      if (rendered || !window.renderMathInElement) return;
-      rendered = true;
-      window.renderMathInElement(document.querySelector('.blog-post'), {
-        delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }],
-        throwOnError: false
-      });
-      // The jargon pass skips raw TeX, so re-run it now the equations are
-      // real elements and the surrounding prose can take its tooltips.
-      if (typeof applyJargonTooltips === 'function') applyJargonTooltips();
-    }
-
     initNerdMode({
       description: 'Off by default. Flip it on to reveal the optimization wizardry: the equations, the code, and a working model of a week you can actually run. Flip it off and this stays a plain-English essay.',
-      onChange: function(on){ if (on){ whenKatexReady(renderMath); loadPrism(['python']); } }
+      onChange: function(on){ if (on){ krRenderMath(document.querySelector('.blog-post')); loadPrism(['python']); } }
     });
   })();
   </script>

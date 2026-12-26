@@ -29,7 +29,13 @@ WHAT --fix WRITES, AND --check REQUIRES
       which is static markup, could not paint until every image and
       script had arrived. The one rule outside <head>: a post started
       from an old copy would otherwise bring it back.
-  js/analytics.js in place of the inline gtag snippet
+  style.post.min.css, the posts' cut of the one stylesheet
+      A draft loads the full style.min.css, since the pruner has not
+      read it; a post has been read (minify_css.py).
+  min/<name>.js for every first-party script, never js/<name>.js
+      js/ holds the commented sources and min/ the copies the pages load
+      (minify_js.py). js/vendor/ is served as it came.
+  min/analytics.js in place of the inline gtag snippet
       The snippet requested gtag.js from every <head>, competing with the
       stylesheet and the hero for the first moments of a visit.
       analytics.js queues the config at once and loads the library after
@@ -221,10 +227,11 @@ ICON_LINE = '<link rel="icon" href="../img/core-img/favicon.png">'
 APPLE_LINE = '<link rel="apple-touch-icon" href="../img/core-img/apple-touch-icon.png">'
 THEME_COLOR_LINE = '<meta name="theme-color" content="#1a1a1a">'
 MANIFEST_LINE = '<link rel="manifest" href="../manifest.json">'
-# The measurement id lives in js/analytics.js alone. `defer` rather than
+# The measurement id lives in js/analytics.js alone, and pages load the
+# copy minify_js.py makes of it. `defer` rather than
 # `async`: the file is tiny and only queues work for after load, so there
 # is nothing to gain from running it before the document is parsed.
-ANALYTICS_LINE = '<script defer src="../js/analytics.js"></script>'
+ANALYTICS_LINE = '<script defer src="../min/analytics.js"></script>'
 # The feed, named in every post's head as blog.html and index.html name it,
 # so a post's URL pasted into a feed reader finds the blog's feed. The same
 # title and absolute href as those pages (generate_feed.py's channel title).
@@ -244,9 +251,9 @@ ASSET_QUERY = '?v=20260923a'
 ASSET_QUERY_RE = r'(?:\?v=[\w.-]+)?'
 # Left without the query: js/vendor/ holds vendored releases that never
 # change under one name (an upgrade is a new file), and
-# js/analytics.js came after the handover, so the old worker never cached
+# analytics.js came after the handover, so the old worker never cached
 # it (its tag is ANALYTICS_LINE, written as is).
-UNVERSIONED_ASSETS = {'js/analytics.js'}
+UNVERSIONED_ASSETS = {'min/analytics.js'}
 
 THUMB_RE = re.compile(r'^img/photography/thumb/(\d+)\.webp$')
 
@@ -496,14 +503,14 @@ def render_head(post):
         f'  {THEME_COLOR_LINE}',
         f'  {MANIFEST_LINE}',
         *(f'  {line}' for line in hero_preload_lines(preload_image(post))),
-        f'  <link rel="stylesheet" href="../style.min.css{ASSET_QUERY}">',
+        f'  <link rel="stylesheet" href="../style.post.min.css{ASSET_QUERY}">',
         *(f'  {line}' for line in preload_lines('../')),
         f'  <link rel="canonical" href="{url}">',
         f'  {FEED_LINE}',
         ld_block(blogposting(post)),
         ld_block(breadcrumb_node(post)),
-        f'  <script defer src="../js/theme.js{ASSET_QUERY}"></script>',
-        f'  <script defer src="../js/palette.js{ASSET_QUERY}"></script>',
+        f'  <script defer src="../min/theme.js{ASSET_QUERY}"></script>',
+        f'  <script defer src="../min/palette.js{ASSET_QUERY}"></script>',
         '</head>',
     ]
     return '\n'.join(lines)
@@ -725,13 +732,13 @@ GTAG_LINES = [
     _line_re(r'<script>[^<]*\bgtag\([^<]*</script>'),
 ]
 # Either attribute order counts as the loader; --fix writes ANALYTICS_LINE.
-ANALYTICS_TAG = (r'<script (?:defer src="\.\./js/analytics\.js"'
-                 r'|src="\.\./js/analytics\.js" defer)></script>')
+ANALYTICS_TAG = (r'<script (?:defer src="\.\./min/analytics\.js"'
+                 r'|src="\.\./min/analytics\.js" defer)></script>')
 ANALYTICS_RE = _line_re(ANALYTICS_TAG)
 
 
 def rule_analytics(page):
-    """The inline gtag snippet out, one deferred js/analytics.js in, on the
+    """The inline gtag snippet out, one deferred min/analytics.js in, on the
     line where the snippet started (after DC.date in a head that had
     neither)."""
     head = page.head
@@ -757,11 +764,30 @@ def rule_analytics(page):
     return True
 
 
+# A first-party script loaded from its source: js/ as a draft, or a post
+# written before min/ existed, names it.
+SOURCE_SCRIPT_RE = re.compile(r'(<script\b[^>]*?\ssrc="(?:\.\./)+)js/(?!vendor/)')
+
+
+FULL_SHEET_RE = re.compile(r'(<link\b[^>]*?\shref="(?:\.\./)+)style\.min\.css')
+
+
+def rule_served_files(page):
+    """Every first-party script from min/, the copies minify_js.py makes
+    without the comments, and the posts' own cut of the stylesheet. A tag
+    shown in a code listing is escaped, so it is not one of these."""
+    new = SOURCE_SCRIPT_RE.sub(r'\1min/', page.text)
+    new = FULL_SHEET_RE.sub(r'\1style.post.min.css', new)
+    changed = new != page.text
+    page.text = new
+    return changed
+
+
 # A post's stylesheet or first-party script tag with no query string: the
 # attribute up to the path, the site-relative path, the closing quote.
 ASSET_TAG_RE = re.compile(
     r'(<(?:script\b[^>]*?\ssrc|link\b[^>]*?\shref)="\.\./)'
-    r'(style\.min\.css|js/[\w./-]+\.js)(")')
+    r'(style\.post\.min\.css|(?:min|js)/[\w./-]+\.js)(")')
 
 
 def rule_asset_query(page):
@@ -856,7 +882,7 @@ def rule_preload(page):
 BOOT_RE = _line_re(r"<script>\(function\(\)\{[^\n]*getItem\('kr-theme'\)[^\n]*</script>")
 FONT_PRELOAD_RE = _line_re(r'<link rel="preload" as="font"[^>]*>')
 DATA_PRELOAD_RE = _line_re(r'<link rel="preload" as="fetch"[^>]*>')
-STYLESHEET_RE = _line_re(r'<link rel="stylesheet" href="[^"]*style\.min\.css[^"]*">')
+STYLESHEET_RE = _line_re(r'<link rel="stylesheet" href="[^"]*style(?:\.post)?\.min\.css[^"]*">')
 
 
 def rule_theme_boot(page):
@@ -974,6 +1000,7 @@ def rule_feed_link(page):
 POST_RULES = [
     ('lang', rule_lang),
     ('preloader', rule_preloader),
+    ('served-files', rule_served_files),
     ('analytics', rule_analytics),
     ('asset-query', rule_asset_query),
     ('open-graph', rule_open_graph),
@@ -1044,12 +1071,12 @@ REQUIRED_PRESENT = [
     ('hero-preload', r'<link rel="preload" as="image" href="[^"]+"(?: media="[^"]*")? fetchpriority="high">'),
     ('font-preload', r'<link rel="preload" as="font" type="font/woff2" href="[^"]*lora-var\.woff2" crossorigin>'),
     ('data-preload', r'<link rel="preload" as="fetch" href="[^"]*data/posts\.json" crossorigin>'),
-    ('stylesheet', r'<link rel="stylesheet" href="\.\./style\.min\.css' + ASSET_QUERY_RE + '">'),
+    ('stylesheet', r'<link rel="stylesheet" href="\.\./style\.post\.min\.css' + ASSET_QUERY_RE + '">'),
     ('canonical', r'<link rel="canonical" href='),
     ('jsonld-BlogPosting', r'"@type":\s*"BlogPosting"'),
     ('jsonld-BreadcrumbList', r'"@type":\s*"BreadcrumbList"'),
-    ('theme.js', r'<script defer src="\.\./js/theme\.js' + ASSET_QUERY_RE + '"></script>'),
-    ('palette.js', r'<script defer src="\.\./js/palette\.js' + ASSET_QUERY_RE + '"></script>'),
+    ('theme.js', r'<script defer src="\.\./min/theme\.js' + ASSET_QUERY_RE + '"></script>'),
+    ('palette.js', r'<script defer src="\.\./min/palette\.js' + ASSET_QUERY_RE + '"></script>'),
 ]
 
 
