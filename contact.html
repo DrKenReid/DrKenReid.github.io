@@ -228,8 +228,6 @@
     </div>
   </div>
 
-  <hr>
-  <div id="instagram-section"></div>
   </main>
   <div id="footer-section">
   <!-- BEGIN site-footer -->
@@ -242,9 +240,8 @@
   <script src="/min/shared-components.js?v=20260923a"></script>
   <script>
     renderHeader('header-section', { basePath: '/', active: 'contact' });
-    renderPhotoStrip('instagram-section');
     renderFooter('footer-section');
-    renderBlueskyFeed(document.getElementById('bsky-posts'), { limit: 5 });
+    renderBlueskyFeed(document.getElementById('bsky-posts'), { limit: 2 });
   </script>
 </body>
 </html>

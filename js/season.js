@@ -376,9 +376,11 @@
         return got;
     }
 
-    function avoidRects(host, then) {
+    // Each line of type, link, button and picture in the host, `pad` px bigger
+    // all round, as [left, top, right, bottom] in the host's coordinates.
+    function typeRects(host, pad) {
         var hr = host.getBoundingClientRect(), out = [];
-        function add(r, pad) {
+        function add(r) {
             if (r.width < 3 || r.height < 3) return;
             out.push([r.left - hr.left - pad, r.top - hr.top - pad, r.right - hr.left + pad, r.bottom - hr.top + pad]);
         }
@@ -393,11 +395,16 @@
         while ((node = walker.nextNode())) {
             if (!/\S/.test(node.nodeValue) || !node.parentElement || !shown(node.parentElement)) continue;
             range.selectNodeContents(node);
-            Array.prototype.forEach.call(range.getClientRects(), function (r) { add(r, AVOID_PAD); });
+            Array.prototype.forEach.call(range.getClientRects(), add);
         }
         Array.prototype.forEach.call(host.querySelectorAll('a, button, img, video, canvas:not(.kr-season-leaves)'), function (el) {
-            if (shown(el)) add(el.getBoundingClientRect(), AVOID_PAD);
+            if (shown(el)) add(el.getBoundingClientRect());
         });
+        return out;
+    }
+
+    function avoidRects(host, then) {
+        var hr = host.getBoundingClientRect(), out = typeRects(host, AVOID_PAD);
         var bg = host.querySelector('.slide-bg--portrait');
         var ratio = bg ? portraitRatio(bg, then) : 0;
         if (ratio) {
@@ -406,8 +413,9 @@
             var px = parseFloat(cs.backgroundPositionX) / 100, py = parseFloat(cs.backgroundPositionY) / 100;
             var x0 = br.left + (br.width - iw) * (isNaN(px) ? 0.5 : px), y0 = br.top + (br.height - ih) * (isNaN(py) ? 0.5 : py);
             // The slow zoom of the photograph moves its edges a little.
-            add({ left: x0 + FACE[0] * iw, top: y0 + FACE[1] * ih, right: x0 + FACE[2] * iw, bottom: y0 + FACE[3] * ih,
-                width: 99, height: 99 }, AVOID_PAD + 14);
+            var pad = AVOID_PAD + 14;
+            out.push([x0 + FACE[0] * iw - hr.left - pad, y0 + FACE[1] * ih - hr.top - pad,
+                x0 + FACE[2] * iw - hr.left + pad, y0 + FACE[3] * ih - hr.top + pad]);
         }
         return out;
     }
@@ -1101,10 +1109,11 @@
             var size = Math.max(18, Math.min(56, gutter * 0.5));
             // Room on each side, short of a fixed rail that reaches into it
             // (the contents list; the share buttons, which the wide post
-            // layout swaps for a row at the end): never behind its text.
+            // layout swaps for a row at the end) and of a post's margin
+            // notes: never behind their text.
             var room = [gutter, gutter];
             var wide = typeof krWidePost === 'function' && krWidePost().matches;
-            Array.prototype.forEach.call(document.querySelectorAll(wide ? '.kr-toc' : '.kr-toc, .kr-share-rail'), function (rail) {
+            Array.prototype.forEach.call(document.querySelectorAll(wide ? '.kr-toc, .kr-sidenote' : '.kr-toc, .kr-share-rail'), function (rail) {
                 var r = rail.getBoundingClientRect();
                 if (!r.width || getComputedStyle(rail).display === 'none') return;
                 if (r.left < gutter) room[0] = Math.min(room[0], r.left - 8);
@@ -1266,7 +1275,7 @@
         season: season, reduced: reduced, ready: ready, svg: svg, play: play,
         soundsOn: soundsOn, bar: bar, flake: flake, star: star, pumpkin: pumpkin,
         leaf: leaf, leafAt: leafAt, bit: bit, strewnLeaves: strewnLeaves, pointer: pointerArt, walker: walker,
-        onFooter: onFooter, fix: fix,
+        onFooter: onFooter, fix: fix, typeRects: typeRects,
         MAPLE: MAPLE, OVAL: OVAL, DOT: DOT, TWIG: TWIG, LEAF_COLOURS: LEAF_COLOURS,
         dress: function (d) {
             if (dress) return;

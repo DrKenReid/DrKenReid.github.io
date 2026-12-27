@@ -63,7 +63,7 @@ varies a little between pages and does not matter):
 The body is `#header-section` (the skip link and header, baked in; see
 "The baked header and footer"), `main#main-content`, the page's opener and
 sections, an optional `#instagram-section` (the photo strip,
-`renderPhotoStrip`), and `#footer-section` (baked in as well). Then the
+`renderPhotoStrip`: the homepage and About only), and `#footer-section` (baked in as well). Then the
 scripts, at the foot, in this order:
 
 ```mermaid
@@ -426,7 +426,8 @@ rather than the season's brand gradient, so the bar reads as one accent:
   read: `avoidRects` measures the type, links, buttons and pictures in the
   banner (and the face in the homepage portrait) and `clearance` thins a
   piece out and removes it before it reaches one, so they show in the
-  margins and the free band;
+  margins and the free band. Winter's corner frost is cut to the same
+  measurements (`kit.typeRects`, `fit` in `js/seasons/winter.js`);
 - three pieces sitting on the footer's edge among small things strewn
   between them, each usually drawn with `kit.bit` (a click flares one
   and bursts something from it: most seasons toss three bits with the

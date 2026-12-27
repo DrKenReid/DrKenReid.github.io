@@ -163,8 +163,29 @@
        scroll clears it. The countdown is a one-second tick that runs
        only until the frost is on, so a still page runs no timer at all.
        Under reduced motion a faint frost lies in the corners from the
-       start, still. */
-    var IDLE_S = 5;
+       start, still. No frond reaches a line of type, a link or a button:
+       each corner is measured as the frost comes on (fit), smaller where
+       something is near it and left out under RIME_MIN px. */
+    var IDLE_S = 5, RIME_MIN = 40, RIME_GAP = 6;
+    function fit(el, host, kit) {
+        var hr = host.getBoundingClientRect(), rects = kit.typeRects(host, RIME_GAP);
+        Array.prototype.forEach.call(el.children, function (corner) {
+            corner.style.width = corner.style.height = corner.style.display = '';
+            var r = corner.getBoundingClientRect();
+            var x = r.left - hr.left, y = r.top - hr.top, right = x > 1, foot = /--b/.test(corner.className);
+            // The fronds fan out from the corner: the nearest thing is as
+            // far as they may go.
+            var reach = rects.reduce(function (least, a) {
+                var dx = Math.max(0, right ? x + r.width - a[2] : a[0] - x);
+                var dy = Math.max(0, foot ? y + r.height - a[3] : a[1] - y);
+                // Not something under the header bar, above the corner's top.
+                return !foot && a[3] <= y ? least : Math.min(least, Math.sqrt(dx * dx + dy * dy));
+            }, r.width);
+            if (reach >= r.width) return;
+            if (reach < RIME_MIN) corner.style.display = 'none';
+            corner.style.width = corner.style.height = Math.floor(reach) + 'px';
+        });
+    }
     function rime(kit) {
         var hosts = document.querySelectorAll('.breadcrumb-area, .kr-opener, .welcome-area');
         if (!hosts.length) return;
@@ -179,11 +200,25 @@
             host.insertBefore(el, host.querySelector(':scope > .container, :scope > .kr-opener__inner'));
             return el;
         });
-        if (kit.reduced) return;
+        function fitAll() { layers.forEach(function (el) { fit(el, el.parentNode, kit); }); }
+        if (kit.reduced) {
+            fitAll();
+            window.addEventListener('load', fitAll);
+            window.addEventListener('resize', fitAll);
+            // The hero's "New blog" chip grows when its title arrives.
+            if ('ResizeObserver' in window) {
+                var grown = new ResizeObserver(fitAll);
+                layers.forEach(function (el) {
+                    Array.prototype.forEach.call(el.parentNode.querySelectorAll('a, button'), function (a) { grown.observe(a); });
+                });
+            }
+            return;
+        }
 
         var quiet = 0, ticking = 0, on = false;
         function frost(v) {
             on = v;
+            if (v) fitAll();
             layers.forEach(function (el) { el.classList.toggle('kr-season-rime--on', v); });
         }
         // Stopped while the tab is hidden; its return wakes it again.

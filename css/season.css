@@ -113,6 +113,12 @@
   right: 22px;
   width: 13px; }
 
+/* On a phone the homepage headline runs to this side: a shorter thread
+   keeps clear of it and of its "?" link. */
+@media (max-width: 575.98px) {
+  .welcome-area .kr-season-dangler {
+    top: 22px; } }
+
 .kr-season-dangler::before {
   content: '';
   position: absolute;

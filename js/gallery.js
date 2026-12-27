@@ -13,6 +13,7 @@
  *   photo-colours.json      colour family -> its frames (the colour filter)
  *   photo-exif.json         how the frames that kept their camera data
  *                           were taken (the lightbox line, the figures)
+ *   photo-picks.json        the frames behind the Best of button
  *
  * Layout
  *   Justified rows (packRows, layoutJustified): every row fills the width
@@ -80,6 +81,11 @@
  *   tags (KR_SEASONS), its own subject leads the row: "Spooky" at
  *   Halloween is every abandoned or silhouette frame.
  *
+ *   Best of (#gallery-best, ?view=best) starts the line: a button, pressed
+ *   or not, that shows only Ken's picks (photo-picks.json). It opens no
+ *   row, combines with the filters like one more of them, and Reset
+ *   turns it off too. Without the file it is not offered.
+ *
  * Order
  *   Newest first is the default; the Order toggle also offers Oldest and
  *   Shuffle (?order=oldest, ?order=shuffle; newest is the absence of the
@@ -91,8 +97,8 @@
  *
  * Deep links
  *   ?tag=<subject>, ?place=<place key>, ?shape=<orientation>,
- *   ?colour=<family> and ?order=<oldest|shuffle> open with those; ?photo=<stem> opens that
- *   frame in the lightbox,
+ *   ?colour=<family>, ?view=best and ?order=<oldest|shuffle> open with
+ *   those; ?photo=<stem> opens that frame in the lightbox,
  *   loading batches until it is in the grid. All are written back while
  *   browsing (a filter change, each frame viewed, the lightbox closing),
  *   so the address bar can always be shared, and the lightbox has a Copy
@@ -175,6 +181,7 @@ var photoCoords = {};        // stem -> [lat, lng], for the tile's globe badge
 var photoCredits = {};       // stem -> credit line, from data/photo-credits.json
 var photoColour = {};        // stem -> colour family, from data/photo-colours.json
 var photoExif = {};          // stem -> how it was taken, from data/photo-exif.json
+var photoPicks = {};         // stem -> true, the Best of frames, from data/photo-picks.json
 var frameCount = 0;          // every frame listed, edits counted one by one
 var editsOf = {};            // the shown stem of a group -> every stem in it, shown first
 var groupOf = {};            // any stem in a group -> the group's shown stem
@@ -191,6 +198,7 @@ var placeKeyOf = {};         // stem -> the key of its region's node
 var activePlace = '';        // '' anywhere, else a node key
 var activeShape = '';        // '' any, else a key of SHAPES
 var activeColour = '';       // '' any, else a key of COLOURS
+var activeBest = false;      // only the Best of frames
 var activeOrder = 'newest';  // a key of ORDERS
 var shuffleSeed = 0;         // the visit's shuffle, from sessionStorage
 var SEED_KEY = 'kr-gallery-seed';
@@ -336,7 +344,8 @@ function loadGallery() {
         soft('data/photo-variants.json'),
         soft('data/photo-credits.json'),
         soft('data/photo-colours.json'),
-        soft('data/photo-exif.json')
+        soft('data/photo-exif.json'),
+        soft('data/photo-picks.json')
     ]).then(function(results) {
         photoTags = results[0] || {};
         photoDims = results[3] || {};
@@ -350,6 +359,8 @@ function loadGallery() {
         });
         photoExif = {};
         ((results[7] || {}).frames || []).forEach(function(f) { photoExif[f.n] = f; });
+        photoPicks = {};
+        ((results[8] || {}).frames || []).forEach(function(n) { photoPicks[n] = true; });
         // krFetchJson hands every caller the same parsed value, so the
         // list is copied before it is sorted.
         var files = Array.isArray(results[1]) ? results[1].slice()
@@ -444,6 +455,9 @@ function startGallery() {
     var wantedColour = readParam('colour');
     activeColour = COLOURS[wantedColour] && galleryAll.some(function(f) { return inColour(f, wantedColour); }) ? wantedColour : '';
     if (wantedColour && !activeColour) writeUrl({ colour: null });
+    var wantedView = readParam('view');
+    activeBest = wantedView === 'best' && Object.keys(photoPicks).length > 0;
+    if (wantedView && !activeBest) writeUrl({ view: null });
     var wantedOrder = readParam('order');
     activeOrder = ORDERS[wantedOrder] ? wantedOrder : 'newest';
     if (wantedOrder && (activeOrder === 'newest')) writeUrl({ order: null });
@@ -453,6 +467,7 @@ function startGallery() {
     if (placeToggle) placeToggle.hidden = !placeTree || !placeTree.children.length;
     var colourToggle = document.querySelector('#gallery-filter-toggles button[aria-controls="gallery-colour-row"]');
     if (colourToggle) colourToggle.hidden = !Object.keys(photoColour).length;
+    bindBestButton();
     bindFilterToggles();
     bindResetButton();
     applyFilter(cat);
@@ -529,7 +544,8 @@ function passes(filename, skip) {
     return (skip === 'cat' || activeCat === '*' || hasTag(filename, activeCat)) &&
         (skip === 'place' || inPlace(filename, activePlace)) &&
         (skip === 'shape' || inShape(filename, activeShape)) &&
-        (skip === 'colour' || inColour(filename, activeColour));
+        (skip === 'colour' || inColour(filename, activeColour)) &&
+        (!activeBest || editsFor(stemOf(filename)).some(function(stem) { return photoPicks[stem]; }));
 }
 
 /** A fresh copy of a filter row, since renderFilterBar binds its clicks
@@ -684,6 +700,19 @@ function openFilterRow(id) {
     });
 }
 
+/** The Best of button: pressed, only the picks are left. */
+function bindBestButton() {
+    var btn = document.getElementById('gallery-best');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = 'true';
+    btn.hidden = !Object.keys(photoPicks).length;
+    btn.addEventListener('click', function() {
+        activeBest = !activeBest;
+        writeUrl({ view: activeBest ? 'best' : null, photo: null });
+        krGalleryMorph(document.getElementById('gallery-grid'), function() { applyFilter(activeCat); });
+    });
+}
+
 /** Each toggle names the filter in force; one that narrows the grid is
     marked, so a closed panel still says the grid is filtered. */
 function syncFilterToggles() {
@@ -695,8 +724,10 @@ function syncFilterToggles() {
     setToggle('gallery-colour-row', COLOURS[activeColour] || 'Any', !!activeColour);
     setToggle('gallery-order-row', ORDERS[activeOrder].value, activeOrder !== 'newest');
     syncOrderRow();
+    var best = document.getElementById('gallery-best');
+    if (best) krSetPressed(best, activeBest);
     var reset = document.getElementById('gallery-reset-filters');
-    if (reset) reset.hidden = activeCat === '*' && !activePlace && !shape && !activeColour;
+    if (reset) reset.hidden = activeCat === '*' && !activePlace && !shape && !activeColour && !activeBest;
     // The count beside the toggles is for the eye; the live counter under
     // the grid is the one a screen reader hears.
     var shown = document.getElementById('gallery-shown-count');
@@ -718,7 +749,8 @@ function bindResetButton() {
         activePlace = '';
         activeShape = '';
         activeColour = '';
-        writeUrl({ tag: null, place: null, shape: null, colour: null, photo: null });
+        activeBest = false;
+        writeUrl({ tag: null, place: null, shape: null, colour: null, view: null, photo: null });
         var container = document.getElementById('gallery-grid');
         krGalleryMorph(container, function() { applyFilter('*'); });
         if (hadFocus) {

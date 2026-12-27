@@ -376,6 +376,27 @@ class PhotoVariants(unittest.TestCase):
         self.assertEqual(out, [])
 
 
+class PhotoPicks(unittest.TestCase):
+    """check_photo_picks: every Best of frame is listed, and once."""
+
+    def found(self, frames):
+        out = []
+        audit_site.check_photo_picks(lambda s, f, l, code, m: out.append((code, m)),
+                                     {"frames": frames}, {"1", "2"})
+        return out
+
+    def test_a_good_list_passes(self):
+        self.assertEqual(self.found(["2", "1"]), [])
+
+    def test_each_fault_is_an_error(self):
+        self.assertEqual([c for c, _ in self.found(["9", "1", "1"])], ["photo-picks"] * 2)
+
+    def test_the_tracked_file_passes(self):
+        out = []
+        audit_site.check_photo_picks(lambda s, f, l, code, m: out.append(m))
+        self.assertEqual(out, [])
+
+
 class HeroReuse(unittest.TestCase):
     """check_hero_reuse: no two posts open on the same picture."""
 

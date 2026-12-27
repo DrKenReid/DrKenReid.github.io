@@ -3438,9 +3438,28 @@ if (wide.addEventListener) wide.addEventListener('change', schedule);
 if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(post);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
 }
+function initShowMore() {
+Array.prototype.forEach.call(document.querySelectorAll('[data-kr-more]'), function(row) {
+var rest = Array.prototype.slice.call(row.children, +row.getAttribute('data-kr-more'));
+if (!rest.length) return;
+rest.forEach(function(el) { el.classList.add('kr-more__rest'); });
+var foot = document.createElement('p');
+foot.className = 'kr-more';
+foot.innerHTML = '<button type="button" class="kr-btn kr-btn--ghost kr-btn--sm">Show ' + rest.length + ' more</button>';
+foot.firstChild.addEventListener('click', function() {
+rest.forEach(function(el) { el.classList.remove('kr-more__rest'); });
+foot.remove();
+var next = rest[0].querySelector('a, button') || rest[0];
+if (next === rest[0]) next.tabIndex = -1;
+next.focus({ preventScroll: true });
+});
+row.parentNode.insertBefore(foot, row.nextSibling);
+});
+}
 document.addEventListener('DOMContentLoaded', function() {
 initCardLight();
 initPostSidenotes();
+initShowMore();
 annotateNewTabLinks();
 updateLastfmStats();
 renderNowStrip();

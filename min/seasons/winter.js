@@ -98,7 +98,23 @@ len * (0.35 + rand() * 0.15), start + off / len * RIME_SPINE, 0.9, 0);
 }
 return '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">' + veins + tips + '</svg>';
 }
-var IDLE_S = 5;
+var IDLE_S = 5, RIME_MIN = 40, RIME_GAP = 6;
+function fit(el, host, kit) {
+var hr = host.getBoundingClientRect(), rects = kit.typeRects(host, RIME_GAP);
+Array.prototype.forEach.call(el.children, function (corner) {
+corner.style.width = corner.style.height = corner.style.display = '';
+var r = corner.getBoundingClientRect();
+var x = r.left - hr.left, y = r.top - hr.top, right = x > 1, foot = /--b/.test(corner.className);
+var reach = rects.reduce(function (least, a) {
+var dx = Math.max(0, right ? x + r.width - a[2] : a[0] - x);
+var dy = Math.max(0, foot ? y + r.height - a[3] : a[1] - y);
+return !foot && a[3] <= y ? least : Math.min(least, Math.sqrt(dx * dx + dy * dy));
+}, r.width);
+if (reach >= r.width) return;
+if (reach < RIME_MIN) corner.style.display = 'none';
+corner.style.width = corner.style.height = Math.floor(reach) + 'px';
+});
+}
 function rime(kit) {
 var hosts = document.querySelectorAll('.breadcrumb-area, .kr-opener, .welcome-area');
 if (!hosts.length) return;
@@ -113,10 +129,23 @@ el.innerHTML = corners;
 host.insertBefore(el, host.querySelector(':scope > .container, :scope > .kr-opener__inner'));
 return el;
 });
-if (kit.reduced) return;
+function fitAll() { layers.forEach(function (el) { fit(el, el.parentNode, kit); }); }
+if (kit.reduced) {
+fitAll();
+window.addEventListener('load', fitAll);
+window.addEventListener('resize', fitAll);
+if ('ResizeObserver' in window) {
+var grown = new ResizeObserver(fitAll);
+layers.forEach(function (el) {
+Array.prototype.forEach.call(el.parentNode.querySelectorAll('a, button'), function (a) { grown.observe(a); });
+});
+}
+return;
+}
 var quiet = 0, ticking = 0, on = false;
 function frost(v) {
 on = v;
+if (v) fitAll();
 layers.forEach(function (el) { el.classList.toggle('kr-season-rime--on', v); });
 }
 function tick() {

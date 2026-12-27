@@ -1,0 +1,9 @@
+{
+  "_help": "The photographs behind the gallery's Best of button (gallery.html?view=best), by frame number, about 30 to 40 of them. Add or take out numbers freely: the order here does not matter, the gallery keeps its own. Every number must be in photography-files.json, once (audit: photo-picks).",
+  "frames": [
+    "776", "768", "763", "758", "754", "744", "730", "725", "714", "705",
+    "691", "665", "651", "625", "617", "561", "510", "484", "457", "444",
+    "419", "387", "383", "377", "335", "257", "233", "228", "196", "141",
+    "125", "61", "32", "31", "17", "7", "4", "1"
+  ]
+}

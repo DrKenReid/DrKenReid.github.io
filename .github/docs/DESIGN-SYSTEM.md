@@ -386,8 +386,9 @@ is about something else keeps the hover.
    `<div id="topic-posts" data-topic-tags="<tag>" data-topic-limit="3">`
    between sections, which `renderTopicPosts` fills with the latest posts
    on the page's subject.
-5. Optionally the photo strip (`#instagram-section`, `renderPhotoStrip`)
-   and always the footer.
+5. Always the footer. The photo strip (`#instagram-section`,
+   `renderPhotoStrip`) is for the homepage and About; anywhere else it
+   only makes the page longer.
 
 `about.html` and `literature.html` are good models.
 

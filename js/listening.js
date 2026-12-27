@@ -13,8 +13,7 @@
  *       with a card of what is behind it.
  *   The block (#kr-listening) is hidden in the page's markup and shown
  *   only once the file has a week with something played. With no weeks,
- *   or no file, nothing is drawn and the page is as it was without it:
- *   the lastfmstats charts behind their facade.
+ *   or no file, nothing is drawn.
  *
  * Loaded by
  *   music.html, after shared-components.js (krFetchJson, krEscapeHtml,

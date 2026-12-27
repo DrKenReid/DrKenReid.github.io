@@ -41,6 +41,7 @@ builds on it, which is why a hand edit there is dangerous.
 | `photo-locations.json` | `{_help, regions: [{name, path, lat, lng, photos: ["<n>"]}]}`; `path` is the region's place in the gallery's place filter, `[country]`, `[country, town]` or `[country, town, place in that town]`, with the state after the country in the United States (`["United States", "Michigan", "Ann Arbor"]`); a spot outside any town, a loch or a park, stands as its own town | you (its `_help` field says how) | `map.html`, `js/gallery.js` (tile captions, the globe badge, the place filter and `?place=`), `js/palette.js` (places), `js/slideshow.js` (its Place setting and caption) | when photographs are placed | `data-schemas` (every region has a `path`) | yes |
 | `photo-credits.json` | `{_help, credits: {"<n>": "line"}}`: a credit for someone else's work in a frame (a mural, a sculpture) | you | `js/gallery.js` (the tile's hover caption, the lightbox caption, the link's name) | when a frame shows work Ken can name | none | yes |
 | `photo-variants.json` | `{_help, groups: [["<n>", "<n>", ...]]}`: frames that are one photograph, the shown edit first | you (its `_help` field says how) | `js/gallery.js` (one tile per group, the edits on hover and in the lightbox), `js/slideshow.js` (one slide per group) | when a re-edit goes up | `audit` (`photo-variants`) | yes |
+| `photo-picks.json` | `{_help, frames: ["<n>", ...]}`: the photographs behind the gallery's Best of button, in any order | you | `js/gallery.js` (the button and `?view=best`; no file, no button) | when a favourite changes | `audit` (`photo-picks`) | yes |
 | `photography-files.json` | `["<n>.png"]`, newest first: every frame | a filename tool kept outside the repository, or by hand | `js/gallery.js`, `js/slideshow.js`, `404.html`, `index.html` (the three newest, the Latest section), `generate_colophon.py`, the audit's orphan report | when photographs are added | the smoke suite (the gallery renders) | yes, carefully |
 | `photosets.json` | `{_help, sets: [{date, from, to, place}]}`, newest first: one entry per photoset added | you, when a set goes up | `generate_photo_feed.py`, which writes `feed-photos.xml` and the `KR_NEW_PHOTOS` line in `js/shared-components.js` from it; `js/slideshow.js` (its "Added to the gallery" setting) | when photographs are added | `photo-feed`, `data-schemas` | yes |
 | `photography-standard-files.json` | `["<n>.png"]`: the frames the photo strip may show | as above | `renderPhotoStrip`, `404.html`, `js/slideshow.js` (its default selection, and the photographs behind `show=quotes`) | rarely | none | yes |
@@ -173,8 +174,8 @@ error on `music.html`.
 
 `js/listening.js` draws the file on `music.html` as a calendar (a cell
 a week, or a month on a phone) and six figures, and shows neither while
-the file has no weeks: the section is then the lastfmstats charts
-alone. The calendar is the reading calendar's markup and CSS. A chart
+the file has no weeks: the section is then its introduction and a
+link. The calendar is the reading calendar's markup and CSS. A chart
 week is drawn in the ISO week most of it falls in, and a row's total is
 the sum of its cells, because a week that spans the new year is one
 number and cannot be split between two calendar years. The file holds

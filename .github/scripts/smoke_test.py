@@ -2077,7 +2077,7 @@ def check_copy_buttons(browser, base, rep):
     context = site_context(browser, base, size=(1280, 900))
     for path, selector in (("contact.html", "button[data-kr-copy]"),
                            ("subscribe.html", "button[data-kr-copy]"),
-                           ("data_science.html", ".ds-pub-actions button[data-kr-copy]")):
+                           ("data_science.html", ".ds-pub-meta button[data-kr-copy]")):
         scope = f"copy button on {path}"
         page, sink = open_page(context, base, path, rep, scope, f"!!document.querySelector('{selector}')")
         if page:
@@ -4337,6 +4337,92 @@ def check_birthday(browser, base, rep):
     context.close()
 
 
+def check_best_of(browser, base, rep):
+    """The gallery's Best of button shows the frames in photo-picks.json and
+    no others, names itself in the address, and Reset turns it off."""
+    picks = json.loads((ROOT / "data" / "photo-picks.json").read_text(encoding="utf-8"))["frames"]
+    scope = "gallery.html best of"
+    context = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page, sink = open_page(context, base, "gallery.html", rep, scope,
+                           ready="document.querySelector('#gallery-grid a') && !document.getElementById('gallery-best').hidden")
+    if page:
+        count = "parseInt(document.querySelector('.kr-gallery-status').textContent.replace(/\\D/g, ''), 10)"
+        every = page.evaluate(count)
+        page.click("#gallery-best")
+        page.wait_for_function(f"{count} !== {every}", timeout=5000)
+        now = page.evaluate(f"[{count}, document.getElementById('gallery-best').getAttribute('aria-pressed'), location.search]")
+        rep.check(scope, "it shows the picks, pressed, at ?view=best",
+                  now == [len(picks), "true", "?view=best"], now)
+        page.click("#gallery-reset-filters")
+        page.wait_for_function(f"{count} === {every}", timeout=5000)
+        now = page.evaluate("[document.getElementById('gallery-best').getAttribute('aria-pressed'), location.search]")
+        rep.check(scope, "Reset turns it off", now == ["false", ""], now)
+        rep.console_errors(scope, sink)
+    context.close()
+
+
+def check_show_more(browser, base, rep):
+    """A [data-kr-more] row: on a phone its first few children and a button
+    that shows the rest and moves focus there; every child on a wide screen."""
+    shown = """() => [...document.querySelectorAll('[data-kr-more]')].map(row =>
+        [...row.children].filter(c => c.offsetHeight).length - row.dataset.krMore)"""
+    for width in (390, 1280):
+        for path in ("about.html", "data_science.html"):
+            scope = f"{path} @{width} show more"
+            context = browser.new_context(viewport={"width": width, "height": 844}, service_workers="block")
+            page, sink = open_page(context, base, path, rep, scope, ready="document.querySelector('.kr-more')")
+            if page:
+                over = page.evaluate(shown)
+                if width == 390:
+                    rep.check(scope, "each row stops at its first few", over and not any(over), over)
+                    page.locator(".kr-more button").first.click()
+                    after = page.evaluate(shown)
+                    held = page.evaluate("""() => { const row = document.querySelector('[data-kr-more]');
+                        return row.children[+row.dataset.krMore].contains(document.activeElement); }""")
+                    rep.check(scope, "the button shows the rest and moves focus to it",
+                              after[0] > 0 and held, [after, held])
+                else:
+                    rep.check(scope, "every card is there", over and all(n > 0 for n in over), over)
+                rep.console_errors(scope, sink)
+            context.close()
+
+
+def check_frost(browser, base, rep):
+    """Winter's corner frost (still, under reduced motion) reaches no text,
+    link or button of the homepage hero, and is not lost altogether."""
+    reach = """() => {
+        const host = document.querySelector('.welcome-area'), hit = [];
+        const corners = [...host.querySelectorAll('.kr-season-rime__corner')].filter(c => c.offsetWidth);
+        const seen = e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        const words = [...host.querySelectorAll('a, button')].filter(seen).map(e => [e.className, e.getBoundingClientRect()]);
+        const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+            if (!walk.currentNode.data.trim() || !seen(walk.currentNode.parentElement)) continue;
+            const range = document.createRange(); range.selectNodeContents(walk.currentNode);
+            [...range.getClientRects()].filter(r => r.width > 3 && r.height > 3)
+                .forEach(r => words.push([walk.currentNode.data.trim().slice(0, 20), r])); }
+        corners.forEach(c => { const b = c.getBoundingClientRect();
+            const x = b.left > innerWidth / 2 ? b.right : b.left, y = /--b/.test(c.className) ? b.bottom : b.top;
+            words.forEach(([say, r]) => {
+                if (y === b.top && r.bottom <= y) return;
+                const dx = Math.max(0, r.left - x, x - r.right), dy = Math.max(0, r.top - y, y - r.bottom);
+                if (Math.hypot(dx, dy) < b.width) hit.push([c.className.slice(-2), say]); }); });
+        return [corners.length, hit]; }"""
+    for width in (390, 1440):
+        scope = f"winter index.html @{width} frost"
+        context = browser.new_context(viewport={"width": width, "height": 844}, reduced_motion="reduce",
+                                      color_scheme="dark", service_workers="block")
+        set_season(context, "winter")
+        page, sink = open_page(context, base, "index.html", rep, scope,
+                               "document.readyState === 'complete' && !!document.querySelector('.kr-season-rime__corner')"
+                               " && !document.querySelector('.kr-hero-latest--pending')")
+        if page:
+            corners, hit = page.evaluate(reach)
+            rep.check(scope, "frost lies in the corners, clear of every word", corners >= 2 and not hit, [corners, hit])
+            rep.console_errors(scope, sink)
+        context.close()
+
+
 def run_pins(browser, base, rep):
     """Every regression pin, in the order the module docstring lists them."""
     check_opener_colours(browser, base, rep)
@@ -4345,6 +4431,8 @@ def run_pins(browser, base, rep):
     check_photo_lightboxes(browser, base, rep)
     check_photo_swipes(browser, base, rep)
     check_gallery_edits(browser, base, rep)
+    check_best_of(browser, base, rep)
+    check_show_more(browser, base, rep)
     check_filter_rows(browser, base, rep)
     check_palette_paths(browser, base, rep)
     check_not_found_page(browser, base, rep)
@@ -4381,6 +4469,7 @@ def run_pins(browser, base, rep):
     check_contrast(browser, base, rep)
     check_fill_contrast(browser, base, rep)
     check_season(browser, base, rep)
+    check_frost(browser, base, rep)
     check_birthday(browser, base, rep)
 
 

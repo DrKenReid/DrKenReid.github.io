@@ -152,8 +152,7 @@
        data/listening.json, which the lastfm-refresh workflow keeps up): a
        calendar of scrobbles, a cell a week or a month on a phone, and six
        figures. Its block is hidden until that file holds a week with
-       something played; the lastfmstats charts wait behind their facade
-       under it, and are the whole section without it. -->
+       something played. -->
   <div class="about-us-area section-padding-80 clearfix" id="lastfm">
     <div class="container">
       <div class="section-heading section-heading--snug text-center">
@@ -173,9 +172,6 @@
       </div>
       <div class="row justify-content-center">
         <div class="col-12 col-lg-10">
-          <div class="kr-lastfm-frame">
-            <button type="button" class="kr-embed-facade" data-embed-src="https://lastfmstats.com/user/gohex/charts" data-embed-title="Last.fm listening charts for @gohex"><span class="kr-embed-facade__play" aria-hidden="true"></span><span class="kr-embed-facade__title">Last.fm listening charts</span><span class="kr-embed-facade__note">Loads the charts from lastfmstats.com</span></button>
-          </div>
           <div class="kr-btn-row kr-btn-row--below">
             <a href="/blog/what-50000-scrobbles-say-about-me.html" class="kr-btn kr-btn--ghost">Read what 50,000 scrobbles say about me</a>
           </div>
@@ -243,8 +239,6 @@
     </div>
   </div>
 
-  <hr>
-  <div id="instagram-section"></div>
   </main>
   <div id="footer-section">
   <!-- BEGIN site-footer -->
@@ -259,7 +253,6 @@
   <script src="/min/listening.js?v=20260923a"></script>
   <script>
     renderHeader('header-section', { basePath: '/', active: 'music' });
-    renderPhotoStrip('instagram-section');
     renderFooter('footer-section');
   </script>
 </body>

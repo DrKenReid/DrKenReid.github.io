@@ -321,6 +321,7 @@ def meta_html(p):
     if p.get("post"):
         items.append('<a class="ds-pub-link ds-pub-watch" href="/%s">Watch it run <span aria-hidden="true">&rarr;</span></a>'
                      % attr(p["post"]))
+    items.append(copy_button_html(p))
     # A space between items keeps copied text readable ("GECCO 2021");
     # the CSS dot sits after it.
     return " ".join(items)
@@ -338,7 +339,7 @@ def citation_text(p):
 def copy_button_html(p):
     """The row's Copy citation button; js/shared-components.js copies the
     attribute's text and says so on the button."""
-    return ('<button type="button" class="kr-btn kr-btn--ghost kr-btn--sm" data-kr-copy="%s" '
+    return ('<button type="button" class="ds-pub-link ds-pub-copy" data-kr-copy="%s" '
             'aria-label="Copy citation for %s">Copy citation</button>'
             % (attr(citation_text(p)), attr(p["title"])))
 
@@ -370,7 +371,6 @@ def list_lines(data, pubs):
             % (attr(p["url"]), text(p["title"])),
             '    <p class="ds-pub-authors">%s</p>' % authors_html(p),
             '    <p class="ds-pub-meta">%s</p>' % meta_html(p),
-            '    <p class="ds-pub-actions">%s</p>' % copy_button_html(p),
             '  </li>',
         ]
     lines.append('</ol>')

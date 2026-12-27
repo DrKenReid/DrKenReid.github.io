@@ -1324,6 +1324,29 @@ def check_photo_variants(add, variants=None, listed=None):
             seen.setdefault(stem, i + 1)
 
 
+PICKS = "data/photo-picks.json"
+
+
+def check_photo_picks(add, picks=None, listed=None):
+    """ERROR when the gallery's Best of list names a frame that is not
+    listed (it would show nothing) or names one twice."""
+    if picks is None:
+        path = ROOT / PICKS
+        if not path.exists():
+            return
+        picks = json.loads(path.read_text(encoding="utf-8"))
+    if listed is None:
+        listed = {Path(n).stem for n in
+                  json.loads((ROOT / "data" / "photography-files.json").read_text(encoding="utf-8"))}
+    seen = set()
+    for stem in (str(s) for s in picks.get("frames", [])):
+        if stem not in listed:
+            add("ERROR", PICKS, 0, "photo-picks", f"frame {stem} is not in data/photography-files.json")
+        if stem in seen:
+            add("ERROR", PICKS, 0, "photo-picks", f"frame {stem} is listed twice")
+        seen.add(stem)
+
+
 HERO_FRAME_RE = re.compile(r"img/photography/(?:thumb|hero)/(\d+)(?:@2x)?\.webp")
 OPENER_IMG_RE = re.compile(r"--kr-opener-img:\s*url\(([^)]+)\)")
 
@@ -1745,6 +1768,7 @@ def main(argv=None):
     check_site_map(tracked_pages, posts, add)
     check_published_markdown(tracked, add)
     check_photo_variants(add)
+    check_photo_picks(add)
     check_hero_reuse(posts, add)
     check_post_shelf(posts, add)
 

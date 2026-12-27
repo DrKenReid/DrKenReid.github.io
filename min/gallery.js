@@ -15,6 +15,7 @@ var photoCoords = {};
 var photoCredits = {};
 var photoColour = {};
 var photoExif = {};
+var photoPicks = {};
 var frameCount = 0;
 var editsOf = {};
 var groupOf = {};
@@ -29,6 +30,7 @@ var placeKeyOf = {};
 var activePlace = '';
 var activeShape = '';
 var activeColour = '';
+var activeBest = false;
 var activeOrder = 'newest';
 var shuffleSeed = 0;
 var SEED_KEY = 'kr-gallery-seed';
@@ -123,7 +125,8 @@ soft('data/photo-dims.json'),
 soft('data/photo-variants.json'),
 soft('data/photo-credits.json'),
 soft('data/photo-colours.json'),
-soft('data/photo-exif.json')
+soft('data/photo-exif.json'),
+soft('data/photo-picks.json')
 ]).then(function(results) {
 photoTags = results[0] || {};
 photoDims = results[3] || {};
@@ -134,6 +137,8 @@ if (COLOURS[family]) results[6][family].forEach(function(n) { photoColour[n] = f
 });
 photoExif = {};
 ((results[7] || {}).frames || []).forEach(function(f) { photoExif[f.n] = f; });
+photoPicks = {};
+((results[8] || {}).frames || []).forEach(function(n) { photoPicks[n] = true; });
 var files = Array.isArray(results[1]) ? results[1].slice()
 : Object.keys(photoTags).map(function(stem) { return stem + '.png'; });
 if (!files.length) {
@@ -209,6 +214,9 @@ if (wantedShape && !activeShape) writeUrl({ shape: null });
 var wantedColour = readParam('colour');
 activeColour = COLOURS[wantedColour] && galleryAll.some(function(f) { return inColour(f, wantedColour); }) ? wantedColour : '';
 if (wantedColour && !activeColour) writeUrl({ colour: null });
+var wantedView = readParam('view');
+activeBest = wantedView === 'best' && Object.keys(photoPicks).length > 0;
+if (wantedView && !activeBest) writeUrl({ view: null });
 var wantedOrder = readParam('order');
 activeOrder = ORDERS[wantedOrder] ? wantedOrder : 'newest';
 if (wantedOrder && (activeOrder === 'newest')) writeUrl({ order: null });
@@ -218,6 +226,7 @@ var placeToggle = document.querySelector('#gallery-filter-toggles button[aria-co
 if (placeToggle) placeToggle.hidden = !placeTree || !placeTree.children.length;
 var colourToggle = document.querySelector('#gallery-filter-toggles button[aria-controls="gallery-colour-row"]');
 if (colourToggle) colourToggle.hidden = !Object.keys(photoColour).length;
+bindBestButton();
 bindFilterToggles();
 bindResetButton();
 applyFilter(cat);
@@ -269,7 +278,8 @@ function passes(filename, skip) {
 return (skip === 'cat' || activeCat === '*' || hasTag(filename, activeCat)) &&
 (skip === 'place' || inPlace(filename, activePlace)) &&
 (skip === 'shape' || inShape(filename, activeShape)) &&
-(skip === 'colour' || inColour(filename, activeColour));
+(skip === 'colour' || inColour(filename, activeColour)) &&
+(!activeBest || editsFor(stemOf(filename)).some(function(stem) { return photoPicks[stem]; }));
 }
 function freshRow(id) {
 var row = document.getElementById(id);
@@ -380,6 +390,17 @@ row.hidden = !open;
 if (open && typeof krRevealPressed === 'function') krRevealPressed(row);
 });
 }
+function bindBestButton() {
+var btn = document.getElementById('gallery-best');
+if (!btn || btn.dataset.bound) return;
+btn.dataset.bound = 'true';
+btn.hidden = !Object.keys(photoPicks).length;
+btn.addEventListener('click', function() {
+activeBest = !activeBest;
+writeUrl({ view: activeBest ? 'best' : null, photo: null });
+krGalleryMorph(document.getElementById('gallery-grid'), function() { applyFilter(activeCat); });
+});
+}
 function syncFilterToggles() {
 var place = placeNodes[activePlace];
 var shape = SHAPES[activeShape];
@@ -389,8 +410,10 @@ setToggle('gallery-shape-row', shape ? shape.label : 'Any', !!shape);
 setToggle('gallery-colour-row', COLOURS[activeColour] || 'Any', !!activeColour);
 setToggle('gallery-order-row', ORDERS[activeOrder].value, activeOrder !== 'newest');
 syncOrderRow();
+var best = document.getElementById('gallery-best');
+if (best) krSetPressed(best, activeBest);
 var reset = document.getElementById('gallery-reset-filters');
-if (reset) reset.hidden = activeCat === '*' && !activePlace && !shape && !activeColour;
+if (reset) reset.hidden = activeCat === '*' && !activePlace && !shape && !activeColour && !activeBest;
 var shown = document.getElementById('gallery-shown-count');
 if (shown) shown.textContent = galleryView.length + (galleryView.length === 1 ? ' photo' : ' photos');
 }
@@ -403,7 +426,8 @@ var hadFocus = document.activeElement === btn;
 activePlace = '';
 activeShape = '';
 activeColour = '';
-writeUrl({ tag: null, place: null, shape: null, colour: null, photo: null });
+activeBest = false;
+writeUrl({ tag: null, place: null, shape: null, colour: null, view: null, photo: null });
 var container = document.getElementById('gallery-grid');
 krGalleryMorph(container, function() { applyFilter('*'); });
 if (hadFocus) {
